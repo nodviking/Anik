@@ -2,6 +2,20 @@
 
 Newest first. One line per commit: time, hash, summary.
 
+- 2026-11-28 03:45 4dd1330 feat(desktop): TRINETRA.app with its own unit server, installed and tested
+- 2026-11-28 00:35 c631ab9 feat(backend): Python tools on PS03 data; the review's edge cases as tests
+- 2026-11-28 00:32 f3f4bd8 fix(copy): Security subtitle under 90 characters
+- 2026-11-28 00:32 78fc59e feat(home, security): Home after sign in; Security page with every control
+- 2026-11-28 00:16 ec6b382 feat(map): real streets offline; place cards show map tiles
+- 2026-11-28 00:12 38d451f feat(ask): charts in answers, built from the tool output
+- 2026-11-27 19:41 ac608d3 feat(hierarchy): a hero on every main page, and a check that enforces it
+- 2026-11-27 19:32 9fd5e7e feat(viz, analyse): shared visuals; Analyse opens on key leads, then tiers
+- 2026-11-27 19:25 481388b feat(storeenv): real StoreEnv tokens and sidebar patterns
+- 2026-11-27 19:23 92f9bf6 feat(surface): grey page, floating white cards, as StoreEnv
+- 2026-11-27 19:21 e93a773 feat(shell, ask): no duplicate panel on Cases, Boards, Inbox; Ask page fixes
+- 2026-11-27 19:15 70fc88f fix(board): zoom from 10 to 400 percent; panning never scrolls the page
+- 2026-11-27 18:59 b1537af test(board): wait for the tidy toast, not the placing toast
+- 2026-11-27 18:42 769bb89 feat(records): operator column, dump and IMEI rows, presets; docs for v3.1
 - 2026-11-27 18:38 8bf2d81 fix(a11y, ask): axe clean; answers chosen by the model hold up
 - 2026-11-27 17:53 b4fa8fd feat(board): Undo in the toast for removals, tidy and placing
 - 2026-11-27 17:47 ae83f7d feat(experience): back links on detail pages; re-level Overview and Evidence

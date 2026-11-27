@@ -1,3 +1,74 @@
+# Morning summary, v3.3 (StoreEnv polish, data storytelling, Ask charts, desktop app), 28-11-2026
+
+## Run it
+
+- **Desktop:** open `/Applications/TRINETRA.app`, which starts its own unit server. Rebuild with `make app && make install-app`.
+- **Browser:** `make dev`, then http://localhost:5173.
+
+## What changed
+
+**Security (selling point 1)**
+- **Security page** (rail, shield icon). The hero shows "All controls passing" or names the failing control. Every control has its evidence and the time it was checked:
+  - device identity and session
+  - network (the no-egress check)
+  - AI (local model and its digest)
+  - evidence integrity and the audit chain (length, head hash)
+  - access
+  - data protection (unmasked numbers, with who and when)
+- **Verify now** rehashes every original with a progress bar and verifies the chain. The report export is audited.
+- **Unmasking is audited.** When Lead Hunter shows a tower-dump number such as 8107354926, the audit log records it once.
+- **Desktop app:**
+  - The unit server binds to loopback with a 256-bit token per launch; requests without it are refused.
+  - Capabilities are denied by default, with a strict CSP and no devtools.
+  - The app locks after 15 minutes idle and on screen lock; Touch ID unlocks it.
+  - Exports go only through the save dialog.
+
+**Showing data (selling point 2)**
+- **Shared charts** in `web/src/viz`: ranked bars, activity calendar, swimlanes, route chart, handset ribbon, presence dots, file bars and big number. Rules are in `docs/data-display.md`. Chart data is tested against the oracle.
+- **Analyse** opens on three key leads, each with a sentence, a figure and a mini chart:
+  - 9772650381 links all six subjects
+  - S6's old handset carries 7023849156
+  - 8107354926 followed S1's route
+
+  Then: Start here (four real charts), More tools, and Needs data.
+- **Ask answers carry a chart** built from the tool output, never by the model. All seven suggested questions show the right chart, and their values match the oracle.
+- **Every main page has one hero.** `web/tools/hierarchy.mjs` passes on 99 routes.
+
+**StoreEnv look**
+- **Grey page with floating white cards.** The tokens are copied from storeenv.app's public stylesheet (accent `#ff5a1f`).
+- **StoreEnv sidebar:** logo, ⌘K search, "+ New case" pill and the officer block.
+- **No duplicate panels:** Cases, Boards and Inbox have no section panel.
+- **Ask page:** recent questions on the page, a quiet key hint, and six suggestions.
+- Reference captures and the pattern mapping are in `docs/reference/storeenv/`.
+
+**Fixed**
+- **Board zoom and pan.** Zoom runs from 10 to 400 percent, and panning no longer scrolls the page.
+- **Home is a real page.** It opens after sign-in: Needs you as the hero, then folders, alerts, continue, security and AI.
+- **Real streets offline.** `make maps` ran: 131 MB covering Jaipur to Ajmer and Delhi, with its hash in `ops/maps/MANIFEST`. Board place cards show map tiles.
+- **Python tools on PS03.** Co-travel, silent handover, coverage and call pairing now read PS03; the IPDR tools say "Needs IPDR". The seven edge cases are tests.
+- **A bug the edge tests caught.** The Python dump intersection counted unknown cells as a site.
+
+## Desktop app results (`docs/morning/v33/TEST_REPORT.md`)
+
+- **Smoke test, 17 of 17:** launch and health, token enforcement, local model, basemap, manifest match, the seven questions, export, co-travel, audit chain, window captures, clean quit.
+- **Failure drills, 6 of 6:** Ollama stopped (fallback) and back, unit server killed (restarted in about 2 s), offline (only loopback sockets), relaunch (work restored), tampered original (flagged).
+- **67-question evaluation through the installed app:** 52 of 52 tool choices, 15 of 15 refusals, median answer 1.7 s, p95 5.6 s.
+
+## Screenshots
+
+`docs/morning/v33/`:
+- **Browser, after:** Home, Cases, Overview, Evidence, Analyse, Ask, Map, Board, Security.
+- **Installed app captures:** `app-*.png`.
+
+**Before**, in `docs/morning/v31/`: Home, Cases, Overview, Ask, Analyse, Map, Network, Board.
+
+## Still open
+
+1. **StoreEnv screens behind sign-in.** Projects, Invitations and Settings need the owner's account to capture, so patterns for those screens come from the screenshots in the prompts.
+2. **The Wi-Fi drill was checked by sockets.** Switching Wi-Fi off would have cut the test session.
+3. **Ad hoc signing only.** Developer ID signing and notarisation are documented in `docs/desktop.md` for later.
+4. **Unit server mode** (mutual TLS with the Keychain certificate) is described, but this build ships local-only mode.
+
 # Morning summary, v3.1 completed on the PS03 case, 27-11-2026
 
 ## How to run it

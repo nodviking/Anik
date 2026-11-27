@@ -1018,3 +1018,5 @@ td a.mono, td .small a { display: inline-block; min-height: 24px; line-height: 2
 .hm-sec > div { color: var(--ink); }
 .wfolders .fnew .fdash { height: 92px; margin-top: 0; }
 .wboard-bar { position: static; display: flex; justify-content: flex-end; margin: 0 0 12px; }
+.lv-subj.dim { opacity: 1; }
+.lv-subj.dim .subjc { background: var(--surface-3); color: var(--ink-2); }
