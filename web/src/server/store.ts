@@ -11,7 +11,7 @@ export const TODAY = ist(2026, 11, 26, 10, 20);
 export const DEFAULT_THRESHOLDS: Thresholds = { nightStart: 22, nightEnd: 6, burstMin: 30, burstHours: 36, silenceDays: 5, newContactMin: 15, oneWayMin: 12, nightShare: 40, colocGap: 45 };
 
 export const defaultPrefs = (): Preferences => ({
-  textSize: 16, density: 'Comfortable', language: 'en', dateFormat: 'DD-MM-YYYY', startPage: '/dashboard', reduceMotion: false, rememberId: false,
+  textSize: 16, density: 'Comfortable', language: 'en', dateFormat: 'DD-MM-YYYY', startPage: '/home', reduceMotion: false, rememberId: false,
   notify: { 'Verification requested': 'Inbox', 'Finding verified or rejected': 'Inbox', 'Review requested': 'Inbox', 'File processed': 'Inbox', 'Requisition due': 'Inbox and email digest', 'Task assigned or due': 'Inbox', 'Board shared': 'Inbox' },
 });
 

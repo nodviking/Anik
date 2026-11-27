@@ -256,7 +256,7 @@ function BoardsPanel() {
 }
 
 /** Pages whose section panel would only repeat filters already on the page: rail and content only, like StoreEnv Projects. */
-export const noPanel = (path: string) => /^\/cases\/?$/.test(path) || /^\/boards\/?$/.test(path) || /^\/inbox(\/|$)/.test(path);
+export const noPanel = (path: string) => /^\/cases\/?$/.test(path) || /^\/boards\/?$/.test(path) || /^\/inbox(\/|$)/.test(path) || /^\/security/.test(path);
 
 function panelFor(path: string): ReactNode {
   const m = path.match(/^\/cases\/(CR-[\d-]+)/);

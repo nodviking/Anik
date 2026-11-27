@@ -21,7 +21,7 @@ export const ARTICLES: Article[] = [
     { h: 'The bar at the top', p: 'A slim bar says the connection to the unit server was lost. Pages already open stay readable.' },
     { h: 'Your notes', p: 'Text you are typing stays in the page and is sent when the connection returns.' },
   ] },
-  { id: 'first-day', title: 'Your first day in TRINETRA', group: 'Getting started', route: '/dashboard', steps: [
+  { id: 'first-day', title: 'Your first day in TRINETRA', group: 'Getting started', route: '/home', steps: [
     { h: 'Sign in with your Officer ID', p: 'Use the service ID issued by your unit and your password, then the code from the authenticator app.' },
     { h: 'Read the dashboard', p: 'Needs your attention lists items that block someone else. Continue takes you back to the last four places you worked.' },
     { h: 'Open the training case', p: 'CR-2026-0214 holds the PS03 demo dataset: CDRs of six subjects and the complainant, two IMEI wise CDRs and tower dumps. Try Analyse and Ask there.' },

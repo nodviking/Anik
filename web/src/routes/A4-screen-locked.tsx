@@ -21,7 +21,7 @@ export default function ScreenLocked() {
   // Content of the workspace is removed from the page while locked; it reloads from the server on unlock.
   useEffect(() => { queryClient.removeQueries(); }, []);
   const unlock = async () => {
-    try { await auth.unlock(pw); bumpSession(); nav(sp.get('next') || '/dashboard', { replace: true }); }
+    try { await auth.unlock(pw); bumpSession(); nav(sp.get('next') || '/home', { replace: true }); }
     catch (e) { setErr(e instanceof ApiError ? e.message : 'Try again.'); setPw(''); }
   };
   return (

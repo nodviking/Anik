@@ -51,14 +51,14 @@ function Shortcuts() {
       const caseId = loc.pathname.match(/^\/cases\/(CR-[\d-]+)/)?.[1];
       if (Date.now() - g.current < 1200) {
         g.current = 0;
-        const map: Record<string, string> = { d: '/dashboard', c: '/cases', i: '/inbox' };
+        const map: Record<string, string> = { h: '/home', d: '/home', c: '/cases', i: '/inbox' };
         if (map[e.key]) nav(map[e.key]);
         if (e.key === 'a' && caseId) nav(`/cases/${caseId}/assistant`);
         if (e.key === 'o' && caseId) nav(`/cases/${caseId}`);
         return;
       }
       if (e.key === 'g') { g.current = Date.now(); return; }
-      if ((e.key === 'n' || e.key === 'N') && (loc.pathname === '/dashboard' || loc.pathname === '/cases') && s?.roles.some((r) => r === 'IO' || r === 'SV')) nav('/cases/new');
+      if ((e.key === 'n' || e.key === 'N') && (loc.pathname === '/home' || loc.pathname === '/dashboard' || loc.pathname === '/cases') && s?.roles.some((r) => r === 'IO' || r === 'SV')) nav('/cases/new');
       if (e.key === 'f' && caseId) { const el = document.querySelector<HTMLElement>('[data-filters]'); el?.focus(); }
     };
     window.addEventListener('keydown', h);

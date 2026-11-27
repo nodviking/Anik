@@ -1,7 +1,7 @@
 // Icon rail: global, always visible. Search, Home, Cases, Inbox, Boards; then New, Settings, Help and the officer.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Search, Home, FolderOpen, Inbox, LayoutGrid, Plus, Settings, HelpCircle, PanelLeft, User, Lock, LogOut, Building2, FilePlus2, Upload, MessageSquare } from 'lucide-react';
+import { Search, Home, FolderOpen, Inbox, LayoutGrid, Plus, Settings, HelpCircle, ShieldCheck, PanelLeft, User, Lock, LogOut, Building2, FilePlus2, Upload, MessageSquare } from 'lucide-react';
 import { auth } from '../lib/api';
 import { bumpSession, useSession } from '../shells/session';
 import { initials } from './util';
@@ -64,6 +64,7 @@ export function Rail({ onTogglePanel, panelOpen, unread }: { onTogglePanel?: () 
         </div>
       )}
       <NavLink to={roles.includes('AD') ? '/admin' : '/account/profile'} className={() => `railbtn gear plain ${railOn === 'settings' ? 'active' : ''}`} aria-current={railOn === 'settings' ? 'page' : undefined} aria-label="Settings"><Settings size={18} strokeWidth={1.75} /><span className="tip">Settings</span></NavLink>
+      <RailLink to="/security" label="Security" icon={<ShieldCheck size={18} strokeWidth={1.75} />} active={railOn === 'security'} />
       <RailLink to="/help" label="Help (F1)" icon={<HelpCircle size={18} strokeWidth={1.75} />} active={railOn === 'help'} />
       {s && (
         <div style={{ position: 'relative' }}>

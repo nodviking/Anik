@@ -11,7 +11,7 @@ export interface MfaDevice { id: string; kind: 'Authenticator app' | 'Security k
 export interface SessionInfo { id: string; officerId: string; computer: string; network: string; createdAt: number; lastSeen: number; unitId?: string; ended?: number; endReason?: string; mfaAt?: number }
 export interface Preferences {
   textSize: 16 | 18 | 20; density: 'Comfortable' | 'Compact'; language: 'en' | 'hi'; dateFormat: 'DD-MM-YYYY';
-  startPage: '/dashboard' | '/cases' | '/inbox'; reduceMotion: boolean; rememberId: boolean;
+  startPage: '/home' | '/dashboard' | '/cases' | '/inbox'; reduceMotion: boolean; rememberId: boolean;
   notify: Record<string, 'Inbox' | 'Inbox and email digest' | 'Off'>;
 }
 export interface Officer {

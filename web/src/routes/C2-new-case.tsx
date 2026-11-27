@@ -79,7 +79,7 @@ export default function NewCase() {
   const E = (k: string) => errs[k];
   return (
     <>
-      <PageHead eyebrow={`Step ${step} of 5 · ${STEPS[step - 1]}`} title="New case" sub={<>Fill it from the FIR copy. The system assigns the case number.{draftId && <> Draft <span className="mono">{draftId}</span></>}<Saved show={saved} /></>} actions={<><Button onClick={async () => { if (await save(step)) nav('/dashboard'); }}>Save and finish later</Button>{step === 5 && <Button kind="primary" onClick={create}>Create case</Button>}</>} />
+      <PageHead eyebrow={`Step ${step} of 5 · ${STEPS[step - 1]}`} title="New case" sub={<>Fill it from the FIR copy. The system assigns the case number.{draftId && <> Draft <span className="mono">{draftId}</span></>}<Saved show={saved} /></>} actions={<><Button onClick={async () => { if (await save(step)) nav('/home'); }}>Save and finish later</Button>{step === 5 && <Button kind="primary" onClick={create}>Create case</Button>}</>} />
       <Stepper steps={STEPS} current={step} maxReached={max} onGo={go} />
       <div className="grid">
         <div className="span-12 form1 enter" key={step} style={{ maxWidth: 640 }}>

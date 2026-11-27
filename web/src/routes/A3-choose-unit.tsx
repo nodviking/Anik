@@ -11,7 +11,7 @@ export default function ChooseUnit() {
   const q = useApi(['me-units'], () => me.profile());
   const [unit, setUnit] = useState('');
   useEffect(() => { document.title = 'Choose working unit · TRINETRA'; }, []);
-  useEffect(() => { if (q.data && q.data.units.length === 1) { auth.chooseUnit(q.data.units[0].unitId).then(() => { bumpSession(); nav('/dashboard', { replace: true }); }); } if (q.data && !unit) setUnit(auth.pending()?.unitId || q.data.units[0].unitId); }, [q.data, nav, unit]);
+  useEffect(() => { if (q.data && q.data.units.length === 1) { auth.chooseUnit(q.data.units[0].unitId).then(() => { bumpSession(); nav('/home', { replace: true }); }); } if (q.data && !unit) setUnit(auth.pending()?.unitId || q.data.units[0].unitId); }, [q.data, nav, unit]);
   return (
     <AccessLayout>
       <div className="label">Working unit</div>
@@ -27,7 +27,7 @@ export default function ChooseUnit() {
               </label>
             ))}
           </div>
-          <div className="row" style={{ marginTop: 24 }}><Button kind="primary" onClick={async () => { await auth.chooseUnit(unit); bumpSession(); nav(auth.pending()?.intended || '/dashboard'); }}>Continue</Button></div>
+          <div className="row" style={{ marginTop: 24 }}><Button kind="primary" onClick={async () => { await auth.chooseUnit(unit); bumpSession(); nav(auth.pending()?.intended || '/home'); }}>Continue</Button></div>
         </>
       )}</Load>
     </AccessLayout>

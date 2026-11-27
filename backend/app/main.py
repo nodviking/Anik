@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel
 
+from . import security
 from .ai import assistant, registry
 from .analytics import ps03_tools
 from .auth.permissions import ROLES, Officer, allowed, break_glass, matrix
@@ -59,14 +60,28 @@ def officer(request: Request, x_officer_id: str = Header(...), x_client_cert_fin
     return Officer(x_officer_id, roles, set(cases), device=(x_client_cert_subject or x_client_cert_fingerprint) if from_proxy else None)
 
 
+EVAL_FILE = Path(os.environ.get("TRINETRA_EVAL_FILE", Path(__file__).resolve().parents[2] / "artifacts" / "ai_eval" / "latest.json"))
+
+
 @app.get("/health")
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     st = assistant.model_status()
-    return {"status": "ok", "ai": st["mode"], "model": st, "audit_chain": verify_chain(), "cases": sorted(registry.REGISTRY)}
+    median = None
+    if EVAL_FILE.exists():
+        try:
+            median = json.loads(EVAL_FILE.read_text())["timing_ms"].get("answer_median")
+        except (ValueError, KeyError):
+            median = None
+    return {"status": "ok", "ai": st["mode"], "model": st, "audit_chain": verify_chain(), "cases": sorted(registry.REGISTRY), "answer_median_ms": median}
 
 
-EVAL_FILE = Path(os.environ.get("TRINETRA_EVAL_FILE", Path(__file__).resolve().parents[2] / "artifacts" / "ai_eval" / "latest.json"))
+
+
+@app.get("/api/security/egress")
+def security_egress(run: bool = False, o: Officer = Depends(officer)) -> dict[str, Any]:
+    """No egress result for the Security page. run=true runs the check now (about ten seconds)."""
+    return security.egress(run)
 
 
 @app.post("/api/ai/warm")

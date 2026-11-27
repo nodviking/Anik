@@ -6,7 +6,7 @@ import { addRecent, notify, now, rt } from './core';
 import * as A from './analytics';
 import type { Authority, Case, CaseRole, Note, Officer, Preferences, Role, Task, WidgetSlot } from './types';
 
-export const homeDefault = (sv: boolean): WidgetSlot[] => [{ id: 'needs', size: 'M' }, { id: 'replies', size: 'S' }, { id: 'alerts', size: 'S' }, { id: 'cases', size: 'W' }, { id: 'continue', size: 'M' }, ...(sv ? [{ id: 'pulse', size: 'M' } as WidgetSlot] : [])];
+export const homeDefault = (sv: boolean): WidgetSlot[] => [{ id: 'cases', size: 'W' }, { id: 'alerts', size: 'M' }, { id: 'continue', size: 'M' }, { id: 'security', size: 'M' }, { id: 'ai', size: 'M' }, ...(sv ? [{ id: 'pulse', size: 'M' } as WidgetSlot] : [])];
 import { fmtDate, fmtMsisdn, toE164, digitsOnly } from '../lib/format';
 import { sha256Text } from '../lib/sha256';
 
@@ -212,7 +212,8 @@ export const home = {
     const pulse = hasRole(c, 'SV') ? { stages: [...['Draft', 'Active', 'Under review', 'Charge sheet filed', 'Closed'].map((st) => [st, unit.filter((k) => k.status === st).length] as [string, number])], severity: (['S1', 'S2', 'S3', 'S4'] as const).map((sv) => [sv, unit.filter((k) => k.severity === sv && k.status !== 'Closed' && k.status !== 'Archived').length] as [string, number]) } : null;
     const folders = [...openCases].sort((a, b) => b.last - a.last).map(({ c: k }) => folderOf(k));
     const layout = db.homeLayouts[id] || homeDefault(!!pulse);
-    return { officer: c.officer, attention, recents, openCases, jobs, reqs, drafts, firstDay: !!c.officer.firstDay, alerts, pulse, folders, layout };
+    const unitName = db.units.find((u) => u.id === c.unitId)?.name || '';
+    return { officer: c.officer, unitName, attention, recents, openCases, jobs, reqs, drafts, firstDay: !!c.officer.firstDay, alerts, pulse, folders, layout };
   }),
   saveLayout: (layout: WidgetSlot[]) => rt(() => { const c = ctx(); db.homeLayouts[c.officer.id] = layout; audit({ officer: c.officer.id, route: 'B1', event: 'ui.home.layout', detail: layout.filter((x) => !x.hidden).map((x) => `${x.id}:${x.size}`).join(' ') }); }, 10),
   resetLayout: () => rt(() => { const c = ctx(); delete db.homeLayouts[c.officer.id]; return homeDefault(hasRole(c, 'SV')); }, 10),

@@ -5,6 +5,7 @@ export { auth, me, home, inbox, tasks, search, cases, legal, members, links, not
 export { evidence, records, subjects, analysis, assistant, boards, findings, reports, TEMPLATES, WORD_WARN } from '../server/api2';
 export { recordsCheck, requisitions, lookup, playbooks, reference, supervision, admin, system, devices, PERMISSIONS } from '../server/api3';
 export { ApiError } from '../server/session';
+export { security } from '../server/securityApi';
 export { analyse, severity, ps03, board as analyseBoard } from '../server/api4';
 export { outcome } from '../server/api5';
 export { unitCheck, type UnitKind, type UnitCheck } from '../server/unitCheck';

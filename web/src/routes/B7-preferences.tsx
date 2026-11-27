@@ -29,7 +29,7 @@ export default function PreferencesPage() {
           <Opt k="language" label="Interface language" value={p.language} opts={[['en', 'English'], ['hi', 'हिन्दी (Hindi)']]} onSel={(v) => save('language', { language: v as 'en' | 'hi' })} />
           <p className="small muted">Record data is never translated; only labels change.</p>
           <Opt k="dateFormat" label="Date format" value={p.dateFormat} opts={[['DD-MM-YYYY', 'DD-MM-YYYY (26-11-2026)']]} onSel={() => {}} />
-          <Opt k="startPage" label="Start page after sign-in" value={p.startPage} opts={[['/dashboard', 'Dashboard'], ['/cases', 'Case list'], ['/inbox', 'Inbox']]} onSel={(v) => save('startPage', { startPage: v as Preferences['startPage'] })} />
+          <Opt k="startPage" label="Start page after sign-in" value={p.startPage} opts={[['/home', 'Home'], ['/cases', 'Case list'], ['/inbox', 'Inbox']]} onSel={(v) => save('startPage', { startPage: v as Preferences['startPage'] })} />
           <label className="check"><input type="checkbox" checked={p.rememberId} onChange={(e) => { save('rememberId', { rememberId: e.target.checked }); try { if (e.target.checked) localStorage.setItem('trinetra.officerId', s.officer.id); else localStorage.removeItem('trinetra.officerId'); } catch { /* storage blocked */ } }} /> Remember my Officer ID on this computer<Saved show={savedKey === 'rememberId'} /></label>
         </section>
         {accentLabAllowed(s.roles) && <section className="span-12 panel" aria-label="Accent colour (testing)"><h2 style={{ marginBottom: 12 }}>Accent colour (testing)</h2><AccentControl /></section>}

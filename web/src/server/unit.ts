@@ -5,9 +5,9 @@ import { stored } from './session';
 
 export interface ModelStatus {
   endpoint: string; model: string; keep_alive: string; think: boolean; up: boolean; installed: boolean; loaded: boolean;
-  loaded_until?: string; vram_bytes?: number; version?: string; models?: string[]; error?: string; mode: 'model' | 'fallback';
+  loaded_until?: string; vram_bytes?: number; version?: string; digest?: string; models?: string[]; error?: string; mode: 'model' | 'fallback';
 }
-export interface UnitHealth { status: string; ai: 'model' | 'fallback'; model: ModelStatus; audit_chain: boolean; cases: string[] }
+export interface UnitHealth { answer_median_ms?: number | null; status: string; ai: 'model' | 'fallback'; model: ModelStatus; audit_chain: boolean; cases: string[] }
 export interface RouteChoice { choice: string; params: Record<string, unknown>; slots?: Record<string, unknown>; by: 'model' | 'router' | 'guard'; mode: 'model' | 'fallback'; ms: number; model_error?: string }
 export interface UnitFile { path: string; operator: string; request: string; rows: number; manifest_rows: number; rows_match: boolean; sha256: string; hash_match: boolean; description: string }
 export interface UnitToolResult<R = Record<string, unknown>> { tool: string; params: Record<string, unknown>; rows: R[]; truncated: boolean; ms: number; computed: boolean }
@@ -45,6 +45,8 @@ export const lastHealth = () => health.v;
 export const unitHasCase = (h: UnitHealth | null, caseId: string) => !!h && h.cases.includes(caseId);
 
 /** Tool choice by the local model (or the unit server's router when the model fails). Allow for a cold model load. */
+/** The no egress check on the unit server: last result, or run it now (about ten seconds). */
+export const unitEgress = (run: boolean) => call<{ ok: boolean | null; detail: string; at: number }>(`/api/security/egress${run ? '?run=true' : ''}`, {}, run ? 200_000 : 4000);
 /** Loads the local model in the background so the first question does not wait for it. */
 export const unitWarm = () => call<{ warmed: boolean }>('/api/ai/warm', { method: 'POST' }, 120_000);
 export const unitRoute = (caseId: string, question: string) =>

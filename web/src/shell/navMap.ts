@@ -25,6 +25,7 @@ const raw: [string, string, string | null][] = [
   ['^/admin/devices', 'settings', '/admin/devices'], ['^/admin/retention', 'settings', '/admin/retention'], ['^/admin/audit$', 'settings', '/admin/audit'],
   ['^/admin/audit/verify', 'settings', '/admin/audit/verify'], ['^/admin/system', 'settings', '/admin/system'], ['^/admin/backups', 'settings', '/admin/backups'],
   ['^/reference/towers', 'settings', '/reference/towers'], ['^/reference/operator-formats', 'settings', '/reference/operator-formats'], ['^/reference/ip-ranges', 'settings', '/reference/ip-ranges'],
+  ['^/security', 'security', null],
   ['^/help$', 'help', '/help'], ['^/help/', 'help', '/help'], ['^/help/how-location-works', 'help', '/help/how-location-works'], ['^/help/shortcuts', 'help', '/help/shortcuts'],
 ];
 const TABLE: Entry[] = raw.map(([p, rail, panel]) => ({ re: new RegExp(p), rail, panel, len: p.length }));

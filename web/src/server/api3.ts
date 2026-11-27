@@ -560,7 +560,7 @@ export const system = {
     }
     const bd = db.boards.filter((b) => !b.archived && cases.some((k) => k.id === b.caseId) && `${b.id} ${b.title}`.toLowerCase().includes(lc)).slice(0, 4);
     for (const b of bd) actions.push({ title: `Open board ${b.id}`, sub: b.title, href: `/cases/${b.caseId}/boards/${b.id}` });
-    const pages: [string, string][] = [['Home', '/dashboard'], ['Cases', '/cases'], ['Inbox', '/inbox'], ['Tasks', '/tasks'], ['Requisitions', '/requisitions'], ['Settings', '/account/profile'], ['Preferences', '/account/preferences'], ['Help', '/help'], ['New case', '/cases/new']];
+    const pages: [string, string][] = [['Home', '/home'], ['Cases', '/cases'], ['Inbox', '/inbox'], ['Tasks', '/tasks'], ['Requisitions', '/requisitions'], ['Settings', '/account/profile'], ['Preferences', '/account/preferences'], ['Help', '/help'], ['New case', '/cases/new']];
     if (cur) pages.push(['Overview', `/cases/${cur}`], ['Evidence', `/cases/${cur}/evidence`], ['Records', `/cases/${cur}/records`], ['Ask', `/cases/${cur}/assistant`], ['Analyse', `/cases/${cur}/analysis`], ['Map', `/cases/${cur}/analysis/location`], ['Board', `/cases/${cur}/boards`], ['Findings and reports', `/cases/${cur}/findings`], ['Notes', `/cases/${cur}/notes`]);
     for (const [l, h] of pages) if (l.toLowerCase().startsWith(lc) && t.length >= 2) actions.push({ title: `Go to ${l}`, href: h });
     if (actions.length) groups.push({ kind: 'Actions', items: actions.slice(0, 6) });

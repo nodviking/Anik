@@ -26,6 +26,7 @@ export const ROUTES: RouteDef[] = [
   { id: 'B6', title: 'Sign-in and security', path: '/account/security', roles: ALL, layout: 'account', nav: 'security', file: 'B6-sign-in-security' },
   { id: 'B7', title: 'Preferences', path: '/account/preferences', roles: ALL, layout: 'account', nav: 'preferences', file: 'B7-preferences' },
   { id: 'B8', title: 'Help centre', path: '/help', roles: ALL, layout: 'account', nav: 'help', file: 'B8-help-centre' },
+  { id: 'S1', title: 'Security', path: '/security', roles: ALL, layout: 'global', nav: 'security', file: 'S1-security' },
   { id: 'B10', title: 'Keyboard shortcuts', path: '/help/shortcuts', roles: ALL, layout: 'account', nav: 'shortcuts', file: 'B10-keyboard-shortcuts' },
   { id: 'B9', title: 'Help article', path: '/help/:articleId', roles: ALL, layout: 'account', nav: 'help', file: 'B9-help-article' },
 

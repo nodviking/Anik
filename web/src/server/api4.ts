@@ -96,6 +96,18 @@ export function keyLeads(caseId: string): KeyLead[] {
   return leads;
 }
 
+/** Bystander numbers in tower dumps are masked. When a check surfaces one as a lead (seen on a subject's route), it is
+ * shown unmasked, and that is recorded once per case and number in the audit log with the reason. */
+export function recordUnmasking(caseId: string, text: string, by: string) {
+  const subj = new Set(db.subjects.filter((s) => s.caseId === caseId).map((s) => s.number));
+  const dumpOnly = new Set(db.records.filter((r) => r.case_id === caseId && r.req === 'cell' && r.bystander).map((r) => r.a_party));
+  for (const n of dumpOnly) {
+    if (subj.has(n) || !text.includes(n.slice(3)) && !text.includes(n.slice(3, 8) + ' ' + n.slice(8))) continue;
+    if (db.audit.some((e) => e.caseId === caseId && e.event === 'privacy.number.unmasked' && e.object === n)) continue;
+    audit({ officer: 'System', caseId, route: 'F16', event: 'privacy.number.unmasked', object: n, detail: `${by}: seen on a subject's route in the tower dumps; shown unmasked as a lead to check` });
+  }
+}
+
 export const board = {
   /** Live mini results for every Analyse widget, and this officer's layout. */
   widgets: (caseId: string) => rt(() => {
@@ -238,7 +250,9 @@ export const analyse = {
     const { a } = reader(caseId, 'F16', 'analysis.leads.run');
     const pb = db.playbooks.find((p) => p.id === a.c.playbookId);
     const order = /extortion/i.test(a.c.crimeHead) ? ['shared-all', 'new-sim', 'route', 'sim-swap', 'handover-calls', 'caller-after', 'convoy', 'handover'] : /fraud|financial/i.test(pb?.caseType || a.c.crimeHead) ? ['convoy', 'handover', 'swap', 'window-only', 'night-shared', 'cross-case', 'many-sims'] : undefined;
-    return { ...a, leads: X.leadHunter(caseId, order), formula: X.LEAD_FORMULA, checks: X.LEAD_CHECKS, playbook: pb?.title };
+    const leads = X.leadHunter(caseId, order);
+    recordUnmasking(caseId, leads.map((l) => l.title + ' ' + l.reason).join(' '), 'Lead Hunter');
+    return { ...a, leads, formula: X.LEAD_FORMULA, checks: X.LEAD_CHECKS, playbook: pb?.title };
   }, 60),
   dismissLead: (caseId: string, id: string, reason: string) => rt(() => {
     const c = ctx(); caseAccess(c, caseId);

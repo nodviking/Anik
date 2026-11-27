@@ -52,6 +52,7 @@ def model_status(max_age_s: float = 5.0) -> dict[str, Any]:
         tags = httpx.get(base + "/api/tags", timeout=1.5).json().get("models", [])
         st["up"] = True
         st["installed"] = any(m.get("name") == MODEL for m in tags)
+        st["digest"] = next((m.get("digest") for m in tags if m.get("name") == MODEL), None)
         st["models"] = [m.get("name") for m in tags]
         st["version"] = httpx.get(base + "/api/version", timeout=1.5).json().get("version")
         ps = [m for m in httpx.get(base + "/api/ps", timeout=1.5).json().get("models", []) if m.get("name") == MODEL]

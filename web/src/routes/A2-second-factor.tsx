@@ -23,7 +23,7 @@ export default function SecondFactor() {
   const isAdmin = officer?.postings.some((x) => x.roles.includes('AD'));
   useEffect(() => { document.title = 'Second factor · TRINETRA'; if (!p) nav('/login'); refs.current[0]?.focus(); }, [p, nav]);
   useEffect(() => { const tick = () => auth.trainingCode().then(setTraining); tick(); const id = setInterval(tick, 5000); return () => clearInterval(id); }, []);
-  const done = (r: { multiUnit: boolean; intended?: string; startPage: string }) => { bumpSession(); nav(r.multiUnit ? '/login/unit' : r.intended || r.startPage || '/dashboard'); };
+  const done = (r: { multiUnit: boolean; intended?: string; startPage: string }) => { bumpSession(); nav(r.multiUnit ? '/login/unit' : r.intended || (r.startPage === '/dashboard' ? '/home' : r.startPage) || '/home'); };
   const submit = async (code: string) => {
     if (busy) return;
     setBusy(true); setErr(null);

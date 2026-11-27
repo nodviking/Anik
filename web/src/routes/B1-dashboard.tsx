@@ -1,13 +1,14 @@
-// B1 Home: a customisable board for the officer. Level 1 is "Needs you": the top three items, each with one action.
-// Then the officer's case folders, replies due, alerts across their cases, where they left off, and for
-// supervisors the unit pulse. The layout is kept per officer.
+// B1 Home. Hero: Needs you, the most urgent item large with its one action and the next two beside it. Then the
+// officer's case folders, alerts and where they left off, and the security and AI status. Rows below the hero are a
+// customisable board; the layout is kept per officer.
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { home } from '../lib/api';
+import { ShieldCheck, ShieldAlert, Cpu } from 'lucide-react';
+import { home, security } from '../lib/api';
 import { Button, LinkButton, Load, PageHead, useApi } from '../components/ui';
 import { WidgetBoard, type Slot, type WidgetDef } from '../components/WidgetBoard';
-import { CaseFolder } from '../components/CaseFolder';
-import { fmtDate, fmtDateTime, nowIst, relTime } from '../lib/format';
+import { CaseFolder, NewCaseFolder } from '../components/CaseFolder';
+import { fmtDate, fmtDateTime, fmtWhen, nowIst, relTime } from '../lib/format';
 import { useLang } from '../i18n';
 import { useSession } from '../shells/session';
 
@@ -15,9 +16,59 @@ function greeting() { const h = new Date(nowIst()).getUTCHours(); return h < 12 
 const firstName = (n: string) => n.replace(/^(Insp|SI|HC|ACP|DSP|Sh|Dr)\.?\s+/, '').split(/\s+/)[0].replace(/\.$/, '');
 type D = Awaited<ReturnType<typeof home.dashboard>>;
 
-const EmptyOne = ({ text, to, label }: { text: string; to: string; label: string }) => (
-  <div className="wempty"><p className="wquiet">{text}</p><LinkButton small to={to}>{label}</LinkButton></div>
-);
+function NeedsYou({ d }: { d: D }) {
+  const nav = useNavigate();
+  const queue = [...d.attention].sort((a, b) => (a.due ?? a.at) - (b.due ?? b.at));
+  const [first, ...rest] = queue;
+  return (
+    <section className="hm-needs" data-level="1" aria-labelledby="ny">
+      <div className="hm-main">
+        <span className="eyebrow" id="ny" style={{ margin: 0 }}>Needs you</span>
+        {first ? <>
+          <p className="hm-main-t">{first.text}</p>
+          <p className="hm-main-s">{first.caseId || 'Unit'} · {first.due ? `due ${fmtDate(first.due)}` : relTime(first.at)}</p>
+          <div className="row" style={{ marginTop: 'auto' }}><Button kind="primary" onClick={() => nav(first.href)}>{first.action}</Button>{queue.length > 3 && <LinkButton kind="text" to="/inbox?filter=unread">{queue.length - 3} more in the inbox</LinkButton>}</div>
+        </> : <><p className="hm-main-t">Nothing needs you right now.</p><div className="row" style={{ marginTop: 'auto' }}><LinkButton to="/cases">Open cases</LinkButton></div></>}
+      </div>
+      <div className="hm-side">
+        {rest.slice(0, 2).map((n) => (
+          <button key={n.id} type="button" className="hm-small plain" onClick={() => nav(n.href)}>
+            <span className="hm-small-t">{n.text}</span>
+            <span className="hm-small-s">{n.caseId || 'Unit'} · {n.due ? `due ${fmtDate(n.due)}` : relTime(n.at)}</span>
+            <span className="hm-small-a">{n.action}</span>
+          </button>
+        ))}
+        {rest.length === 0 && <div className="hm-small" style={{ cursor: 'default' }}><span className="hm-small-s">No other items.</span></div>}
+      </div>
+    </section>
+  );
+}
+
+function SecurityCard() {
+  const q = useApi(['security'], () => security.status());
+  if (!q.data) return <p className="wquiet">Checking the controls.</p>;
+  const d = q.data;
+  const ok = d.failing.length === 0;
+  return (
+    <div className={`hm-sec ${ok ? '' : 'bad'}`}>
+      {ok ? <ShieldCheck size={30} aria-hidden="true" /> : <ShieldAlert size={30} aria-hidden="true" />}
+      <div><p className="wline"><strong>{ok ? (d.unknown.length ? 'Checked controls passing' : 'All controls passing') : `Failing: ${d.failing.join(', ')}`}</strong></p>
+        <p className="wquiet">{d.verifiedAt ? `Originals and audit chain verified ${fmtWhen(d.verifiedAt)}.` : `Not yet verified this session: ${d.unknown.join(', ') || 'none'}.`}</p></div>
+    </div>
+  );
+}
+function AiCard() {
+  const q = useApi(['security'], () => security.status());
+  const ai = q.data?.ai;
+  if (!ai) return <p className="wquiet">Checking the local model.</p>;
+  return (
+    <div className="hm-sec">
+      <Cpu size={30} aria-hidden="true" />
+      <div><p className="wline"><strong>{ai.ready ? `Local model ${ai.model === 'qwen3:8b' ? 'Qwen3 8B' : ai.model}, ready` : 'Local model not running'}</strong></p>
+        <p className="wquiet">{ai.ready ? `${ai.loaded ? 'Loaded' : 'Loads on the first question'}${ai.medianMs ? `; median answer ${(ai.medianMs / 1000).toFixed(1)} s` : ''}. Nothing leaves this machine.` : 'Ask uses the rule router meanwhile. Start Ollama and run: ollama pull qwen3:8b'}</p></div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   useLang();
@@ -27,47 +78,39 @@ export default function Dashboard() {
   const q = useApi(['dashboard'], () => home.dashboard());
   const set = (d: D, layout: Slot[]) => qc.setQueryData(['dashboard'], { ...d, layout });
   return (
-    <>
-      <PageHead eyebrow={fmtDate(nowIst())} title={`${greeting()}, ${s ? firstName(s.officer.name) : ''}.`} sub="What needs you first, then where you left off." />
-      <Load q={q} lines={8}>{(d) => {
-        const queue = [...d.attention].sort((a, b) => (a.due ?? a.at) - (b.due ?? b.at));
-        const defs: WidgetDef[] = [
-          { id: 'needs', label: 'Needs you', render: (size) => queue.length === 0 ? <EmptyOne text="Nothing needs you right now." to="/cases" label="Open cases" /> : (
-            <>
-              <ul className="wlist">{queue.slice(0, size === 'T' ? 3 : 1).map((n, i) => (
-                <li key={n.id} className={i === 0 ? 'wtop' : ''}><span className="grow"><span className={i === 0 ? 'wline' : 'trunc'}>{n.text}</span><span className="wquiet">{n.caseId || 'Unit'} · {n.due ? `due ${fmtDate(n.due)}` : relTime(n.at)}</span></span>
-                  <Button small kind={i === 0 ? 'primary' : 'secondary'} onClick={() => nav(n.href)}>{n.action}</Button></li>
-              ))}</ul>
-              <LinkButton small kind="text" to="/inbox?filter=unread">{queue.length > (size === 'T' ? 3 : 1) ? `${queue.length - (size === 'T' ? 3 : 1)} more in the inbox` : 'Open inbox'}</LinkButton>
-            </>
-          ) },
-          { id: 'cases', label: 'My cases', render: () => d.folders.length === 0 ? <EmptyOne text="You are not on any open case." to="/cases/new" label="New case" /> : (
-            <ul className="wfolders" tabIndex={0} aria-label="My case folders, scrollable">{d.folders.slice(0, 4).map((f) => <li key={f.id}><CaseFolder f={f} /></li>)}</ul>
-          ) },
-          { id: 'replies', label: 'Replies due', to: '/requisitions?status=awaiting', render: () => d.reqs.length === 0 ? <EmptyOne text="No replies awaited." to="/requisitions" label="Requisitions" /> : (
-            <>
-              <p className="wfig"><span className="n">{d.reqs.filter((r) => r.days <= 7).length}</span><span className="u">this week</span></p>
-              <ul className="wlist">{d.reqs.slice(0, 3).map(({ r, days }) => <li key={r.id}><span className="grow trunc">{r.recipient}, {r.kind}</span><span className={days < 0 ? 'wover' : 'wquiet'}>{days < 0 ? `${-days} days overdue` : `due in ${days} days`}</span></li>)}</ul>
-            </>
-          ) },
-          { id: 'alerts', label: 'Alerts', render: () => d.alerts.length === 0 ? <p className="wquiet">No open alerts on your cases.</p> : (
-            <ul className="wlist">{d.alerts.slice(0, 3).map((a) => <li key={a.id}><button type="button" className="plainbtn" onClick={() => nav(`/cases/${a.caseId}/analysis/${a.kind === 'handover' ? 'handover' : 'cotravel'}`)}><span className="trunc">{a.text}</span><span className="wquiet">{a.caseId} · {relTime(a.at)}</span></button></li>)}</ul>
-          ) },
-          { id: 'continue', label: 'Continue', render: () => {
-            const items = d.recents.length ? d.recents.slice(0, 4).map((r) => ({ k: r.href, t: r.label, sub: r.caseId, at: r.at, href: r.href })) : d.openCases.slice(0, 4).map(({ c, last, next }) => ({ k: c.id, t: c.title, sub: `Next: ${next}`, at: last, href: `/cases/${c.id}` }));
-            return items.length === 0 ? <p className="wquiet">Places you work will appear here.</p> : (
-              <ul className="wlist">{items.map((r) => <li key={r.k}><button type="button" className="plainbtn" onClick={() => nav(r.href)} title={fmtDateTime(r.at)}><span className="trunc">{r.t}</span><span className="wquiet">{r.sub} · {relTime(r.at)}</span></button></li>)}</ul>
-            );
-          } },
-          ...(d.pulse ? [{ id: 'pulse', label: 'Unit pulse', to: '/supervision', render: () => (
-            <div className="wpulse">
-              <div><p className="wquiet">By stage</p><ul className="wpairs">{d.pulse!.stages.map(([k, n]) => <li key={k}><span>{k}</span><strong>{n}</strong></li>)}</ul></div>
-              <div><p className="wquiet">Open, by severity</p><ul className="wpairs">{d.pulse!.severity.map(([k, n]) => <li key={k}><span>{k}</span><strong>{n}</strong></li>)}</ul></div>
-            </div>
-          ) } as WidgetDef] : []),
-        ];
-        return <WidgetBoard name="Home" defs={defs} layout={d.layout as Slot[]} onSave={async (l) => { await home.saveLayout(l); set(d, l); }} onReset={async () => { const l = await home.resetLayout(); set(d, l as Slot[]); return l as Slot[]; }} />;
-      }}</Load>
-    </>
+    <Load q={q} lines={8}>{(d) => {
+      const defs: WidgetDef[] = [
+        { id: 'cases', label: 'My cases', render: () => (
+          <ul className="wfolders" tabIndex={0} aria-label="My case folders, scrollable">
+            {d.folders.map((f) => <li key={f.id}><CaseFolder f={f} /></li>)}
+            {s?.roles.some((r) => r === 'IO' || r === 'SV') && <li><NewCaseFolder /></li>}
+          </ul>
+        ) },
+        { id: 'alerts', label: 'Alerts', render: () => d.alerts.length === 0 ? <p className="wquiet">No open alerts on your cases. Co-movement, handset changes and linked numbers appear here.</p> : (
+          <ul className="wlist">{d.alerts.slice(0, 4).map((a) => <li key={a.id}><button type="button" className="plainbtn" onClick={() => nav(`/cases/${a.caseId}/analysis/${a.kind === 'handover' ? 'handover' : 'cotravel'}`)}><span className="trunc">{a.text}</span><span className="wquiet">{a.caseId} · {relTime(a.at)}</span></button></li>)}</ul>
+        ) },
+        { id: 'continue', label: 'Continue', render: () => {
+          const items = d.recents.length ? d.recents.slice(0, 4).map((r) => ({ k: r.href, t: r.label, sub: r.caseId, at: r.at, href: r.href })) : d.openCases.slice(0, 4).map(({ c, last, next }) => ({ k: c.id, t: c.title, sub: `Next: ${next}`, at: last, href: `/cases/${c.id}` }));
+          return items.length === 0 ? <p className="wquiet">Answers, boards and reports you open appear here.</p> : (
+            <ul className="wlist">{items.map((r) => <li key={r.k}><button type="button" className="plainbtn" onClick={() => nav(r.href)} title={fmtDateTime(r.at)}><span className="trunc">{r.t}</span><span className="wquiet">{r.sub} · {relTime(r.at)}</span></button></li>)}</ul>
+          );
+        } },
+        { id: 'security', label: 'Security status', to: '/security', render: () => <SecurityCard /> },
+        { id: 'ai', label: 'AI status', render: () => <AiCard /> },
+        ...(d.pulse ? [{ id: 'pulse', label: 'Unit pulse', to: '/supervision', render: () => (
+          <div className="wpulse">
+            <div><p className="wquiet">By stage</p><ul className="wpairs">{d.pulse!.stages.map(([k, n]) => <li key={k}><span>{k}</span><strong>{n}</strong></li>)}</ul></div>
+            <div><p className="wquiet">Open, by severity</p><ul className="wpairs">{d.pulse!.severity.map(([k, n]) => <li key={k}><span>{k}</span><strong>{n}</strong></li>)}</ul></div>
+          </div>
+        ) } as WidgetDef] : []),
+      ];
+      return (
+        <>
+          <PageHead eyebrow={fmtDate(nowIst())} title={`${greeting()}, ${s ? firstName(s.officer.name) : ''}.`} sub={d.unitName || 'What needs you first, then where you left off.'} />
+          <NeedsYou d={d} />
+          <WidgetBoard name="Home" defs={defs} layout={d.layout as Slot[]} onSave={async (l) => { await home.saveLayout(l); set(d, l); }} onReset={async () => { const l = await home.resetLayout(); set(d, l as Slot[]); return l as Slot[]; }} />
+        </>
+      );
+    }}</Load>
   );
 }
