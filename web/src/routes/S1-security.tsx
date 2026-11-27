@@ -29,7 +29,7 @@ export default function Security() {
       };
       return (
         <>
-          <PageHead eyebrow="Security" title="Security." sub="Every control that protects case data, with its evidence. Nothing here leaves this machine." actions={<>
+          <PageHead eyebrow="Security" title="Security." sub="Every control that protects case data, with its evidence. Nothing leaves this machine." actions={<>
             <Button icon={<Download size={16} />} onClick={report}>Export security report</Button>
             <Button kind="primary" icon={<ShieldCheck size={16} />} disabled={!!prog} onClick={() => verify(d.files)}>Verify now</Button>
           </>} />
