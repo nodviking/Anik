@@ -4,9 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ROUTES, roleOk, type RouteDef } from './routeTable';
 import { AccountShell, AdminShell, CaseShell, GlobalShell, SystemLayout, helpFor } from './shells/Shells';
 import { applyPrefs, bumpSession, useSession } from './shells/session';
-import { ToastProvider, Skeleton, NoAccess } from './components/ui';
+import { ToastProvider, Skeleton, NoAccess, useToast } from './components/ui';
 import { EvidenceProvider } from './components/evidence';
 import { AnalyseFrame } from './components/AnalyseFrame';
+import { onShell } from './lib/desktop';
+import { runTour, tourOf } from './lib/tour';
 import { auth, system } from './lib/api';
 import { db } from './server/store';
 
@@ -80,8 +82,29 @@ function IdleLock() {
     const ev = ['mousemove', 'keydown', 'mousedown', 'scroll', 'touchstart'];
     ev.forEach((x) => window.addEventListener(x, bump, { passive: true }));
     const id = setInterval(() => { if (Date.now() - last > mins * 60000) { auth.lock(); bumpSession(); nav(`/session/locked?next=${encodeURIComponent(loc.pathname + loc.search)}`); } }, 15000);
-    return () => { ev.forEach((x) => window.removeEventListener(x, bump)); clearInterval(id); };
+    // Desktop app: the screen lock locks TRINETRA too.
+    let off = () => {};
+    void onShell('screen-locked', () => { auth.lock(); bumpSession(); nav(`/session/locked?next=${encodeURIComponent(loc.pathname + loc.search)}`); }).then((f) => { off = f; });
+    return () => { ev.forEach((x) => window.removeEventListener(x, bump)); clearInterval(id); off(); };
   }, [s, nav, loc]);
+  return null;
+}
+
+/** Installed app smoke test: the scripted tour (only when the shell was launched with TRINETRA_TEST=1). */
+function TestTour() {
+  const nav = useNavigate();
+  useEffect(() => { if (tourOf()) void runTour((p) => { bumpSession(); nav(p); }, () => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+/** Desktop app: a short notice when the shell restarted the unit server. */
+function ShellNotices() {
+  const toast = useToast();
+  useEffect(() => {
+    let off = () => {};
+    void onShell('sidecar-restarted', (ok) => toast(ok ? 'The unit server stopped and was restarted. Your work is kept.' : 'The unit server stopped; restarting it.')).then((f) => { off = f; });
+    return () => off();
+  }, [toast]);
   return null;
 }
 
@@ -95,7 +118,7 @@ function Prefs() {
 function Root() {
   const loc = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
-  return <ToastProvider><EvidenceProvider><Shortcuts /><IdleLock /><Prefs /><Suspense fallback={<div style={{ padding: 32 }}><Skeleton /></div>}><Outlet /></Suspense></EvidenceProvider></ToastProvider>;
+  return <ToastProvider><EvidenceProvider><Shortcuts /><IdleLock /><ShellNotices /><TestTour /><Prefs /><Suspense fallback={<div style={{ padding: 32 }}><Skeleton /></div>}><Outlet /></Suspense></EvidenceProvider></ToastProvider>;
 }
 
 function wrap(r: RouteDef) {

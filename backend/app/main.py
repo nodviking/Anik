@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import time
@@ -18,6 +19,39 @@ from .analytics import ps03_tools
 from .auth.permissions import ROLES, Officer, allowed, break_glass, matrix
 
 app = FastAPI(title="TRINETRA unit server", version="1.0.0", docs_url=None, redoc_url=None)
+
+# Desktop app: the shell starts this server on 127.0.0.1 with a random port and a 256 bit token per launch, and the
+# webview sends the token on every request. Without the token no other process on the machine can drive the API.
+SESSION_TOKEN = os.environ.get("TRINETRA_SESSION_TOKEN", "")
+DESKTOP_ORIGINS = {"tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"}
+
+
+@app.middleware("http")
+async def session_token(request: Request, call_next: Any) -> Any:
+    from fastapi.responses import JSONResponse, Response
+
+    origin = request.headers.get("origin", "")
+    cors = {
+        "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "content-type, x-officer-id, x-trinetra-token, range",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Expose-Headers": "content-range, content-length, accept-ranges", "Vary": "Origin",
+    } if origin in DESKTOP_ORIGINS else {}
+    if request.method == "OPTIONS" and cors:
+        return Response(status_code=204, headers=cors)
+    # The offline basemap is reference data, not case data: map tiles and fonts are served without the token.
+    public_map = request.method == "GET" and request.url.path.startswith("/maps/")
+    if SESSION_TOKEN and not public_map and not hmac.compare_digest(request.headers.get("x-trinetra-token", ""), SESSION_TOKEN):
+        return JSONResponse({"detail": "Session token required."}, status_code=401, headers=cors)
+    resp = await call_next(request)
+    for k, v in cors.items():
+        resp.headers[k] = v
+    return resp
+
+
+# Offline basemap for the desktop app, served with range requests (PMTiles reads byte ranges).
+if os.environ.get("TRINETRA_MAPS_DIR"):
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/maps", StaticFiles(directory=os.environ["TRINETRA_MAPS_DIR"]), name="maps")
 TRUSTED_PROXIES = set(os.environ.get("TRUSTED_PROXIES", "127.0.0.1,testclient").split(","))
 DEV_OFFICERS: dict[str, tuple[tuple[str, ...], set[str]]] = {
     "RJ-CYB-2231": (("IO",), {"CR-2026-0142", "CR-2026-0131", "CR-2026-0160", "CR-2026-0214"}),
@@ -68,7 +102,7 @@ EVAL_FILE = Path(os.environ.get("TRINETRA_EVAL_FILE", Path(__file__).resolve().p
 def health() -> dict[str, Any]:
     st = assistant.model_status()
     median = None
-    if EVAL_FILE.exists():
+    if EVAL_FILE.is_file():
         try:
             median = json.loads(EVAL_FILE.read_text())["timing_ms"].get("answer_median")
         except (ValueError, KeyError):
@@ -76,6 +110,27 @@ def health() -> dict[str, Any]:
     return {"status": "ok", "ai": st["mode"], "model": st, "audit_chain": verify_chain(), "cases": sorted(registry.REGISTRY), "answer_median_ms": median}
 
 
+
+
+# Installed app smoke test only: the page reports which route its test tour is on, so the script can capture the
+# window at the right moment. Not available unless the app was launched with TRINETRA_TEST=1.
+_TOUR: dict[str, Any] = {"route": None, "i": -1}
+
+
+@app.post("/api/test/tour")
+def tour_set(body: dict[str, Any]) -> dict[str, Any]:
+    if os.environ.get("TRINETRA_TEST") != "1":
+        raise HTTPException(404, "Not found.")
+    _TOUR.update({k: v for k, v in body.items() if k in ("route", "i", "ack", "restored")})
+    _TOUR["at"] = time.time()
+    return _TOUR
+
+
+@app.get("/api/test/tour")
+def tour_get() -> dict[str, Any]:
+    if os.environ.get("TRINETRA_TEST") != "1":
+        raise HTTPException(404, "Not found.")
+    return _TOUR
 
 
 @app.get("/api/security/egress")

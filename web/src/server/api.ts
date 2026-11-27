@@ -9,6 +9,7 @@ import type { Authority, Case, CaseRole, Note, Officer, Preferences, Role, Task,
 export const homeDefault = (sv: boolean): WidgetSlot[] => [{ id: 'cases', size: 'W' }, { id: 'alerts', size: 'M' }, { id: 'continue', size: 'M' }, { id: 'security', size: 'M' }, { id: 'ai', size: 'M' }, ...(sv ? [{ id: 'pulse', size: 'M' } as WidgetSlot] : [])];
 import { fmtDate, fmtMsisdn, toE164, digitsOnly } from '../lib/format';
 import { sha256Text } from '../lib/sha256';
+import { touchId } from '../lib/desktop';
 
 // ---------- TOTP (RFC 6238), 30 second step, one step tolerance ----------
 function secretFor(o: Officer) { return new TextEncoder().encode('TRINETRA-TRAINING-' + o.id); }
@@ -96,6 +97,18 @@ export const auth = {
     if (!s || s.locked) return;
     saveStored({ ...s, locked: true });
     audit({ officer: s.officerId, route: 'A4', event: 'auth.session.locked' });
+  },
+  /** Desktop app: unlock with Touch ID (or the macOS login password) through the shell's LocalAuthentication check. */
+  async unlockWithDevice() {
+    const ok = await touchId();
+    return rt(() => {
+      const s = stored();
+      if (!s) throw new ApiError(401, 'Sign in again.');
+      if (!ok) throw new ApiError(401, 'Touch ID did not confirm. Use your password.');
+      saveStored({ ...s, locked: false });
+      audit({ officer: s.officerId, route: 'A4', event: 'auth.session.unlocked', detail: 'Touch ID on this Mac' });
+      return true;
+    }, 50);
   },
   async unlock(password: string) {
     return rt(() => {

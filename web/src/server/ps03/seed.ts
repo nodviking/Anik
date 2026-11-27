@@ -6,6 +6,7 @@ import * as I from '../ingest';
 import * as X from '../analytics2';
 import * as BD from '../boards';
 import { markReady, notify } from '../core';
+import { restore, startSaving } from '../persist';
 import { brief, loadFiles } from './files';
 import { loadLrn } from './ingest';
 import './ingest';
@@ -155,6 +156,9 @@ export async function seedPs03() {
   I.onDatasetVersion((caseId) => X.refreshAlerts(caseId, nowIst()));
   setAuditClock(nowIst);
   I.setIngestClock(nowIst);
+  // the officer's work from earlier sessions (browser and desktop app)
+  await restore();
+  startSaving();
   markReady();
 }
 

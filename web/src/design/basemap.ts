@@ -3,9 +3,11 @@
 import type { StyleSpecification, LayerSpecification } from 'maplibre-gl';
 import { PMTiles, httpSource } from '../lib/pmtiles';
 import { cssVar } from './colors';
+import { apiBase } from '../lib/desktop';
 
-export const TILES_URL = '/maps/corridor.pmtiles';
-const FONT_PROBE = '/maps/fonts/Noto Sans Regular/0-255.pbf';
+// In the desktop app the basemap is served by the bundled unit server; in the browser by this origin.
+export const TILES_URL = () => `${apiBase()}/maps/corridor.pmtiles`;
+const FONT_PROBE = () => `${apiBase()}/maps/fonts/Noto Sans Regular/0-255.pbf`;
 
 export interface BasemapStatus { tiles: boolean; fonts: boolean; maxZoom: number; bounds?: [number, number, number, number] }
 let status: Promise<BasemapStatus> | null = null;
@@ -23,9 +25,9 @@ async function exists(url: string): Promise<boolean> {
 /** Whether the archive and fonts are installed. Checked once per page load. */
 export function basemapStatus(): Promise<BasemapStatus> {
   if (!status) status = (async () => {
-    const [tiles, fonts] = await Promise.all([exists(TILES_URL), exists(FONT_PROBE)]);
+    const [tiles, fonts] = await Promise.all([exists(TILES_URL()), exists(FONT_PROBE())]);
     if (!tiles) return { tiles, fonts, maxZoom: 15 };
-    archive = new PMTiles(httpSource(TILES_URL));
+    archive = new PMTiles(httpSource(TILES_URL()));
     try { const h = await archive.getHeader(); return { tiles, fonts, maxZoom: h.maxZoom, bounds: h.bounds }; }
     catch { return { tiles: false, fonts, maxZoom: 15 }; }
   })();
@@ -82,7 +84,7 @@ export function baseStyle(s: BasemapStatus): StyleSpecification {
     );
   }
   return {
-    version: 8, ...(s.fonts ? { glyphs: '/maps/fonts/{fontstack}/{range}.pbf' } : {}),
+    version: 8, ...(s.fonts ? { glyphs: `${apiBase()}/maps/fonts/{fontstack}/{range}.pbf` } : {}),
     sources: { [src]: { type: 'vector', tiles: ['pmtiles://corridor/{z}/{x}/{y}'], maxzoom: s.maxZoom, attribution: '© OpenStreetMap contributors' } },
     layers,
   };

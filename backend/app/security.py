@@ -19,8 +19,8 @@ def egress(run: bool = False) -> dict[str, Any]:
     if run or not _last:
         t = time.time()
         script = ROOT / "scripts" / "no_egress_check.py"
-        if not script.exists():
-            _last = {"ok": None, "detail": "No egress check script in this build.", "at": t}
+        if not script.exists() or getattr(sys, "frozen", False):
+            _last = {**runtime_check(), "at": t, "ms": round((time.time() - t) * 1000)}
             return _last
         try:
             p = subprocess.run([sys.executable, str(script)], cwd=ROOT, capture_output=True, text=True, timeout=180)
@@ -29,3 +29,36 @@ def egress(run: bool = False) -> dict[str, Any]:
         except subprocess.TimeoutExpired:
             _last = {"ok": False, "detail": "The check did not finish in 180 seconds.", "at": t}
     return _last
+
+
+def runtime_check() -> dict[str, Any]:
+    """In-process no egress check (used by the frozen desktop build, where the script and its interpreter are not
+    shipped): every outbound socket connect is blocked and recorded while the main endpoints are served."""
+    import socket
+
+    from fastapi.testclient import TestClient
+
+    from .main import SESSION_TOKEN, app
+
+    attempts: list[str] = []
+    real = socket.socket.connect
+
+    def guard(self: socket.socket, addr: Any) -> Any:
+        host = addr[0] if isinstance(addr, tuple) else str(addr)
+        if host not in ("127.0.0.1", "::1", "localhost"):
+            attempts.append(str(addr))
+            raise OSError("outbound connection blocked by the no egress check")
+        return real(self, addr)
+
+    socket.socket.connect = guard  # type: ignore[method-assign,assignment]
+    try:
+        c = TestClient(app)
+        h = {"X-Officer-Id": "RJ-CYB-2231", "X-Trinetra-Token": SESSION_TOKEN}
+        c.get("/health", headers=h)
+        for t in ("common_contacts", "device_changes", "numbers_outside", "co_travel", "dark_calls"):
+            c.post(f"/api/cases/CR-2026-0214/tools/{t}", json={}, headers=h)
+    finally:
+        socket.socket.connect = real  # type: ignore[method-assign]
+    if attempts:
+        return {"ok": False, "detail": "Outbound connection attempted: " + ", ".join(attempts)}
+    return {"ok": True, "detail": "No egress: no outbound connection attempted while serving the main endpoints."}

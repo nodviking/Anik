@@ -2,6 +2,7 @@
 // the Caddy gateway in deployment. Every call carries the signed-in officer; the unit server checks role and case
 // membership again. When the unit server or its model is not reachable, callers use the in-page server instead.
 import { stored } from './session';
+import { apiBase, apiHeaders } from '../lib/desktop';
 
 export interface ModelStatus {
   endpoint: string; model: string; keep_alive: string; think: boolean; up: boolean; installed: boolean; loaded: boolean;
@@ -20,7 +21,7 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 8000): 
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const r = await fetch(path, { ...init, signal: ctl.signal, headers: { 'content-type': 'application/json', ...(s ? { 'X-Officer-Id': s.officerId } : {}), ...(init.headers || {}) } });
+    const r = await fetch(apiBase() + path, { ...init, signal: ctl.signal, headers: { 'content-type': 'application/json', ...apiHeaders(), ...(s ? { 'X-Officer-Id': s.officerId } : {}), ...(init.headers || {}) } });
     if (!r.ok) return null;
     const j = await r.json();
     if (j && typeof j === 'object' && 'unit' in j && j.unit === 'down') return null;

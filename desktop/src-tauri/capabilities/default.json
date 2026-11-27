@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Deny by default. The main window may call the app's own commands and the save dialog; nothing else. No remote URL is allowed to call into the app.",
+  "windows": ["main"],
+  "permissions": ["core:event:default", "dialog:allow-save"]
+}

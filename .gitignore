@@ -14,3 +14,9 @@ backend/.mypy_cache/
 backend/.ruff_cache/
 ops/env/
 ops/maps/*.pmtiles
+desktop/sidecar/
+desktop/.pyi-build/
+desktop/src-tauri/target/
+desktop/node_modules/
+desktop/touchid/touchid
+desktop/test/winid

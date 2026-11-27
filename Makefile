@@ -1,4 +1,4 @@
-.PHONY: certs check test e2e egress maps dev unit ai
+.PHONY: certs check test e2e egress maps dev unit ai app install-app
 certs:
 	sh ops/pki/make-dev-certs.sh
 check:
@@ -23,3 +23,25 @@ unit:
 ai:
 	@curl -s -m 5 http://127.0.0.1:8000/api/health | python3 -c "import sys,json; h=json.load(sys.stdin); m=h['model']; print('AI mode:', h['ai'], '| Ollama', m.get('version'), '| model', m['model'], 'installed' if m['installed'] else 'NOT installed (run: ollama pull ' + m['model'] + ')')"
 	@curl -s -m 120 -X POST http://127.0.0.1:8000/api/cases/CR-2026-0214/route -H 'content-type: application/json' -H 'X-Officer-Id: RJ-CYB-2231' -d '{"question":"Kya kisi ne phone badla?","use_model":true}'; echo
+# Desktop app (Apple Silicon): the web build, the frozen unit server, the Touch ID helper, then Tauri. The bundle is
+# built outside the synced Desktop folder (File Provider adds Finder attributes that codesign rejects), then cleaned,
+# signed ad hoc, and packed into a DMG.
+APPDIR = $(HOME)/Library/Caches/trinetra-build
+APPBUNDLE = $(APPDIR)/target/aarch64-apple-darwin/release/bundle/macos/TRINETRA.app
+app:
+	cd web && npx vite build && rm -rf dist/maps
+	sh desktop/build-sidecar.sh
+	cd desktop/touchid && swiftc -O touchid.swift -o touchid
+	cd desktop && CARGO_TARGET_DIR=$(APPDIR)/target npx tauri build --target aarch64-apple-darwin --bundles app --no-sign
+	xattr -cr "$(APPBUNDLE)"
+	codesign --force --deep --options runtime -s - "$(APPBUNDLE)"
+	codesign --verify --deep --strict "$(APPBUNDLE)"
+	rm -f "$(APPDIR)/TRINETRA_3.3.0_aarch64.dmg"
+	hdiutil create -volname TRINETRA -srcfolder "$(APPBUNDLE)" -ov -format UDZO "$(APPDIR)/TRINETRA_3.3.0_aarch64.dmg"
+	@echo "App: $(APPBUNDLE)"; echo "DMG: $(APPDIR)/TRINETRA_3.3.0_aarch64.dmg"
+# Copies the local build into /Applications and clears the quarantine attribute (local, ad hoc signed build).
+install-app:
+	rm -rf /Applications/TRINETRA.app
+	ditto "$(APPBUNDLE)" /Applications/TRINETRA.app
+	codesign --verify --deep --strict /Applications/TRINETRA.app
+	xattr -dr com.apple.quarantine /Applications/TRINETRA.app || true

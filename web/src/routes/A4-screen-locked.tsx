@@ -1,4 +1,5 @@
 // A4 Screen locked
+import { isDesktop } from '../lib/desktop';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock } from 'lucide-react';
@@ -31,7 +32,7 @@ export default function ScreenLocked() {
       <p className="muted" style={{ marginBottom: 20 }}>Your work is kept exactly where you left it. Enter your password to continue.</p>
       <form onSubmit={(e) => { e.preventDefault(); unlock(); }}>
         <Field label="Password" id="lpw" error={err}><input ref={ref} id="lpw" type="password" className="input big" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></Field>
-        <div className="row"><Button kind="primary" type="submit" onClick={unlock}>Unlock</Button><Button onClick={() => { auth.logout('You signed out from the locked screen.'); bumpSession(); nav('/logout?reason=you'); }}>Sign out</Button></div>
+        <div className="row"><Button kind="primary" type="submit" onClick={unlock}>Unlock</Button>{isDesktop() && <Button onClick={async () => { try { await auth.unlockWithDevice(); bumpSession(); nav(sp.get('next') || '/home', { replace: true }); } catch (e) { setErr((e as Error).message); } }}>Unlock with Touch ID</Button>}<Button onClick={() => { auth.logout('You signed out from the locked screen.'); bumpSession(); nav('/logout?reason=you'); }}>Sign out</Button></div>
       </form>
       <p className="small muted" style={{ marginTop: 24 }}>Another officer who needs this computer chooses Sign out. Nobody can unlock as someone else. Drafts stay saved on the server.</p>
     </AccessLayout>

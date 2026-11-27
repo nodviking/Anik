@@ -1,5 +1,9 @@
 // File downloads generated on the page (CSV, text, PNG). No data is written to browser storage.
+import { isDesktop, saveThroughDialog } from './desktop';
+
 export function downloadBlob(name: string, blob: Blob) {
+  // the desktop app saves only through the save dialog
+  if (isDesktop()) { void saveThroughDialog(name, blob); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;

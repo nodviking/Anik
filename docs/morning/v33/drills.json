@@ -1,0 +1,37 @@
+{
+ "at": "2026-11-27T22:11:23.729Z",
+ "results": [
+  {
+   "name": "Ollama stopped: Ask uses the labelled rule router",
+   "ok": true,
+   "detail": "ai fallback, device_changes by router"
+  },
+  {
+   "name": "Ollama back: Ask uses the local model again",
+   "ok": true,
+   "detail": "device_changes by model",
+   "ms": 14614
+  },
+  {
+   "name": "unit server killed: the app restarts it",
+   "ok": true,
+   "detail": "same port, same token",
+   "ms": 2514
+  },
+  {
+   "name": "offline: no connection leaves the machine (Wi-Fi could not be switched off from this session; checked by sockets instead)",
+   "ok": true,
+   "detail": "4 TCP sockets, 0 non loopback; No egress: no outbound connection attempted while serving the main endpoints."
+  },
+  {
+   "name": "relaunch: work and layouts from the last session are restored",
+   "ok": true,
+   "detail": "first launch restored true, relaunch restored true"
+  },
+  {
+   "name": "tampered original: the manifest check flags exactly the changed file",
+   "ok": true,
+   "detail": "02_cdr/airtel/9001472836_1.csv"
+  }
+ ]
+}

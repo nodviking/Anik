@@ -1,0 +1,99 @@
+{
+ "at": "2026-11-27T22:06:06.657Z",
+ "results": [
+  {
+   "name": "app starts its own unit server and it answers /health",
+   "ok": true,
+   "detail": "port 50410",
+   "ms": 3513
+  },
+  {
+   "name": "requests without the session token are refused",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "local model is used",
+   "ok": true,
+   "detail": "qwen3:8b on Ollama 0.40.18"
+  },
+  {
+   "name": "basemap is served from the app",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "first run import: every PS03 file matches MANIFEST rows and SHA-256",
+   "ok": true,
+   "detail": "29 files"
+  },
+  {
+   "name": "question 1 chooses common_contacts",
+   "ok": true,
+   "detail": "common_contacts by model",
+   "ms": 4903
+  },
+  {
+   "name": "question 2 chooses dump_presence",
+   "ok": true,
+   "detail": "dump_presence by router",
+   "ms": 4
+  },
+  {
+   "name": "question 3 chooses device_changes",
+   "ok": true,
+   "detail": "device_changes by model",
+   "ms": 1022
+  },
+  {
+   "name": "question 4 chooses numbers_outside",
+   "ok": true,
+   "detail": "numbers_outside by model",
+   "ms": 1719
+  },
+  {
+   "name": "question 5 chooses data_quality",
+   "ok": true,
+   "detail": "data_quality by model",
+   "ms": 924
+  },
+  {
+   "name": "question 6 chooses dump_presence",
+   "ok": true,
+   "detail": "dump_presence by router",
+   "ms": 4
+  },
+  {
+   "name": "question 7 chooses top_contacts",
+   "ok": true,
+   "detail": "top_contacts by model",
+   "ms": 1613
+  },
+  {
+   "name": "export is allowed for the IO, and audited",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "co-travel finds 8107354926 on S1 route",
+   "ok": true,
+   "detail": "",
+   "ms": 1142
+  },
+  {
+   "name": "audit chain verifies",
+   "ok": true,
+   "detail": "{\"ok\":true,\"events\":15}"
+  },
+  {
+   "name": "window captures of Home, Analyse, Ask, Map, Board, Security",
+   "ok": true,
+   "detail": "home, analyse, ask-chart, map, board, security"
+  },
+  {
+   "name": "quitting the app stops its unit server",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

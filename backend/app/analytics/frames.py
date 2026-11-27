@@ -7,6 +7,7 @@ Times are stored as naive IST wall-clock datetimes; operator files given in UTC 
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import lru_cache
@@ -14,7 +15,7 @@ from pathlib import Path
 
 import polars as pl
 
-DATA = Path(__file__).resolve().parents[2] / "data"
+DATA = Path(os.environ.get("TRINETRA_FIXTURE_DIR") or Path(__file__).resolve().parents[2] / "data")
 IST = timedelta(hours=5, minutes=30)
 FILES = {
     "F-0001": "cell_tower_list.csv",
