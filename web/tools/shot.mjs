@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 const [officer, out, ...urls] = process.argv.slice(2);
 const base = 'http://localhost:5173';
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const page = await browser.newPage({ viewport: { width: +(process.env.W || 1440), height: +(process.env.H || 900) } });
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${page.url()}] ${m.text()}`); });
 page.on('pageerror', (e) => errors.push(`[${page.url()}] PAGEERROR ${e.message}`));
@@ -22,7 +22,9 @@ await page.waitForTimeout(1500);
 if (page.url().includes('/login/unit')) { await page.click('text=Continue'); await page.waitForTimeout(800); }
 for (const [i, u] of urls.entries()) {
   await page.goto(base + u);
-  await page.waitForTimeout(u.includes('location') || u.includes('board') ? 2500 : 1400);
+  await page.waitForTimeout(600);
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(u.includes('location') || u.includes('board') || u.includes('map') ? 2200 : 700);
   const name = `${String(i).padStart(2, '0')}-${u.replace(/[^a-z0-9]+/gi, '_').slice(0, 60)}.png`;
   await page.screenshot({ path: `${out}/${name}`, fullPage: process.env.FULL === '1' });
   console.log('shot', name, '|', (await page.title()));

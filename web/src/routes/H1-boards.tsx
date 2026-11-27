@@ -1,10 +1,11 @@
 // H1 Boards
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Wand2 } from 'lucide-react';
-import { boards, officerName } from '../lib/api';
-import { Button, Confirm, Load, PageHead, Status, Table, useApi, Tabs } from '../components/ui';
+import { boards } from '../lib/api';
+import { Button, Confirm, Load, MoreMenu, PageHead, SidePanel, Status, useApi, Tabs } from '../components/ui';
+import { BoardThumb } from '../components/BoardThumb';
 import { fmtDateTime } from '../lib/format';
 import { useSession } from '../shells/session';
 
@@ -18,27 +19,25 @@ export default function Boards() {
   const [tab, setTab] = useState('boards');
   const [arch, setArch] = useState<string | null>(null);
   const canEdit = s?.roles.some((r) => r === 'IO' || r === 'AN');
+  const [menu, setMenu] = useState(false);
+  const [how, setHow] = useState(false);
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead eyebrow="Link analysis" title="Boards" sub="Working diagrams of subjects, numbers, places, devices and notes. The system can draft the first board; officers own and edit it." actions={canEdit && d.mode === 'edit' && <>
-          <Button icon={<Plus size={18} />} onClick={async () => { const b = await boards.create(caseId, false); nav(`/cases/${caseId}/boards/${b.id}`); }}>Blank board</Button>
-          <Button kind="primary" icon={<Wand2 size={18} />} onClick={async () => { const b = await boards.create(caseId, true); qc.invalidateQueries({ queryKey: [caseId] }); nav(`/cases/${caseId}/boards/${b.id}`); }}>Draft a board from data</Button>
-        </>} />
-        <div className="grid">
-          <div className="span-8">
-            <Tabs active={tab} onChange={setTab} items={[{ key: 'boards', label: 'Boards', count: d.boards.length }, { key: 'archived', label: 'Archived', count: d.archived.length }]} />
-            <Table rows={tab === 'boards' ? d.boards : d.archived} rowKey={(b) => b.id} onRow={(b) => nav(`/cases/${caseId}/boards/${b.id}`)} defaultSort={{ key: 'updated', dir: 'desc' }} cols={[
-              { key: 'id', label: 'Board', get: (b) => b.id, render: (b) => <><span className="mono">{b.id}</span> {b.title}</> },
-              { key: 'cards', label: 'Cards', num: true, get: (b) => b.state.cards.length },
-              { key: 'status', label: 'Status', get: (b) => b.status, render: (b) => <Status s={b.status === 'Frozen' ? `Frozen in ${b.frozenBy}` : b.status} quiet /> },
-              { key: 'by', label: 'Created by', get: (b) => officerName(b.createdBy) },
-              { key: 'updated', label: 'Last edit', get: (b) => b.updatedAt, render: (b) => <span className="mono small">{fmtDateTime(b.updatedAt)}</span> },
-              { key: 'act', label: 'Actions', get: () => '', render: (b) => canEdit && d.mode === 'edit' ? <span className="row" onClick={(e) => e.stopPropagation()}><Button small kind="text" onClick={async () => { const n = await boards.duplicate(caseId, b.id); nav(`/cases/${caseId}/boards/${n.id}`); }}>Duplicate</Button>{tab === 'boards' ? <Button small kind="text" onClick={() => setArch(b.id)}>Archive</Button> : <Button small kind="text" onClick={async () => { await boards.archive(caseId, b.id, false); qc.invalidateQueries({ queryKey: [caseId] }); }}>Restore</Button>}</span> : null },
-            ]} />
-          </div>
-          <aside className="span-4 panel"><h2 style={{ marginBottom: 8 }}>What a drafted board contains</h2><ol style={{ paddingLeft: 0, listStyle: 'none', margin: 0 }}>{RULES.map((r, i) => <li key={i} style={{ marginBottom: 8 }} className="small"><span className="secno">{String(i + 1).padStart(2, '0')}</span>{r}</li>)}</ol><p className="small"><strong>It never adds a "prime suspect" card or any ranking.</strong></p></aside>
-        </div>
+        <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Boards" sub="Working diagrams of subjects, numbers, places and notes." how={() => setHow(true)} actions={canEdit && d.mode === 'edit' && <div style={{ position: 'relative' }}>
+          <Button kind="primary" className="main" icon={<Plus size={18} />} onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu}>New board</Button>
+          {menu && <div className="menu" role="menu"><button role="menuitem" onClick={async () => { const b = await boards.create(caseId, true); qc.invalidateQueries({ queryKey: [caseId] }); nav(`/cases/${caseId}/boards/${b.id}`); }}><Wand2 size={16} />From data</button><button role="menuitem" onClick={async () => { const b = await boards.create(caseId, false); nav(`/cases/${caseId}/boards/${b.id}`); }}><Plus size={16} />Blank</button></div>}
+        </div>} />
+        <Tabs active={tab} onChange={setTab} items={[{ key: 'boards', label: 'Boards', count: d.boards.length }, { key: 'archived', label: 'Archived', count: d.archived.length }]} />
+        <div className="thumbs">{(tab === 'boards' ? d.boards : d.archived).sort((a, b) => b.updatedAt - a.updatedAt).map((b) => (
+          <Link key={b.id} to={`/cases/${caseId}/boards/${b.id}`} className="plain">
+            <div className="pv"><BoardThumb st={b.state} /></div>
+            <div className="meta"><div className="row-between"><strong className="trunc">{b.title}</strong>{canEdit && d.mode === 'edit' && tab === 'boards' && <span onClick={(e) => e.preventDefault()}><MoreMenu label={`Actions for ${b.id}`} items={[{ label: 'Duplicate', onClick: async () => { const n = await boards.duplicate(caseId, b.id); nav(`/cases/${caseId}/boards/${n.id}`); } }, { label: 'Archive', onClick: () => setArch(b.id) }]} /></span>}</div>
+              <div className="small muted"><span className="mono">{b.id}</span> · {b.state.cards.length} cards · {fmtDateTime(b.updatedAt)}</div>
+              {b.status !== 'Working' && <div style={{ marginTop: 6 }}><Status s={b.status === 'Frozen' ? `Frozen in ${b.frozenBy}` : b.status} quiet /></div>}</div>
+          </Link>
+        ))}</div>
+        {how && <SidePanel title="How drafting works" onClose={() => setHow(false)}><ol style={{ paddingLeft: 18 }}>{RULES.map((r) => <li key={r} style={{ marginBottom: 8 }}>{r}</li>)}</ol></SidePanel>}
         {arch && <Confirm title={`Archive board ${arch}?`} body={<p>It is hidden from the list and can be restored from Archived. No data is deleted.</p>} action="Archive board" onClose={() => setArch(null)} onConfirm={async () => { await boards.archive(caseId, arch); qc.invalidateQueries({ queryKey: [caseId] }); }} />}
       </>
     )}</Load>

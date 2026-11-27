@@ -28,7 +28,7 @@ export default function Patterns() {
       const num = (k: keyof Thresholds, label: string, unit: string) => <Field label={label} id={k}><span className="row"><input id={k} className="input" style={{ width: 90 }} inputMode="numeric" disabled={!canEdit} value={th[k]} onChange={(e) => setT({ ...th, [k]: +e.target.value.replace(/\D/g, '') || 0 })} /><span className="small">{unit}</span></span></Field>;
       return (
         <>
-          <PageHead title="Patterns to check" sub="Behaviour that often deserves a closer look. Each pattern is a rule with visible thresholds; results are reproducible from the thresholds printed on every export." />
+          <PageHead title="Patterns to check" sub="Rules with visible thresholds. Each result is a pattern to check, not a conclusion." />
           <div className="grid">
             <div className="span-8">
               <Tabs active={tab} onChange={setTab} items={[{ key: 'open', label: 'Patterns to check', count: d.rows.filter((p) => !p.dismissed).length }, { key: 'dismissed', label: 'Dismissed', count: d.rows.filter((p) => p.dismissed).length }]} />

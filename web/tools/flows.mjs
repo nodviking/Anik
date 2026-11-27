@@ -41,7 +41,7 @@ const rows = Array.from({ length: 40 }, (_, i) => `919829110210,91700000${1000 +
 const csv = ['CALLING_NO,CALLED_NO,CALL_DATE_TIME,DURATION,CALL_TYPE,FIRST_CELL_ID,IMEI,IMSI', ...rows].join('\r\n') + '\r\n';
 await page.setInputFiles('input[type=file]', { name: 'suspectA_operatorX_supplementary.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
 await page.waitForTimeout(1500); await page.click('text=Upload and process'); await page.waitForTimeout(3500);
-step('new file stored: ' + ((await body()).includes('F-0009') ? 'F-0009' : 'not found'));
+step('new file stored: ' + ((await body()).includes('F-0013') ? 'F-0013' : 'not found'));
 await go('/cases/CR-2026-0142/evidence'); await page.waitForTimeout(1500); await shot('02-evidence-after-upload');
 
 // 2. Assistant: Hindi question and a guilt question

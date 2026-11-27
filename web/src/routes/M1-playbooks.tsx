@@ -11,7 +11,7 @@ export default function Playbooks() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Playbooks" sub="Approved methods for common case types. A playbook adds tasks, prepared questions, thresholds and a report outline to a case." actions={d.isSv && <LinkButton kind="primary" to="/playbooks/new-playbook/edit" icon={<Plus size={18} />}>New playbook</LinkButton>} />
+        <PageHead title="Playbooks" sub="Approved methods for common case types: tasks, questions and thresholds." actions={d.isSv && <LinkButton kind="primary" to="/playbooks/new-playbook/edit" icon={<Plus size={18} />}>New playbook</LinkButton>} />
         <Table rows={d.list} rowKey={(p) => p.id} onRow={(p) => nav(`/playbooks/${p.id}`)} defaultSort={{ key: 'title', dir: 'asc' }} cols={[
           { key: 'title', label: 'Playbook', get: (p) => p.title }, { key: 'type', label: 'Case type', get: (p) => p.caseType }, { key: 'version', label: 'Version', num: true, get: (p) => p.version },
           { key: 'tasks', label: 'Tasks', num: true, get: (p) => p.tasks.length }, { key: 'qs', label: 'Questions', num: true, get: (p) => p.questions.length },

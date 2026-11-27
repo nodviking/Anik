@@ -12,7 +12,7 @@ export default function ReviewQueue() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Review queue" sub="Reports, finding verifications, format and playbook approvals, legal hold releases, member requests and deletions waiting for you. Oldest first." />
+        <PageHead title="Review queue" sub="Reports, verifications, approvals and requests waiting for a supervisor." />
         <Tabs active={type} items={Object.entries(d.counts).map(([k, v]) => ({ key: k === 'all' ? 'all' : k.split(' ')[0].toLowerCase(), label: k === 'all' ? 'All' : k, count: v, to: `?type=${k === 'all' ? 'all' : k.split(' ')[0].toLowerCase()}` }))} />
         {d.items.length === 0 ? <Empty text="Nothing is waiting for your review." /> : <Table rows={d.items} rowKey={(i) => i.href + i.title} onRow={(i) => nav(i.href)} defaultSort={{ key: 'since', dir: 'asc' }} cols={[
           { key: 'type', label: 'Type', get: (i) => i.type }, { key: 'title', label: 'Item', get: (i) => i.title }, { key: 'case', label: 'Case', get: (i) => i.caseId || '', mono: true },

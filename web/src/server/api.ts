@@ -375,10 +375,19 @@ export const search = {
 
 // ---------- Cases ----------
 export const cases = {
-  list: (p: { status?: string; io?: string; head?: string; q?: string }) => rt(() => {
+  counts: () => rt(() => {
+    const c = ctx();
+    const list = db.cases.filter((k) => k.unitId === c.unitId && (memberOf(k, c.officer.id) || hasRole(c, 'SV', 'AU')));
+    return { all: list.filter((k) => k.status !== 'Closed' && k.status !== 'Archived').length, mine: list.filter((k) => memberOf(k, c.officer.id) && k.status !== 'Closed' && k.status !== 'Archived').length, review: list.filter((k) => k.status === 'Under review' || k.status === 'Charge sheet filed').length, closed: list.filter((k) => k.status === 'Closed' || k.status === 'Archived').length };
+  }, 5),
+  list: (p: { status?: string; io?: string; head?: string; q?: string; f?: string }) => rt(() => {
     const c = ctx();
     audit({ officer: c.officer.id, route: 'C1', event: 'case.list.view' });
     let list = db.cases.filter((k) => k.unitId === c.unitId && (memberOf(k, c.officer.id) || hasRole(c, 'SV', 'AU')));
+    if (p.f === 'mine') list = list.filter((k) => memberOf(k, c.officer.id) && k.status !== 'Closed' && k.status !== 'Archived');
+    else if (p.f === 'review') list = list.filter((k) => k.status === 'Under review' || k.status === 'Charge sheet filed');
+    else if (p.f === 'closed') list = list.filter((k) => k.status === 'Closed' || k.status === 'Archived');
+    else if (p.f === 'all') list = list.filter((k) => k.status !== 'Closed' && k.status !== 'Archived');
     if (p.status === 'active') list = list.filter((k) => k.status === 'Active' || k.status === 'Draft');
     else if (p.status === 'review') list = list.filter((k) => k.status === 'Under review' || k.status === 'Charge sheet filed');
     else if (p.status === 'closed') list = list.filter((k) => k.status === 'Closed');
@@ -448,7 +457,8 @@ export const cases = {
     const summary = recs.length ? A.caseSummary(caseId) : null;
     const activity = db.audit.filter((e) => e.caseId === caseId && !e.event.startsWith('case.view')).slice(-8).reverse().map((e) => ({ ...e, text: describe(e), who: officerName(e.officer) }));
     const cross = A.crossCaseIdentifiers(caseId).filter((x) => !x.linked && !a.c.dismissedSuggestions.includes(x.identifier + x.otherCase));
-    return { ...a, counts, steps, sub, summary, activity, cross, lead: lead(a.c) };
+    const alerts = (db.alerts || []).filter((x) => x.caseId === caseId && x.status === 'Open');
+    return { ...a, counts, steps, sub, summary, activity, cross, alerts, lead: lead(a.c) };
   }),
   tickStep: (caseId: string, stepId: string, dismiss = false) => rt(() => {
     const c = ctx(); const { c: k } = requireEdit(c, caseId);

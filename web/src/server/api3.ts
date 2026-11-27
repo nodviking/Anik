@@ -6,6 +6,8 @@ import { notify, now, rt } from './core';
 import * as A from './analytics';
 import * as I from './ingest';
 import * as AS from './assistant';
+import { aiMode } from './assistant';
+import { DUE_DAYS_DEFAULT } from './severity';
 import { applyPlaybookTo, lead } from './api';
 import type { Mapping, Playbook, Requisition, Role, Tower } from './types';
 import { fmtDate, fmtMsisdn, toE164 } from '../lib/format';
@@ -99,7 +101,9 @@ export const requisitions = {
     const { id: _id, ...rest } = r;
     Object.assign(x, rest);
     if (send) {
-      const target = unit.recipients.find((p) => p.name === x!.recipient)?.targetDays || 7;
+      const sev = db.cases.find((k) => k.id === x!.caseId)?.severity || 'S3';
+      const bySev = (unit as { dueDays?: Record<string, number> }).dueDays?.[sev] ?? DUE_DAYS_DEFAULT[sev];
+      const target = Math.min(unit.recipients.find((p) => p.name === x!.recipient)?.targetDays || 7, bySev);
       x.status = 'Sent'; x.sentAt = now(); x.channel = send.channel; x.due = now() + target * 86400000;
       x.events.push({ at: now(), text: `Marked as sent by ${send.channel}. Reply due ${fmtDate(x.due)}.` });
       audit({ officer: c.officer.id, caseId: x.caseId, route: 'K2', event: 'requisition.sent', object: x.id, detail: send.channel });
@@ -471,6 +475,61 @@ export const admin = {
 
 // ---------- System pages ----------
 export const system = {
+  /** Bell: unread items, running data jobs, open co-movement alerts and the AI service mode. */
+  bell: () => {
+    const c = ctx();
+    const items = db.notifications.filter((n) => n.to === c.officer.id && !n.read).sort((a, b) => b.at - a.at);
+    const mine = db.cases.filter((k) => k.unitId === c.unitId && memberOf(k, c.officer.id)).map((k) => k.id);
+    const jobs = db.jobs.filter((j) => j.status !== 'Done' && (!j.caseId || mine.includes(j.caseId))).slice(0, 4);
+    const alerts = (db.alerts || []).filter((a) => mine.includes(a.caseId) && a.status === 'Open').slice(0, 4).map((a) => ({ id: a.id, text: a.text, href: `/cases/${a.caseId}/analysis/cotravel?alert=${a.id}` }));
+    return { items, jobs, alerts, aiMode: aiMode() };
+  },
+  /** Command palette suggestions. Typeahead only: nothing is audited until an item is opened. */
+  palette: (q: string, caseId?: string) => {
+    type Item = { title: string; sub?: string; href: string; mono?: boolean };
+    const groups: { kind: string; items: Item[] }[] = [];
+    let c: ReturnType<typeof ctx>;
+    try { c = ctx(); } catch { return groups; }
+    const t = q.trim();
+    if (!t) return groups;
+    const lc = t.toLowerCase();
+    const cases = db.cases.filter((k) => k.unitId === c.unitId && (memberOf(k, c.officer.id) || hasRole(c, 'SV')));
+    const cur = caseId && cases.some((k) => k.id === caseId) ? caseId : undefined;
+    const ipm = t.match(/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?/);
+    const actions: Item[] = [];
+    if (ipm && cur) actions.push({ title: ipm[2] ? `Resolve ${ipm[1]}:${ipm[2]} in this case` : `Resolve ${ipm[1]} in this case`, sub: 'CGNAT resolver', href: `/cases/${cur}/analysis/cgnat?line=${encodeURIComponent(t)}` });
+    if (ipm) actions.push({ title: `Look up IP ${ipm[1]}`, sub: 'IP lookup', href: `/lookup/ip/${ipm[1]}` });
+    const k1 = cases.filter((k) => `${k.id} ${k.title} ${k.fir}`.toLowerCase().includes(lc)).slice(0, 5);
+    if (k1.length) groups.push({ kind: 'Cases', items: k1.map((k) => ({ title: k.title, sub: k.id, href: `/cases/${k.id}`, mono: false })) });
+    const d = t.replace(/\D/g, '');
+    if (!ipm && d.length >= 4 && d.length <= 13 && /^[\d\s+()-]+$/.test(t)) {
+      const scope = cur ? [cur] : cases.map((k) => k.id);
+      const seen = new Map<string, { caseId: string; n: number }>();
+      for (const r of db.records) {
+        if (!scope.includes(r.case_id)) continue;
+        for (const n of [r.a_party, r.b_party]) if (n.replace(/\D/g, '').includes(d)) { const key = r.case_id + n; const e = seen.get(key); if (e) e.n++; else seen.set(key, { caseId: r.case_id, n: 1 }); }
+        if (seen.size > 40) break;
+      }
+      const items = [...seen.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 6).map(([key, v]) => { const n = key.slice(v.caseId.length); return { title: fmtMsisdn(n), sub: `${v.caseId}, ${v.n} records`, href: `/cases/${v.caseId}/numbers/${n.replace(/\D/g, '')}`, mono: true }; });
+      if (items.length) groups.push({ kind: 'Numbers', items });
+      if (d.length === 15) actions.push({ title: `Look up IMEI ${d}`, sub: 'IMEI lookup', href: `/lookup/imei/${d}` });
+      else actions.push({ title: `Look up number ${t}`, sub: 'Number lookup', href: `/lookup/number/${d}` });
+    }
+    const subs = db.subjects.filter((s) => cases.some((k) => k.id === s.caseId) && (!cur || s.caseId === cur) && `${s.letter} ${s.label} ${s.personName || ''} ${s.number}`.toLowerCase().includes(lc.replace(/^subject\s+/, ''))).slice(0, 5);
+    if (subs.length && t.length >= 1) groups.push({ kind: 'Subjects', items: subs.map((s) => ({ title: `Subject ${s.letter}${s.personName ? `, ${s.personName}` : ''}`, sub: `${fmtMsisdn(s.number)}, ${s.caseId}`, href: `/cases/${s.caseId}/subjects/${s.letter}` })) });
+    if (t.length >= 3) {
+      const tw = db.towers.filter((x) => x.cell_id.toLowerCase().includes(lc) || x.area.toLowerCase().includes(lc)).slice(0, 5);
+      if (tw.length) groups.push({ kind: 'Towers', items: tw.map((x) => ({ title: `${x.area}`, sub: x.cell_id, href: cur ? `/cases/${cur}/analysis/towers/${x.cell_id}` : `/reference/towers?cell=${x.cell_id}`, mono: false })) });
+    }
+    const bd = db.boards.filter((b) => !b.archived && cases.some((k) => k.id === b.caseId) && `${b.id} ${b.title}`.toLowerCase().includes(lc)).slice(0, 4);
+    for (const b of bd) actions.push({ title: `Open board ${b.id}`, sub: b.title, href: `/cases/${b.caseId}/boards/${b.id}` });
+    const pages: [string, string][] = [['Home', '/dashboard'], ['Cases', '/cases'], ['Inbox', '/inbox'], ['Tasks', '/tasks'], ['Requisitions', '/requisitions'], ['Settings', '/account/profile'], ['Preferences', '/account/preferences'], ['Help', '/help'], ['New case', '/cases/new']];
+    if (cur) pages.push(['Overview', `/cases/${cur}`], ['Evidence', `/cases/${cur}/evidence`], ['Records', `/cases/${cur}/records`], ['Ask', `/cases/${cur}/assistant`], ['Analyse', `/cases/${cur}/analysis`], ['Map', `/cases/${cur}/analysis/location`], ['Board', `/cases/${cur}/boards`], ['Findings and reports', `/cases/${cur}/findings`], ['Notes', `/cases/${cur}/notes`]);
+    for (const [l, h] of pages) if (l.toLowerCase().startsWith(lc) && t.length >= 2) actions.push({ title: `Go to ${l}`, href: h });
+    if (actions.length) groups.push({ kind: 'Actions', items: actions.slice(0, 6) });
+    if (cur && (/\s/.test(t) && t.split(/\s+/).length >= 3 || /\?$/.test(t) || /[\u0900-\u097F]/.test(t))) groups.unshift({ kind: 'Ask', items: [{ title: t, sub: `Ask in ${cur}`, href: `/cases/${cur}/assistant?q=${encodeURIComponent(t)}` }] });
+    return groups;
+  },
   requestAccess: (path: string, reason: string) => rt(() => {
     const c = ctx();
     const m = path.match(/\/cases\/([^/]+)/);

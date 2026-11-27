@@ -7,7 +7,8 @@ import * as I from './ingest';
 import * as A from './analytics';
 import * as AS from './assistant';
 import * as BD from './boards';
-import { buildSampleFiles, N, IMEI_A_NEW } from './seedFiles';
+import * as X from './analytics2';
+import { buildSampleFiles, LOGINS, N, IMEI_A_NEW } from './seedFiles';
 import { markReady, notify } from './core';
 import { sha256Browser, sha256Text } from '../lib/sha256';
 import { ist, nowIst, fmtMsisdn } from '../lib/format';
@@ -71,7 +72,22 @@ export async function seed() {
   const fc = await ingest('F-0004', K, 'suspectC_operatorX.csv', get('suspectC_operatorX.csv').bytes, PM, 'LA-01', 'Operator X nodal officer', ist(2026, 11, 12), ist(2026, 11, 13, 11, 3));
   const fi = await ingest('F-0005', K, 'ipdr_sessions.csv', get('ipdr_sessions.csv').bytes, PM, 'LA-01', 'ISP Z compliance desk', ist(2026, 11, 14), ist(2026, 11, 14, 15, 10));
   void ft; void fc; void fi;
-  const labels: Record<string, string> = { A: 'Primary number named by complainant (alleged)', B: 'Second number named by complainant (alleged)', C: 'Third number named by complainant (alleged)' };
+  await ingest('F-0009', K, 'ipdr_operatorY_cgnat_49.36.112.12.csv', get('ipdr_operatorY_cgnat_49.36.112.12.csv').bytes, PM, 'LA-05', 'Operator Y nodal officer', ist(2026, 11, 19), ist(2026, 11, 19, 16, 5));
+  await ingest('F-0010', K, 'ipdrA_operatorX.csv', get('ipdrA_operatorX.csv').bytes, PM, 'LA-05', 'Operator X nodal officer', ist(2026, 11, 19), ist(2026, 11, 19, 16, 22));
+  await ingest('F-0011', K, 'numberD_operatorX.csv', get('numberD_operatorX.csv').bytes, PM, 'LA-05', 'Operator X nodal officer', ist(2026, 11, 20), ist(2026, 11, 20, 11, 14));
+  await ingest('F-0012', K, 'numberE_operatorX.csv', get('numberE_operatorX.csv').bytes, PM, 'LA-05', 'Operator X nodal officer', ist(2026, 11, 20), ist(2026, 11, 20, 11, 31));
+  db.documents.push(
+    { id: 'DOC-01', caseId: K, title: 'FIR 0142/2026, Cyber PS Jaipur', kind: 'FIR', source: 'Station record', receivedOn: ist(2026, 11, 2), pages: [
+      'FIR 0142/2026 registered at Cyber Police Station, Jaipur on 02-11-2026 under sections of the BNS relating to cheating and the IT Act. Complainant reference CMP-2026-0457 (synthetic training record).',
+      'The complainant states that between September and October 2026 callers from three mobile numbers, +91 98291 10210, +91 94144 41044 and +91 80030 27302, offered high returns on an online investment scheme. Payments were made through a payment platform. Logins to the complainant’s account from unknown devices followed.',
+    ] },
+    { id: 'DOC-02', caseId: K, title: 'Complaint statement', kind: 'Complaint', source: 'Complainant, recorded by IO', receivedOn: ist(2026, 11, 2), pages: [
+      'The complainant received most calls late at night. One caller referred to a person who would collect cash in Raja Park. The complainant does not know the names of the callers.',
+    ] },
+    ...LOGINS.map((l, i) => ({ id: `DOC-0${3 + i}`, caseId: K, title: l.source, kind: 'Reply' as const, source: l.source, receivedOn: ist(2026, 11, 17 + i), pages: [`Reply to the requisition for login details of the complainant’s account. Relevant entry: ${l.line}. Times as given by the platform.`] })),
+    { id: 'DOC-06', caseId: K, title: 'Requisition REQ/CYB/2026/131', kind: 'Requisition', source: 'Unit record', receivedOn: ist(2026, 11, 16), pages: ['Requisition to Operator X and Operator Y for CDR of two further numbers, IPDR of +91 98291 10210, and subscriber sessions behind 49.36.112.12 for October 2026.'] },
+  );
+  const labels: Record<string, string> = { A: 'Primary number named by complainant (alleged)', B: 'Second number named by complainant (alleged)', C: 'Third number named by complainant (alleged)', D: 'Number seen near A, records under second requisition', E: 'Number first active near C, records under second requisition' };
   for (const s of db.subjects.filter((x) => x.caseId === K)) s.label = labels[s.letter] || s.label;
 
   // Quality decisions on B
@@ -271,6 +287,8 @@ export async function seed() {
   db.counters['N'] = db.notifications.length;
 
   // switch to live clock
+  for (const k of db.cases) X.refreshAlerts(k.id, ist(2026, 11, 20, 11, 40));
+  I.onDatasetVersion((caseId) => X.refreshAlerts(caseId, nowIst()));
   setAuditClock(nowIst);
   I.setIngestClock(nowIst);
   markReady();

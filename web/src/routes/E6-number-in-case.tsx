@@ -41,7 +41,7 @@ export default function NumberInCase() {
             <section className="span-12 panel"><h2 style={{ marginBottom: 8 }}>Weekly contact pattern</h2>
               <svg viewBox={`0 0 ${Math.max(1, d.weekly.length) * 70 + 40} 170`} width="100%" role="img" aria-label="Weekly contacts per subject">
                 {d.weekly.map(([wk, v], i) => <g key={wk} transform={`translate(${30 + i * 70} 0)`}>
-                  {subs.map((l, j) => { const h = ((v[l] || 0) / maxW) * 110; return <g key={l}><rect x={j * 16} y={130 - h} width={14} height={h} fill={j === 0 ? '#7a1630' : j === 1 ? 'rgba(22,22,22,.55)' : 'rgba(22,22,22,.25)'} /><text x={j * 16 + 7} y={126 - h} fontSize="10" textAnchor="middle" fontFamily="JetBrains Mono">{v[l] || ''}</text></g>; })}
+                  {subs.map((l, j) => { const h = ((v[l] || 0) / maxW) * 110; return <g key={l}><rect x={j * 16} y={130 - h} width={14} height={h} fill={j === 0 ? 'var(--accent)' : j === 1 ? 'var(--ink-3)' : 'var(--border-strong)'} /><text x={j * 16 + 7} y={126 - h} fontSize="10" textAnchor="middle" fontFamily="JetBrains Mono">{v[l] || ''}</text></g>; })}
                   <text x={20} y={148} fontSize="11" textAnchor="middle" fontFamily="JetBrains Mono">{wk}</text></g>)}
                 {subs.map((l, j) => <text key={l} x={30 + j * 90} y={166} fontSize="12" fontFamily="Inter">{j === 0 ? 'Accent' : j === 1 ? 'Dark grey' : 'Light grey'}: subject {l}</text>)}
               </svg>

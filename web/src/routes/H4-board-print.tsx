@@ -32,10 +32,10 @@ export default function BoardPrint() {
           </aside>
           <div className="sheet-wrap">
             <div className={`sheet ${size} ${land ? 'land' : ''}`}>
-              <div className="row-between" style={{ borderBottom: '2px solid #161616', paddingBottom: 6, marginBottom: 10 }}><div><strong>{caseId} · {d.c.title}</strong><div className="small">Board {d.b.id} {d.b.title} · FIR {d.c.fir}</div></div><div className="small mono">Printed {fmtDateTime(nowIst())} IST · {s?.officer.name}</div></div>
-              <svg viewBox={`${bb.x} ${bb.y} ${bb.w} ${bb.h}`} width="100%" style={{ border: '1px solid rgba(22,22,22,.3)', background: '#fff' }}><BoardScene st={d.b.state} numbered={numbered} /></svg>
+              <div className="row-between" style={{ borderBottom: '2px solid var(--ink)', paddingBottom: 6, marginBottom: 10 }}><div><strong>{caseId} · {d.c.title}</strong><div className="small">Board {d.b.id} {d.b.title} · FIR {d.c.fir}</div></div><div className="small mono">Printed {fmtDateTime(nowIst())} IST · {s?.officer.name}</div></div>
+              <svg viewBox={`${bb.x} ${bb.y} ${bb.w} ${bb.h}`} width="100%" style={{ border: '1px solid var(--border-strong)', background: 'var(--surface)' }}><BoardScene st={d.b.state} numbered={numbered} /></svg>
               <Legend />
-              <div style={{ columns: 2, fontSize: 11, marginTop: 8 }}><strong>Sources</strong>{d.b.state.cards.filter((c) => numbered.has(c.id)).map((c) => <div key={c.id}>[{numbered.get(c.id)}] {c.title}: {c.citations.slice(0, 6).map((x) => `${citeName(x.fileId)} #${x.row}`).join(', ')}{c.citations.length > 6 ? ` and ${c.citations.length - 6} more` : ''}</div>)}</div>
+              <div style={{ columns: 2, fontSize: 11, marginTop: 8 }}><strong>Sources</strong>{d.b.state.cards.filter((c) => numbered.has(c.id)).map((c) => <div key={c.id}>[{numbered.get(c.id)}] {c.title}: {c.citations.slice(0, 6).map((x) => `[${x.fileId} : ${x.row}]`).join(', ')}{c.citations.length > 6 ? ` and ${c.citations.length - 6} more` : ''}</div>)}</div>
               <p style={{ fontSize: 11, marginTop: 8 }}>Tower shows approximate coverage area, not an exact position. Cards are observations from records; the board shows no ranking.</p>
             </div>
           </div>

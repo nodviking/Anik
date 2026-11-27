@@ -1,4 +1,5 @@
 // I3 Reports
+import { OutcomeTabs } from '../components/OutcomeTabs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, Download } from 'lucide-react';
 import { reports, officerName, TEMPLATES } from '../lib/api';
@@ -14,7 +15,8 @@ export default function Reports() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead eyebrow="Reports" title="Reports" sub="Analysis reports for seniors, call analysis annexures for the charge sheet and progress notes, with their review state. Issued reports are locked and carry a hash." actions={s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit' && <LinkButton kind="primary" to={`/cases/${caseId}/reports/new`} icon={<Plus size={18} />}>New report</LinkButton>} />
+        <PageHead eyebrow="Reports" title="Findings and reports" sub="Analysis reports, call analysis annexures and progress notes, with their review state." actions={s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit' && <LinkButton kind="primary" to={`/cases/${caseId}/reports/new`} icon={<Plus size={18} />}>New report</LinkButton>} />
+        <OutcomeTabs />
         <Table rows={d.list} rowKey={(r) => r.id} onRow={(r) => nav(`/cases/${caseId}/reports/${r.id}`)} defaultSort={{ key: 'updated', dir: 'desc' }} cols={[
           { key: 'id', label: 'Report', get: (r) => r.id, render: (r) => <><span className="mono">{r.id}</span> {r.title}</> },
           { key: 'tpl', label: 'Template', get: (r) => TEMPLATES.find((t) => t.id === r.template)?.name || r.template },

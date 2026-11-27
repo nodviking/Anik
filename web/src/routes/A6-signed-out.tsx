@@ -24,7 +24,7 @@ export default function SignedOut() {
       <div className="label">Session ended</div>
       <h1 style={{ marginTop: 12 }}>{REASONS[sp.get('reason') || 'you'] || REASONS.you}</h1>
       <p style={{ marginTop: 12 }}>Nothing from your cases remains on this screen or in this browser. On a shared station computer you can leave it as it is.</p>
-      <div style={{ marginTop: 24 }}><Link to="/login" className="btn primary plain" style={{ color: '#fff' }}>Sign in again</Link></div>
+      <div style={{ marginTop: 24 }}><Link to="/login" className="btn primary plain" style={{ color: 'var(--ink-inv)' }}>Sign in again</Link></div>
     </AccessLayout>
   );
 }

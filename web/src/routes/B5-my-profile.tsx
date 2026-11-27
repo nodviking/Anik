@@ -13,7 +13,7 @@ export default function MyProfile() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="My profile" sub="What the system knows about you. Rank, postings and roles are managed by the unit administrator." actions={<Button kind="primary" onClick={() => setOpen(true)}>Request a change</Button>} />
+        <PageHead title="My profile" sub="What the system knows about you. The unit administrator manages rank, postings and roles." actions={<Button kind="primary" onClick={() => setOpen(true)}>Request a change</Button>} />
         <div className="grid">
           <section className="span-6 panel"><h2 style={{ marginBottom: 12 }}>Identity</h2>
             <KV rows={[['Officer ID', <span className="mono">{d.officer.id}</span>], ['Name', d.officer.name], ['Rank', d.officer.rank], ['Designation', d.officer.designation], ['Official phone', <span className="mono">{d.officer.phone}</span>], ['Signature block', <span style={{ whiteSpace: 'pre-line' }}>{d.officer.signature}</span>]]} />

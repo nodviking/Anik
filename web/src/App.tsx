@@ -6,6 +6,7 @@ import { AccessLayout, AccountShell, AdminShell, CaseShell, GlobalShell, SystemL
 import { applyPrefs, bumpSession, useSession } from './shells/session';
 import { ToastProvider, Skeleton, NoAccess } from './components/ui';
 import { EvidenceProvider } from './components/evidence';
+import { AnalyseFrame } from './components/AnalyseFrame';
 import { auth, system } from './lib/api';
 import { db } from './server/store';
 
@@ -45,7 +46,6 @@ function Shortcuts() {
       if (e.ctrlKey && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); auth.lock(); bumpSession(); nav(`/session/locked?next=${encodeURIComponent(loc.pathname + loc.search)}`); return; }
       if (e.key === 'F1') { e.preventDefault(); nav(helpFor(loc.pathname)); return; }
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === '/') { e.preventDefault(); document.getElementById('global-search')?.focus(); return; }
       if (e.key === '?') { nav('/help/shortcuts'); return; }
       const caseId = loc.pathname.match(/^\/cases\/(CR-[\d-]+)/)?.[1];
       if (Date.now() - g.current < 1200) {
@@ -102,7 +102,8 @@ function wrap(r: RouteDef) {
   const inner = <Suspense fallback={<Skeleton />}><C /></Suspense>;
   const L: Record<string, (c: ReactNode) => ReactNode> = {
     access: (c) => c, print: (c) => c, system: (c) => <SystemLayout>{c}</SystemLayout>,
-    global: (c) => <GlobalShell>{c}</GlobalShell>, account: (c) => <AccountShell>{c}</AccountShell>, admin: (c) => <AdminShell>{c}</AdminShell>, case: (c) => c,
+    global: (c) => <GlobalShell>{c}</GlobalShell>, account: (c) => <AccountShell>{c}</AccountShell>, admin: (c) => <AdminShell>{c}</AdminShell>,
+    case: (c) => (/\/analysis($|\/)|\/network/.test(r.path) && !/location|towers/.test(r.path) ? <AnalyseFrame>{c}</AnalyseFrame> : c),
   };
   return <Guard r={r}>{L[r.layout](inner)}</Guard>;
 }

@@ -29,7 +29,7 @@ export function ReportDoc({ r, findings, boards, files, live, issued, quoteHl }:
   return (
     <div className="doc" style={{ position: 'relative' }}>
       {!issued && <div className="watermark" aria-hidden>DRAFT</div>}
-      <div style={{ textAlign: 'center', borderBottom: '2px solid #161616', paddingBottom: 8, marginBottom: 16 }}><div style={{ fontWeight: 600 }}>CYBER POLICE STATION, JAIPUR COMMISSIONERATE</div><div>{r.title}</div><div className="small">{r.caseId} · {r.issueNo ? `Issue ${r.issueNo}` : `Report ${r.id}, ${r.status}`}</div></div>
+      <div style={{ textAlign: 'center', borderBottom: '2px solid var(--ink)', paddingBottom: 8, marginBottom: 16 }}><div style={{ fontWeight: 600 }}>CYBER POLICE STATION, JAIPUR COMMISSIONERATE</div><div>{r.title}</div><div className="small">{r.caseId} · {r.issueNo ? `Issue ${r.issueNo}` : `Report ${r.id}, ${r.status}`}</div></div>
       {r.blocks.map((b) => <BlockView key={b.id} b={b} findings={findings} boards={boards} files={files} live={live} quoteHl={quoteHl} />)}
       <div style={{ marginTop: 40 }}><p>Prepared by: {officerName(r.author)}</p>{r.approvedBy && <p>Approved by: {officerName(r.approvedBy)} on {fmtDate(r.approvedAt)}</p>}{r.hash && <p className="mono small">SHA-256 of issued report: {r.hash}</p>}</div>
     </div>

@@ -14,9 +14,10 @@ const K = 'CR-2026-0142';
 beforeAll(async () => { await seed(); }, 60000);
 
 describe('ingestion', () => {
-  it('assigns files F-0001 to F-0005 and three subjects', () => {
-    expect(db.files.filter((f) => f.caseId === K).map((f) => f.id)).toEqual(['F-0001', 'F-0002', 'F-0003', 'F-0004', 'F-0005']);
-    expect(A.subjectsOf(K).map((s) => `${s.letter}${s.number}`)).toEqual([`A${N.A}`, `B${N.B}`, `C${N.C}`]);
+  it('assigns files F-0001 to F-0012 and five subjects', () => {
+    expect(db.files.filter((f) => f.caseId === K).map((f) => f.id)).toEqual(['F-0001', 'F-0002', 'F-0003', 'F-0004', 'F-0005', 'F-0009', 'F-0010', 'F-0011', 'F-0012']);
+    expect(A.subjectsOf(K).map((s) => `${s.letter}${s.number}`)).toEqual([`A${N.A}`, `B${N.B}`, `C${N.C}`, `D${N.D}`, `E${N.E}`]);
+    expect(db.files.filter((f) => f.caseId === K).every((f) => f.status !== 'Needs mapping')).toBe(true);
   });
   it('row counts are about 430, 360 and 300', () => {
     const rows = (id: string) => db.files.find((f) => f.id === id)!.rowsTotal;
@@ -33,6 +34,17 @@ describe('ingestion', () => {
   it('keeps every record traceable to file, row and original text', () => {
     const r = db.records.find((x) => x.file_id === 'F-0002')!;
     expect(db.files.find((f) => f.id === 'F-0002')!.rawLines[r.row_no - 1]).toBe(r.row_text);
+  });
+  it('the CGNAT IPDR has 40 subscribers with port blocks and UTC times converted to IST', () => {
+    const s = db.sessions.filter((x) => x.file_id === 'F-0009');
+    expect(new Set(s.map((x) => x.msisdn)).size).toBe(40);
+    const b = s.filter((x) => x.msisdn === N.B);
+    expect(new Set(b.map((x) => `${x.port_start}-${x.port_end}`))).toEqual(new Set(['40000-40999']));
+    expect(b.every((x) => x.utc)).toBe(true);
+    expect(b.some((x) => x.start_ts <= ist(2026, 10, 12, 8, 15, 9) && x.end_ts >= ist(2026, 10, 12, 8, 15, 9))).toBe(true);
+  });
+  it('the tower list carries an approximate radius per cell', () => {
+    expect(db.towers.find((t) => t.cell_id === 'JP-RJP-0118')?.radius).toBeGreaterThan(0);
   });
   it('the IPDR file has 180 sessions on the two CGNAT addresses', () => {
     const s = db.sessions.filter((x) => x.file_id === 'F-0005');
@@ -124,7 +136,7 @@ describe('assistant', () => {
 describe('board and audit', () => {
   it('drafted board has subjects, shared numbers and no ranking', () => {
     const b = BD.draftBoard(K);
-    expect(b.cards.filter((c) => c.kind === 'subject').length).toBe(3);
+    expect(b.cards.filter((c) => c.kind === 'subject').length).toBe(5);
     expect(b.cards.some((c) => c.ref === N.SHARED)).toBe(true);
     expect(JSON.stringify(b).toLowerCase()).not.toMatch(/prime suspect|culprit|mastermind/);
   });

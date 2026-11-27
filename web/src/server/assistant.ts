@@ -7,6 +7,8 @@ import * as A from './analytics';
 import type { Answer, CallRecord, Citation } from './types';
 import { fmtMsisdn, fmtDateTime, fmtTime, fmtDate, fmtInt, toE164, ist, fmtDuration } from '../lib/format';
 
+/** Local model status. The training server has no model package, so the rule-based router is in use. */
+export function aiMode(): 'model' | 'fallback' { return 'fallback'; }
 export const MODEL_VERSION = 'trinetra-tools-parser 1.4 (rule-based fallback; local model package not installed on this server)';
 
 export const TOOLS = [
@@ -150,9 +152,85 @@ export function validate(a: Answer, allowed: Set<string>): string[] {
   if ((a.kind === 'answer') && a.citations.length === 0) errs.push('Answer has no citations.');
   const nums = (a.lead.match(/\d[\d,]*/g) || []).map((n) => n.replace(/,/g, ''));
   for (const n of nums) if (!allowed.has(n)) errs.push(`Number ${n} not present in tool result.`);
-  const low = (a.lead + ' ' + (a.bullets || []).join(' ')).toLowerCase();
+  for (const k of a.keyFindings || []) {
+    if (!k.cites.length) errs.push(`Key finding without a source: ${k.text.slice(0, 40)}`);
+    for (const n of (k.text.match(/\d[\d,]*/g) || []).map((x) => x.replace(/,/g, ''))) if (!allowed.has(n)) errs.push(`Number ${n} in a key finding not present in tool result.`);
+  }
+  const all = [a.lead, ...(a.bullets || []), ...(a.keyFindings || []).map((k) => k.text)].join(' ');
+  const low = all.toLowerCase();
   for (const w of BANNED) if (low.includes(w)) errs.push(`Conclusive word "${w}" used.`);
+  if (/\b(said|told|talked about|discussed|threatened|the conversation|call content)\b/i.test(all) && a.kind === 'answer') errs.push('Claim about the content of calls.');
   return errs;
+}
+
+/** Fallback when validation fails twice: a template answer built only from the tool output. */
+export function templateAnswer(a: Answer): Answer {
+  const rows = a.call?.rows ?? a.citations.length;
+  return { ...a, lead: `The tool ${a.call?.tool || 'query'} returned ${rows} source rows. Open the evidence below.`, bullets: [], keyFindings: (a.keyFindings || []).filter((k) => k.cites.length).map((k) => ({ ...k, text: k.text.replace(/[^\w\s+:,.()-]/g, '') })), fallback: true };
+}
+
+const FIT: Record<string, string> = {
+  top_contacts: 'Contact counts need the other number and call type from CDR rows. IPDR was not used because the question is about calls.',
+  top_numbers_case: 'Contact counts need the other number from CDR rows of all subjects. IPDR was not used because the question is about calls.',
+  common_contacts: 'Shared contacts need the other number in CDR rows of each subject. IPDR was not used because the question is about calls.',
+  direct_links: 'Direct contact needs CDR rows where one subject\u2019s number is the other party.',
+  calls_in_window: 'Calls in a period need CDR start times in IST.',
+  calls_with_number: 'Calls with a number need the other party in CDR rows.',
+  tower_sequence: 'Places need the serving cell ID in CDR rows and the operator tower list for the tower area.',
+  usual_towers: 'Usual places need cell IDs in CDR rows and the tower list.',
+  colocation: 'Being at the same tower area needs cell IDs and times from CDR rows of both subjects.',
+  device_changes: 'Handset and SIM changes need IMEI and IMSI in CDR rows.',
+  ipdr_lookup: 'An IP address and port at a time needs IPDR sessions. CDR was not used because the question is about a data session.',
+  ipdr_destinations: 'Destinations need IPDR sessions with destination IP and port.',
+  patterns: 'Patterns are rules over CDR rows with the case thresholds.',
+  most_connected: 'Factors are counted from CDR rows; prior record is context only and never ranks a subject.',
+  case_summary: 'A summary counts usable CDR rows per subject and shared numbers.',
+  cross_case_identifiers: 'Identifiers in other unit cases come from records of those cases, within cross-case matching settings.',
+  persons_of_interest: 'Persons come from the records check results attached to the case.',
+};
+const LIMITS: Record<string, string> = {
+  tower_sequence: 'Tower area is approximate.', usual_towers: 'Tower area is approximate.', colocation: 'Tower area is approximate. Being served by one tower does not show a meeting.',
+  ipdr_lookup: 'Session content and app are not in the case data.', ipdr_destinations: 'Destination labels from IP ranges are indicative.',
+};
+
+/** Adds key findings, why this data, limits and timing to an answer, from the tool call and its rows only. */
+function enrich(caseId: string, res: RunResult, ms: number): RunResult {
+  const a = res.answer as Answer;
+  if (!a.call) return res;
+  const recs = new Map(db.records.filter((r) => r.case_id === caseId).map((r) => [r.record_id, r]));
+  const sess = new Map(db.sessions.map((s) => [s.session_id, s]));
+  const rows = a.citations.map((c) => ({ c, r: c.recordId ? recs.get(c.recordId) : undefined, s: c.recordId ? sess.get(c.recordId) : undefined }));
+  const tool = a.call.tool;
+  const byCell = ['tower_sequence', 'usual_towers', 'colocation'].includes(tool);
+  const groups = new Map<string, { key: string; cites: Citation[]; first: number; last: number; who: Set<string> }>();
+  for (const x of rows) {
+    const key = x.s ? (tool === 'ipdr_destinations' ? x.s.dest_ip : x.s.msisdn) : x.r ? (byCell ? x.r.cell_first || 'unknown tower' : tool === 'device_changes' ? x.r.imei : x.r.b_party) : '';
+    if (!key) continue;
+    const ts = x.r?.start_ts ?? x.s?.start_ts ?? 0;
+    const g = groups.get(key) || { key, cites: [], first: ts, last: ts, who: new Set<string>() };
+    g.cites.push(x.c); g.first = Math.min(g.first, ts); g.last = Math.max(g.last, ts); if (x.r?.subject || x.s?.subject) g.who.add((x.r?.subject || x.s?.subject)!);
+    groups.set(key, g);
+  }
+  const label = (k: string) => (/^\+/.test(k) ? fmtMsisdn(k) : byCell ? `${A.towerOf(k)?.area || 'Unknown tower'} (${k})` : k);
+  const keyFindings = [...groups.values()].sort((x, y) => y.cites.length - x.cites.length).slice(0, 5).map((g) => ({
+    text: `${[...g.who].sort().join(', ') || 'Subject'} and ${label(g.key)}: ${g.cites.length} ${g.cites.length === 1 ? 'row' : 'rows'}, ${fmtDate(g.first)}${g.first !== g.last ? ` to ${fmtDate(g.last)}` : ''}.`,
+    cites: g.cites,
+  }));
+  const files = [...new Set(a.citations.map((c) => c.fileId))].map((id) => db.files.find((f) => f.id === id)).filter(Boolean);
+  const c = getCase(caseId)!;
+  const oos = db.records.filter((r) => r.case_id === caseId && r.flags.includes('out_of_scope')).length;
+  const svc = tool === 'common_contacts' || tool === 'top_contacts' ? db.serviceNumbers.length : 0;
+  const filters = Object.entries(a.call.params).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${Array.isArray(v) ? v.join(', ') : typeof v === 'number' && v > 1e12 ? fmtDateTime(v) : String(v)}`);
+  if (!filters.length) filters.push('No filters: the whole usable case data.');
+  const why = {
+    datasets: files.map((f) => `${f!.id} ${f!.name}, ${f!.type}, ${f!.operator}`).concat([`Case dataset version ${c.datasetVersion}`]),
+    filters, fit: FIT[tool] || 'The tool reads the case records named below.',
+    excluded: [oos ? `${oos} rows outside the legal authority period, flagged and left out` : '', svc ? `${svc} known service numbers hidden` : '', 'Rows set aside by data quality decisions'].filter(Boolean),
+  };
+  const allowed = new Set(res.allowed);
+  for (const k of keyFindings) for (const n of (k.text.match(/\d[\d,]*/g) || [])) allowed.add(n.replace(/,/g, ''));
+  const scanned = byCell || !tool.startsWith('ipdr') ? A.caseRecords(caseId).length : A.caseSessions(caseId).length;
+  return { answer: { ...a, keyFindings: a.kind === 'answer' ? keyFindings : [], why, limits: LIMITS[tool] || (/contacts|numbers|links|calls/.test(tool) ? 'Subscriber names are not in the case data.' : undefined), runMs: ms, scanned }, allowed };
 }
 
 function allowedFrom(...vals: (string | number | undefined)[]): Set<string> {
@@ -167,6 +245,12 @@ function allowedFrom(...vals: (string | number | undefined)[]): Set<string> {
 export interface RunResult { answer: Omit<Answer, 'n' | 'askedBy' | 'at' | 'datasetVersion' | 'supervisor'>; allowed: Set<string> }
 
 export function run(caseId: string, question: string, forced?: Partial<Parsed>): RunResult {
+  const t0 = performance.now();
+  const r = runCore(caseId, question, forced);
+  return enrich(caseId, r, Math.max(1, Math.round(performance.now() - t0)));
+}
+
+function runCore(caseId: string, question: string, forced?: Partial<Parsed>): RunResult {
   const lang = detectLang(question);
   const p = { ...parse(caseId, question), ...forced };
   const c = getCase(caseId)!;

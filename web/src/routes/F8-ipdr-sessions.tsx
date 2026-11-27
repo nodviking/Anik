@@ -37,7 +37,7 @@ export default function Ipdr() {
       const subs = [...new Set(d.match.map((x) => x.msisdn))];
       return (
         <>
-          <PageHead title="IPDR sessions and IP attribution" sub="Which subscriber used a public IP and port at a time. All three are recommended; a shared address alone does not identify one person." />
+          <PageHead title="IPDR sessions and IP attribution" sub="Which subscriber used a public IP and port at a given time." />
           {d.all.length === 0 ? <Empty text="This case has no IPDR file." /> : <>
             <section className="panel" style={{ marginBottom: 16 }}>
               <div className="formgrid" style={{ gridTemplateColumns: '1fr 140px 1fr 160px' }}>

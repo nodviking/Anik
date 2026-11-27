@@ -61,7 +61,7 @@ function AddDevice({ onClose, onDone }: { onClose: () => void; onDone: () => voi
 }
 function QrBlock() {
   const cells = Array.from({ length: 21 * 21 }, (_, i) => ((i * 7919) % 13) < 6 || (i % 21 < 7 && Math.floor(i / 21) < 7));
-  return <svg width="168" height="168" viewBox="0 0 21 21" role="img" aria-label="Setup code for the authenticator app" style={{ border: '8px solid #fff', background: '#fff' }}>{cells.map((on, i) => on ? <rect key={i} x={i % 21} y={Math.floor(i / 21)} width="1" height="1" fill="#161616" /> : null)}</svg>;
+  return <svg width="168" height="168" viewBox="0 0 21 21" role="img" aria-label="Setup code for the authenticator app" style={{ border: '8px solid var(--surface)', background: 'var(--surface)' }}>{cells.map((on, i) => on ? <rect key={i} x={i % 21} y={Math.floor(i / 21)} width="1" height="1" fill="var(--ink)" /> : null)}</svg>;
 }
 function Reconfirm({ onClose }: { onClose: () => void }) {
   const [pw, setPw] = useState(''); const [err, setErr] = useState<string | null>(null);

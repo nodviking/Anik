@@ -22,7 +22,7 @@ export default function CellTowers() {
       const cur = d.towers.find((t) => t.cell_id === cell);
       return (
         <>
-          <PageHead title="Cell towers" sub="Cell sites with location and area name. Lists come from operators with requisition replies and are merged with their source recorded." actions={d.canImport && <LinkButton kind="primary" to="/reference/towers/import" icon={<Upload size={18} />}>Import tower list</LinkButton>} />
+          <PageHead title="Cell towers" sub="Cell sites with location, sector and area name, from operator tower lists." actions={d.canImport && <LinkButton kind="primary" to="/reference/towers/import" icon={<Upload size={18} />}>Import tower list</LinkButton>} />
           <div className="row" style={{ marginBottom: 12 }}><select className="input" style={{ width: 200 }} aria-label="Operator" value={op} onChange={(e) => setSp(e.target.value ? { operator: e.target.value } : {})}><option value="">All operators</option><option value="X">Operator X</option><option value="Y">Operator Y</option></select><input className="input" style={{ maxWidth: 320 }} aria-label="Search" placeholder="Area or cell ID" value={area} onChange={(e) => setSp({ ...(op ? { operator: op } : {}), q: e.target.value })} /></div>
           <div className={cur ? 'with-panel' : ''}><div className="grid">
             <div className="span-7"><Table rows={rows} rowKey={(t) => t.cell_id} selected={cell} onRow={(t) => setSp({ ...Object.fromEntries(sp), cell: t.cell_id })} defaultSort={{ key: 'cell', dir: 'asc' }} cols={[

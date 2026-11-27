@@ -22,6 +22,7 @@ export const N = {
   SHARED: '+919829301930', AB: '+919001552855', AC: '+919414330733', BC: '+918112290229', BURST: '+916376119911',
   KOTA: '+919784531131', LOANAPP: '+917023308877',
   SVC_BANK: '+919223366001', SVC_DELIVERY: '+918045126600',
+  D: '+919649071144', E: '+917340118822',
 };
 
 export const TOWERS: [string, string, number, number][] = [
@@ -31,6 +32,7 @@ export const TOWERS: [string, string, number, number][] = [
   ['JP-PRN-0610', 'Pratap Nagar', 26.8000, 75.8200], ['JP-SNG-0655', 'Sanganer', 26.8200, 75.7900],
   ['JP-MSR-0201', 'Mansarovar', 26.8700, 75.7600], ['JP-VSN-0720', 'Vaishali Nagar', 26.9100, 75.7400],
   ['JP-JTW-0233', 'Jhotwara', 26.9500, 75.7400], ['JP-DGP-0777', 'Durgapura', 26.8450, 75.7950],
+  ['JP-RJP-0118', 'Raja Park 2', 26.9083, 75.8270],
 ];
 
 export const IMEI_A_OLD = '356938035643417';
@@ -53,6 +55,15 @@ export const IMEI_B = withCheckDigit('35209900176148');
 export const IMEI_C = withCheckDigit('86036703224190');
 export const IMSI_A = '404700000010210';
 export const IMSI_B = '404100000041044';
+
+/** Platform login lines that resolve to subject B through the CGNAT IPDR. Times are the true instants (IST epoch). */
+export const LOGINS = [
+  { line: 'Login from 49.36.112.12:40112 on 12-Oct-2026 at 02:45:09 UTC, device Android', ip: '49.36.112.12', port: 40112, ist: ist(2026, 10, 12, 8, 15, 9), source: 'Reply from bank, ref BK/NOD/2026/4471' },
+  { line: 'Account accessed from IP 49.36.112.12 port 40877, 2026-10-18 14:02:51 GMT', ip: '49.36.112.12', port: 40877, ist: ist(2026, 10, 18, 19, 32, 51), source: 'Reply from payment platform, ticket PP-88213' },
+  { line: 'New device login: 49.36.112.12:40455 at 21/10/2026 19:30:00 +05:30', ip: '49.36.112.12', port: 40455, ist: ist(2026, 10, 21, 19, 30, 0), source: 'Email from social platform law enforcement desk' },
+];
+export const HANDOVER = { silentAt: ist(2026, 10, 27, 23, 41, 12), firstE: ist(2026, 10, 27, 23, 49, 30) };
+export const STUN = { ip: '74.125.247.128', port: 3478 };
 
 type Ev = { ts: number; other: string; type: 'MO' | 'MT' | 'SMS-O' | 'SMS-T'; dur: number; cell: string; key?: string };
 
@@ -183,6 +194,14 @@ export function buildEvents() {
   // keep 430 rows: drop one background row (never a planted one)
   const dropIdx = A.findIndex((e) => !e.key && e.other !== N.SHARED && e.other !== N.BURST && e.other !== N.B && e.other !== N.AB && e.other !== N.AC && e.cell !== 'JP-AMR-0901' && e.ts > ist(2026, 9, 20));
   A.splice(dropIdx, 1);
+  // Convoy day: A's 14-10 daytime sequence. Background day events move here; other 14-10 daytime events move a week later.
+  const isBg = (e: Ev) => !e.key && ![N.SHARED, N.AB, N.AC, N.B, N.BURST].includes(e.other) && e.cell !== 'JP-AMR-0901';
+  const day14 = ist(2026, 10, 14), day14end = ist(2026, 10, 14, 18);
+  for (const e of A) if (e.ts >= day14 && e.ts < day14end && isBg(e)) e.ts += 7 * 86400000;
+  const convoyA: [number, string][] = [[ist(2026, 10, 14, 11, 20, 4), 'JP-VSN-0720'], [ist(2026, 10, 14, 13, 5, 41), 'JP-CSC-0412'], [ist(2026, 10, 14, 15, 10, 2), 'JP-MIR-0388'], [ist(2026, 10, 14, 16, 45, 30), 'JP-BNP-0291']];
+  const movable = A.filter((e) => isBg(e) && !isNightTs(e.ts) && e.ts > ist(2026, 9, 20) && (e.ts < day14 || e.ts > ist(2026, 10, 15)));
+  convoyA.forEach(([ts, cell], i) => { const e = movable[i * 7 + 3]; e.ts = ts; e.cell = cell; e.key = 'convoy' + i; });
+  A.sort((x, y) => x.ts - y.ts);
 
   // Subject B: 347 clean rows, 7 duplicates and 6 rows with invalid dates
   const B: Ev[] = [];
@@ -197,6 +216,13 @@ export function buildEvents() {
   // 4 rows before the permitted period
   for (let i = 0; i < 4; i++) B.push({ ts: ist(2026, 8, 29 + (i % 3), 11 + i, 14, 2), other: poolB[i + 1], type: 'MO', dur: 60 + i * 13, cell: 'JP-DGP-0777' });
   B.push(...background(gB, 347 - B.length, poolB, CELLS.B, 0.18));
+  // Calls with the shared number just before and after each platform login, moved from other daytime calls of B
+  const sharedDay = B.filter((e) => e.other === N.SHARED && !e.key && !isNightTs(e.ts) && e.ts < ist(2026, 10, 1));
+  LOGINS.forEach((l, i) => {
+    const a = sharedDay[i * 2], b = sharedDay[i * 2 + 1];
+    a.ts = l.ist - (6 * 60 + 37 + i * 11) * 1000; a.cell = 'JP-MSR-0201'; a.type = 'MO'; a.dur = 131; a.key = 'login-before' + i;
+    b.ts = l.ist + (5 * 60 + 52 + i * 7) * 1000; b.cell = 'JP-MSR-0201'; b.type = 'MT'; b.dur = 48; b.key = 'login-after' + i;
+  });
   B.sort((x, y) => x.ts - y.ts);
 
   // Subject C: 300 rows
@@ -207,6 +233,11 @@ export function buildEvents() {
   C.push({ ts: IMSI_CHANGE_TS, other: poolC[3], type: 'MO', dur: 45, cell: 'JP-SNG-0655', key: 'imsi' });
   for (let i = 0; i < 2; i++) C.push({ ts: ist(2026, 11, 1, 10 + i, 5, 40), other: poolC[i], type: 'MT', dur: 80, cell: 'JP-SNG-0655' });
   C.push(...background(gC, 300 - C.length, poolC, CELLS.C, 0.16));
+  // Silent handover: C's last event before a long silence is at Raja Park at 23:41 on 27-10
+  const silentFrom = HANDOVER.silentAt, silentTo = ist(2026, 10, 28, 9, 30);
+  for (const e of C) if (e.ts > silentFrom - 60000 && e.ts < silentTo) e.ts += (e.ts + 3 * 86400000 <= ist(2026, 10, 31, 23, 59) ? 3 : -5) * 86400000;
+  const lastNight = C.find((e) => !e.key && isNightTs(e.ts) && ![N.SHARED, N.AC, N.BC].includes(e.other) && e.ts < ist(2026, 10, 20));
+  lastNight!.ts = HANDOVER.silentAt; lastNight!.cell = 'JP-RJP-0117'; lastNight!.key = 'silent';
   C.sort((x, y) => x.ts - y.ts);
   // 5 rows with a missing cell
   let miss = 0;
@@ -274,8 +305,8 @@ function ipdrCsv(): string {
 
 function towersCsv(): string {
   const g = makeGen(142007);
-  const lines = ['CELL_ID,OPERATOR,LAT,LON,AZIMUTH,BEAMWIDTH,AREA'];
-  for (const [id, area, lat, lon] of TOWERS) lines.push([id, id === 'JP-RJP-0117' || id === 'JP-DGP-0777' || id === 'JP-MSR-0201' ? 'Operator Y' : 'Operator X', lat.toFixed(4), lon.toFixed(4), g.pick([0, 120, 240]), 65, area].join(','));
+  const lines = ['CELL_ID,OPERATOR,LAT,LON,AZIMUTH,BEAMWIDTH,AREA,RADIUS_M'];
+  for (const [id, area, lat, lon] of TOWERS) lines.push([id, ['JP-RJP-0117', 'JP-RJP-0118', 'JP-DGP-0777', 'JP-MSR-0201'].includes(id) ? 'Operator Y' : 'Operator X', lat.toFixed(4), lon.toFixed(4), g.pick([0, 120, 240]), 65, area, id === 'JP-JGP-0503' || id === 'JP-SNG-0655' || id === 'JP-PRN-0610' ? 1400 : g.pick([450, 600, 750, 900])].join(','));
   return lines.join('\r\n') + '\r\n';
 }
 
@@ -300,8 +331,107 @@ function loanCsv(): string {
   return csvX(N.LOANAPP, ev, () => withCheckDigit('35881107655520'), () => '404700000088877');
 }
 
+/** Number D: travels with A through seven tower areas on 14-10 with no direct contact. */
+export function buildD(): Ev[] {
+  const g = makeGen(142010);
+  const pool = Array.from({ length: 24 }, () => g.msisdn());
+  const cells = { day: ['JP-CSC-0412', 'JP-MIR-0388', 'JP-BNP-0291', 'JP-JTW-0233'], night: ['JP-JTW-0233'] };
+  const d14 = (ts: number) => ts >= ist(2026, 10, 14) && ts < ist(2026, 10, 15, 6);
+  const ev = background(g, 112, pool, cells, 0.12, d14);
+  const planted: [number, string][] = [
+    [ist(2026, 10, 14, 11, 27, 15), 'JP-JTW-0233'], [ist(2026, 10, 14, 13, 9, 2), 'JP-CSC-0412'], [ist(2026, 10, 14, 15, 14, 40), 'JP-MIR-0388'], [ist(2026, 10, 14, 16, 50, 11), 'JP-BNP-0291'],
+    [ist(2026, 10, 14, 18, 16, 54), 'JP-CSC-0412'], [ist(2026, 10, 14, 20, 52, 7), 'JP-MIR-0388'], [ist(2026, 10, 14, 22, 36, 45), 'JP-BNP-0291'], [ist(2026, 10, 14, 23, 55, 20), 'JP-RJP-0117'],
+  ];
+  planted.forEach(([ts, cell], i) => ev.push({ ts, other: pool[i % 5], type: i % 3 === 2 ? 'SMS-O' : i % 2 ? 'MT' : 'MO', dur: i % 3 === 2 ? 0 : 40 + i * 17, cell, key: 'convoy' + i }));
+  return ev.sort((a, b) => a.ts - b.ts);
+}
+
+/** Number E: first active eight minutes after C goes silent, one tower area away, calling C's top contacts. */
+export function buildE(poolC: string[]): Ev[] {
+  const g = makeGen(142011);
+  const own = Array.from({ length: 9 }, () => g.msisdn());
+  const ev: Ev[] = [
+    { ts: HANDOVER.firstE, other: poolC[0], type: 'MO', dur: 64, cell: 'JP-RJP-0118', key: 'first' },
+    { ts: ist(2026, 10, 28, 0, 20, 10), other: poolC[1], type: 'MO', dur: 122, cell: 'JP-RJP-0118', key: 'second' },
+  ];
+  const from = ist(2026, 10, 28, 8);
+  while (ev.length < 58) {
+    const ts = from + g.int(0, 3 * 86400000 + 15 * 3600000);
+    const t = g.type();
+    const other = g.r() < 0.35 ? g.pick([poolC[0], poolC[1], poolC[3]]) : g.pick(own);
+    ev.push({ ts, other, type: t, dur: g.dur(t), cell: isNightTs(ts) ? 'JP-RJP-0118' : g.pick(['JP-RJP-0118', 'JP-RJP-0117', 'JP-PRN-0610']) });
+  }
+  return ev.sort((a, b) => a.ts - b.ts);
+}
+
+const utc = (istTs: number) => dtIso(istTs - 5.5 * 3600000);
+
+/** Windows where A has no voice record for at least 45 minutes either side, used for the four internet call bursts. */
+export function darkWindows(A: Ev[]): { start: number; end: number }[] {
+  const tries = [[3, 21, 10], [9, 22, 40], [17, 20, 5], [25, 23, 15], [6, 19, 30], [21, 21, 50], [29, 20, 20]];
+  const out: { start: number; end: number }[] = [];
+  for (const [d, h, m] of tries) {
+    if (out.length === 4) break;
+    const start = ist(2026, 10, d, h, m, 7);
+    const end = start + (6 + out.length * 4) * 60000 + 33000;
+    const clash = A.some((e) => !e.type.startsWith('SMS') && e.ts + e.dur * 1000 > start - 45 * 60000 && e.ts < end + 45 * 60000);
+    if (!clash) out.push({ start, end });
+  }
+  return out;
+}
+
+/** Operator Y IPDR for the CGNAT address 49.36.112.12: 40 subscribers, each with its own block of 1,000 ports. Times in UTC. */
+function cgnatCsv(dark: { start: number; end: number }[]): string {
+  const g = makeGen(142012);
+  const lines = ['MSISDN,IMSI,IMEI,PUBLIC_IP,PUBLIC_PORT_START,PUBLIC_PORT_END,PRIVATE_IP,SESSION_START_UTC,SESSION_END_UTC,CELL_ID,UPLINK_BYTES,DOWNLINK_BYTES,DEST_IP,DEST_PORT,PROTOCOL'];
+  const subs = Array.from({ length: 40 }, (_, k) => (k === 20 ? N.B : g.msisdn()));
+  const rows: [number, string][] = [];
+  const dests = [['157.240.16.35', 443], ['149.154.167.91', 443], ['142.250.183.14', 443], ['13.107.42.14', 443]] as const;
+  const cellsY = ['JP-DGP-0777', 'JP-MSR-0201', 'JP-RJP-0117', 'JP-RJP-0118'];
+  const row = (k: number, st: number, en: number, dest: string, dport: number, proto: string, up: number, down: number, cell: string) => {
+    const msisdn = subs[k].replace('+', '');
+    const imei = k === 20 ? IMEI_B : withCheckDigit('35' + String(g.int(100000000000, 999999999999)));
+    const imsi = k === 20 ? IMSI_B : '40410' + String(g.int(1000000000, 9999999999));
+    rows.push([st, [msisdn, imsi, imei, '49.36.112.12', 20000 + k * 1000, 20999 + k * 1000, `100.64.${k}.${g.int(2, 254)}`, utc(st), utc(en), cell, up, down, dest, dport, proto].join(',')]);
+  };
+  for (let k = 0; k < 40; k++) {
+    const n = k === 20 ? 22 : g.int(4, 9);
+    for (let i = 0; i < n; i++) {
+      const st = ist(2026, 10, 1) + g.int(0, 30 * 86400000);
+      const dd = g.pick([...dests]);
+      row(k, st, st + g.int(60, 2400) * 1000, dd[0], dd[1], 'TCP', g.int(4000, 900000), g.int(9000, 9000000), g.pick(cellsY));
+    }
+  }
+  // B's sessions that cover the three platform logins
+  LOGINS.forEach((l, i) => { const st = l.ist - (13 * 60 + 59 + i * 40) * 1000; row(20, st, st + (31 * 60 + 34 + i * 60) * 1000, '157.240.16.35', 443, 'TCP', 52110 + i * 991, 1402877 - i * 3301, 'JP-MSR-0201'); });
+  // B's internet call bursts at the same seconds as A's
+  dark.forEach((w, i) => row(20, w.start + 2000, w.end - 1000, STUN.ip, STUN.port, 'UDP', 310000 + i * 41000, 298000 + i * 37000, 'JP-RJP-0117'));
+  rows.sort((a, b) => a[0] - b[0]);
+  return lines.concat(rows.map((r) => r[1])).join('\r\n') + '\r\n';
+}
+
+/** Operator X IPDR of subject A, including four UDP bursts to port 3478. Times in UTC. */
+function ipdrACsv(dark: { start: number; end: number }[]): string {
+  const g = makeGen(142013);
+  const lines = ['MSISDN,IMSI,IMEI,APN,PUBLIC_IP,PUBLIC_PORT,PRIVATE_IP,START_UTC,END_UTC,CELL_ID,BYTES_UP,BYTES_DOWN,DEST_IP,DEST_PORT,PROTOCOL'];
+  const rows: [number, string][] = [];
+  const add = (st: number, en: number, dest: string, dport: number, proto: string, up: number, down: number) => {
+    const imei = st < IMEI_CHANGE_TS ? IMEI_A_OLD : IMEI_A_NEW;
+    rows.push([st, ['919829110210', IMSI_A, imei, 'internet.x', '106.77.4.' + g.int(10, 250), g.int(1024, 65000), `10.88.${g.int(0, 255)}.${g.int(2, 254)}`, utc(st), utc(en), g.pick(CELLS.A.day.concat(CELLS.A.night)), up, down, dest, dport, proto].join(',')]);
+  };
+  for (let i = 0; i < 86; i++) {
+    let st = ist(2026, 10, 1) + g.int(0, 30 * 86400000);
+    if (dark.some((w) => Math.abs(st - w.start) < 3 * 3600000)) st += 5 * 3600000;
+    add(st, st + g.int(40, 1800) * 1000, g.pick(['157.240.16.35', '142.250.183.14', '149.154.167.91']), 443, 'TCP', g.int(3000, 600000), g.int(9000, 6000000));
+  }
+  dark.forEach((w, i) => add(w.start, w.end, STUN.ip, STUN.port, 'UDP', 322000 + i * 40000, 301000 + i * 35000));
+  rows.sort((a, b) => a[0] - b[0]);
+  return lines.concat(rows.map((r) => r[1])).join('\r\n') + '\r\n';
+}
+
 export async function buildSampleFiles(): Promise<SampleFile[]> {
-  const { A, B, C } = buildEvents();
+  const { A, B, C, poolC } = buildEvents();
+  const dark = darkWindows(A);
   const XLSX = await import('xlsx');
   const aCsv = csvX(N.A, A, (ts) => (ts < IMEI_CHANGE_TS ? IMEI_A_OLD : IMEI_A_NEW), () => IMSI_A);
   const cCsv = csvX(N.C, C, () => IMEI_C, (ts) => (ts < IMSI_CHANGE_TS ? IMSI_C_OLD : IMSI_C_NEW));
@@ -316,6 +446,10 @@ export async function buildSampleFiles(): Promise<SampleFile[]> {
     { name: 'suspectC_operatorX.csv', bytes: enc.encode(cCsv), mime: 'text/csv', caseId: 'CR-2026-0142', note: 'CDR of subject C, Operator X layout' },
     { name: 'ipdr_sessions.csv', bytes: enc.encode(ipdrCsv()), mime: 'text/csv', caseId: 'CR-2026-0142', note: '180 IPDR sessions of subject B on shared CGNAT addresses' },
     { name: 'cell_tower_list.csv', bytes: enc.encode(towersCsv()), mime: 'text/csv', caseId: 'CR-2026-0142', note: '12 Jaipur cell sites' },
+    { name: 'ipdr_operatorY_cgnat_49.36.112.12.csv', bytes: enc.encode(cgnatCsv(dark)), mime: 'text/csv', caseId: 'CR-2026-0142', note: 'Operator Y IPDR for 49.36.112.12: 40 subscribers with port blocks, times in UTC' },
+    { name: 'ipdrA_operatorX.csv', bytes: enc.encode(ipdrACsv(dark)), mime: 'text/csv', caseId: 'CR-2026-0142', note: 'IPDR of subject A, Operator X, times in UTC, with four UDP 3478 bursts' },
+    { name: 'numberD_operatorX.csv', bytes: enc.encode(csvX(N.D, buildD(), () => withCheckDigit('35490711440012'), () => '404700000071144')), mime: 'text/csv', caseId: 'CR-2026-0142', note: 'CDR of number D, second requisition' },
+    { name: 'numberE_operatorX.csv', bytes: enc.encode(csvX(N.E, buildE(poolC), () => withCheckDigit('86118822004410'), () => '404700000118822')), mime: 'text/csv', caseId: 'CR-2026-0142', note: 'CDR of number E, second requisition' },
     { name: 'kota_target_operatorX.csv', bytes: enc.encode(kotaCsv()), mime: 'text/csv', caseId: 'CR-2026-0131', note: 'CDR for CR-2026-0131' },
     { name: 'loanapp_target_operatorX.csv', bytes: enc.encode(loanCsv()), mime: 'text/csv', caseId: 'CR-2025-0877', note: 'CDR for CR-2025-0877' },
   ];

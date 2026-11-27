@@ -20,12 +20,12 @@ export default function DeviceInCase() {
         <>
           <PageHead title={`Handset ${fmtImei(imei)}`} sub={`${d.records.length} records in this case`} actions={<>
             <Link className="btn plain" to={`/cases/${caseId}/records?view=records&imei=${imei}`}><Table2 size={16} />Open records</Link>
-            {s?.roles.includes('IO') && <Link className="btn primary plain" style={{ color: '#fff' }} to={`/requisitions/new?case=${caseId}&imei=${imei}`}><FileText size={16} />Draft requisition</Link>}
+            {s?.roles.includes('IO') && <Link className="btn primary plain" style={{ color: 'var(--ink-inv)' }} to={`/requisitions/new?case=${caseId}&imei=${imei}`}><FileText size={16} />Draft requisition</Link>}
           </>} />
           <Banner>An IMEI identifies a handset, not a person. Handsets are sold, shared and passed on; the same handset with different SIMs needs subscriber details before any conclusion.{!luhnOk(imei) && ' The check digit of this IMEI does not validate; it is shown as the operator printed it.'}</Banner>
           <section className="panel"><h2 style={{ marginBottom: 8 }}>When each SIM was active in this handset</h2>
             <svg viewBox={`0 0 ${W} ${d.combos.length * 40 + 40}`} width="100%" role="img" aria-label="Usage bars">
-              {d.combos.map((c, i) => <g key={c.imsi} transform={`translate(0 ${i * 40 + 6})`}><text x={0} y={18} fontSize="13" fontFamily="JetBrains Mono">{c.imsi}</text><rect x={x(c.first.start_ts)} y={6} width={Math.max(3, x(c.last.start_ts) - x(c.first.start_ts))} height={18} fill="#7a1630" /></g>)}
+              {d.combos.map((c, i) => <g key={c.imsi} transform={`translate(0 ${i * 40 + 6})`}><text x={0} y={18} fontSize="13" fontFamily="JetBrains Mono">{c.imsi}</text><rect x={x(c.first.start_ts)} y={6} width={Math.max(3, x(c.last.start_ts) - x(c.first.start_ts))} height={18} fill="var(--accent)" /></g>)}
               <text x={160} y={d.combos.length * 40 + 30} fontSize="12" fontFamily="JetBrains Mono">{fmtDate(from)}</text><text x={W - 20} y={d.combos.length * 40 + 30} fontSize="12" textAnchor="end" fontFamily="JetBrains Mono">{fmtDate(to)}</text>
             </svg>
           </section>

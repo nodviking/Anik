@@ -12,7 +12,7 @@ export default function NumberLookup() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title={`Number lookup ${fmtMsisdn(d.n)}`} sub="Across cases you may see. Restricted cases are counted, never shown. Cases with cross-case matching switched off are not counted." actions={d.restrictedCases > 0 && <Button kind="primary" onClick={() => setReq(true)}>Request contact with the IO</Button>} />
+        <PageHead title={`Number lookup ${fmtMsisdn(d.n)}`} sub="Across cases you may see. Restricted cases are counted, never shown." actions={d.restrictedCases > 0 && <Button kind="primary" onClick={() => setReq(true)}>Request contact with the IO</Button>} />
         <Stats items={[{ v: d.open.length, l: 'cases you can open' }, { v: d.restrictedCases, l: 'restricted cases' }, { v: d.total, l: 'records in all counted cases' }]} />
         <div style={{ marginTop: 24 }}><Table rows={d.open} rowKey={(x) => x.k!.id} defaultSort={{ key: 'count', dir: 'desc' }} cols={[
           { key: 'case', label: 'Case', get: (x) => x.k!.id, render: (x) => <Link to={`/cases/${x.k!.id}/numbers/${d.n.replace('+', '')}`}><span className="mono">{x.k!.id}</span> {x.k!.title}</Link> },

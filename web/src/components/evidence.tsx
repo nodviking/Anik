@@ -24,7 +24,7 @@ function EvidencePanel({ title, cites, onClose }: PanelState & { onClose: () => 
       <ul className="list-ruled">
         {rows.map(({ c, r, s, caseId, fileName, hash }, i) => (
           <li key={i} style={{ padding: '10px 0' }}>
-            <div className="row-between"><Link className="cite plain" to={`/cases/${caseId}/evidence/${c.fileId}/preview?row=${c.row}`}>{citeName(c.fileId)} #{c.row}</Link>{c.recordId && <Link className="small" to={`/cases/${caseId}/records/${c.recordId}`}>Record {c.recordId}</Link>}</div>
+            <div className="row-between"><Link className="cite plain" to={`/cases/${caseId}/evidence/${c.fileId}/preview?row=${c.row}`} title={citeName(c.fileId)}>{c.fileId} : {c.row}</Link>{c.recordId && <Link className="small" to={`/cases/${caseId}/records/${c.recordId}`}>Record {c.recordId}</Link>}</div>
             {r && <div className="small" style={{ marginTop: 4 }}><span className="mono">{fmtDateTime(r.start_ts, true)}</span> · {r.subject} {r.call_type} {fmtMsisdn(r.b_party)} · {fmtDuration(r.duration_s)} · {towerArea(r.cell_first) || r.cell_first || 'no cell'}</div>}
             {s && <div className="small" style={{ marginTop: 4 }}><span className="mono">{fmtDateTime(s.start_ts, true)}</span> · {s.public_ip}:{s.public_port} to {s.dest_ip} {s.service_hint && `(${s.service_hint})`}</div>}
             <div className="small muted mono" style={{ marginTop: 2, wordBreak: 'break-all' }}>{(r || s)?.row_text}</div>
@@ -36,14 +36,16 @@ function EvidencePanel({ title, cites, onClose }: PanelState & { onClose: () => 
   );
 }
 
-export function Cites({ cites, title = 'Cited rows', max = 3 }: { cites: Citation[]; title?: string; max?: number }) {
+/** Citation chips as `F-0002 : 147`. Groups show the first three and "+n rows"; collapsed shows one "n sources" chip. */
+export function Cites({ cites, title = 'Cited rows', max = 3, collapsed }: { cites: Citation[]; title?: string; max?: number; collapsed?: boolean }) {
   const open = useEvidence();
-  if (!cites.length) return <span className="small muted">No citations</span>;
+  if (!cites.length) return <span className="small muted">No sources</span>;
+  if (collapsed) return <button className="cite" onClick={() => open({ title, cites })} aria-label={`${cites.length} sources for ${title}`}>{fmtInt(cites.length)} source{cites.length === 1 ? '' : 's'}</button>;
   const shown = cites.slice(0, max);
   return (
     <span className="row" style={{ gap: 6, display: 'inline-flex' }}>
-      {shown.map((c, i) => <button key={i} className="cite" onClick={() => open({ title, cites: [c] })} aria-label={`Citation ${citeName(c.fileId)} row ${c.row}`}>{citeName(c.fileId)} #{c.row}</button>)}
-      {cites.length > max && <button className="cite more" onClick={() => open({ title, cites })}>+{fmtInt(cites.length - max)} more</button>}
+      {shown.map((c, i) => <button key={i} className="cite" onClick={() => open({ title, cites: [c] })} aria-label={`Source ${c.fileId} row ${c.row}`}>{c.fileId} : {c.row}</button>)}
+      {cites.length > max && <button className="cite more" onClick={() => open({ title, cites })}>+{fmtInt(cites.length - max)} rows</button>}
     </span>
   );
 }

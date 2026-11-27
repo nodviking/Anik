@@ -18,6 +18,6 @@ export async function svgToPng(svg: SVGSVGElement, name: string) {
   const w = svg.viewBox.baseVal?.width || svg.clientWidth, h = svg.viewBox.baseVal?.height || svg.clientHeight;
   await new Promise((res) => { img.onload = res; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml); });
   const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2;
-  const ctx = c.getContext('2d')!; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.scale(2, 2); ctx.drawImage(img, 0, 0, w, h);
+  const ctx = c.getContext('2d')!; ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim(); ctx.fillRect(0, 0, c.width, c.height); ctx.scale(2, 2); ctx.drawImage(img, 0, 0, w, h);
   c.toBlob((b) => b && downloadBlob(name, b), 'image/png');
 }

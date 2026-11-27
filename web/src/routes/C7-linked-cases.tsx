@@ -21,7 +21,7 @@ export default function LinkedCases() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Linked cases" sub="Cases that share numbers, IMEI or IP addresses with this case. Linking is a deliberate, two-sided decision." />
+        <PageHead title="Linked cases" sub="Cases that share numbers, IMEI or IP addresses with this case." />
         <section className="panel" style={{ marginBottom: 24 }}>
           <h2 style={{ marginBottom: 8 }}>Suggestions</h2>
           {d.suggestions.length === 0 ? <p className="muted">No new shared identifiers.{!d.c.crossCase && ' Cross-case matching is switched off for this case.'}</p> : (

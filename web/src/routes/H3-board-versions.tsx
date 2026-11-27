@@ -28,7 +28,7 @@ export default function BoardVersions() {
       const canEdit = s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit';
       return (
         <>
-          <PageHead title={`Versions of ${d.b.id}`} sub="Saved automatically every 10 minutes of editing and on every share. Restore creates a new version identical to the old one." />
+          <PageHead title={`Versions of ${d.b.id}`} sub="Saved every 10 minutes of editing and on every share. Restore adds a new version." />
           <div className="grid">
             <section className="span-4 panel flush"><ul className="list-ruled">{vs.slice().reverse().map((x) => <li key={x.n} className="item" style={{ padding: '10px 16px', cursor: 'pointer', background: v.n === x.n ? 'var(--accent-12)' : undefined }} onClick={() => setSel(x.n)}><div className="grow"><div className="t">Version {x.n}{x.name ? `: ${x.name}` : ''}</div><div className="small muted">{fmtDateTime(x.at)} · {officerName(x.by)} · {x.reason}</div></div></li>)}</ul></section>
             <section className="span-8 stack">

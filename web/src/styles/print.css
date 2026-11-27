@@ -1,29 +1,27 @@
-/* Print: A4 and A3, one colour plus greys. Navigation and controls are hidden. */
+/* Print: A4 and A3, ink plus greys. Navigation and controls are hidden. */
 @page { size: A4; margin: 14mm 12mm; }
 @media print {
-  :root { --accent: #161616; --accent-dark: #161616; --accent-12: rgba(22, 22, 22, 0.1); --accent-7: rgba(22, 22, 22, 0.05); --paper: #fff; --card: #fff; }
-  html, body { background: #fff !important; font-size: 11pt; }
+  :root { --accent: var(--ink); --accent-ink: var(--ink); --accent-soft: var(--surface-2); --bg: var(--surface); }
+  html, body { background: var(--surface) !important; font-size: 11pt; }
   * { animation: none !important; transition: none !important; box-shadow: none !important; }
-  .topbar, .leftnav, .no-print, .pagehead .actions, .sidepanel, .scrim, .toast, .banner .btn, .tabs, .chips .add, .pager button, .board-toolbar, .printlayout .settings, .menu-toggle { display: none !important; }
-  .shell, .printlayout { display: block; }
-  .main { padding: 0; max-width: none; }
-  .casestrip { position: static; border-bottom: 2px solid #000; padding: 0 0 6px; }
-  .with-panel { margin-right: 0; }
-  a { color: #000; background: none; }
-  .btn.primary, .status.filled { background: #fff !important; color: #000 !important; border: 1.5px solid #000 !important; }
-  .tablewrap { overflow: visible; border: 1px solid #000; }
-  table.t th { position: static; background: #eee; }
+  .rail, .secpanel, .bell, .no-print, .pagehead .actions, .sidepanel, .scrim, .toast, .banner .btn, .tabs, .chips .add, .pager button, .board-toolbar, .printlayout .settings, .palette, .float-bottom, .float-top, .minimap { display: none !important; }
+  .app, .printlayout { display: block; padding: 0; }
+  .content { padding: 0; border-radius: 0; min-height: 0; }
+  .main { max-width: none; }
+  a { color: var(--ink); }
+  .btn.primary, .status { background: var(--surface) !important; color: var(--ink) !important; border: 1.5px solid var(--ink) !important; }
+  .tablewrap { overflow: visible; border: 1px solid var(--ink); }
+  table.t th { position: static; }
   table.t tr { page-break-inside: avoid; }
-  .panel { break-inside: avoid; border-color: #000; }
-  .mapbox { height: 160mm; border: 1px solid #000; }
-  .map-caveat { display: block !important; border: 1px solid #000; }
+  .panel { break-inside: avoid; border-color: var(--ink); }
+  .mapbox { height: 160mm; border: 1px solid var(--ink); }
+  .map-caveat { display: block !important; border: 1px solid var(--ink); }
   .print-only { display: block !important; }
-  .sheet { box-shadow: none; margin: 0; padding: 0; width: auto !important; min-height: 0 !important; }
-  .printlayout .sheet-wrap { padding: 0; background: #fff; }
+  .sheet { margin: 0; padding: 0; width: auto !important; min-height: 0 !important; }
+  .printlayout .sheet-wrap { padding: 0; background: var(--surface); }
   .doc { border: 0; padding: 0; max-width: none; min-height: 0; }
   .stats .v { font-size: 30pt; }
   .print-head { display: flex !important; }
 }
 .print-only, .print-head { display: none; }
-.print-head { justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 12px; font-size: 10pt; }
-body.print-a3 { }
+.print-head { justify-content: space-between; border-bottom: 2px solid var(--ink); padding-bottom: 6px; margin-bottom: 12px; font-size: 10pt; }

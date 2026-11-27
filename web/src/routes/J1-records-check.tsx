@@ -15,7 +15,7 @@ export default function RecordsCheck() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Records check" sub="Search authorised police records through the state crime records connector for a person or number linked to a case." actions={<LinkButton to="/records-check/history">Open history</LinkButton>} />
+        <PageHead title="Records check" sub="Search authorised police records for a person or number linked to this case." actions={<LinkButton to="/records-check/history">Open history</LinkButton>} />
         {!d.connectorUp && <Banner>The state records service is not reachable from this server right now. Your request is saved and will run when it is back.</Banner>}
         <div className="grid">
           <section className="span-7 panel">

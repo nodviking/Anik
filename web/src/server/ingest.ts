@@ -90,9 +90,10 @@ export const CDR_FIELDS: Record<string, string> = {
 };
 export const IPDR_FIELDS: Record<string, string> = {
   msisdn: 'Subscriber number', imsi: 'IMSI (SIM)', public_ip: 'Public IP', public_port: 'Public port', private_ip: 'Private IP', dest_ip: 'Destination IP',
-  dest_port: 'Destination port', start: 'Session start', end: 'Session end', bytes_up: 'Bytes up', bytes_down: 'Bytes down', cell: 'Cell ID', not_needed: 'Not needed',
+  dest_port: 'Destination port', start: 'Session start', end: 'Session end', bytes_up: 'Bytes up', bytes_down: 'Bytes down', cell: 'Cell ID',
+  imei: 'IMEI (handset)', port_start: 'Public port block start', port_end: 'Public port block end', start_utc: 'Session start (UTC)', end_utc: 'Session end (UTC)', proto: 'Protocol', not_needed: 'Not needed',
 };
-export const TOWER_FIELDS: Record<string, string> = { cell_id: 'Cell ID', operator: 'Operator', lat: 'Latitude', lon: 'Longitude', azimuth: 'Azimuth', beamwidth: 'Beamwidth', area: 'Area name', not_needed: 'Not needed' };
+export const TOWER_FIELDS: Record<string, string> = { cell_id: 'Cell ID', operator: 'Operator', lat: 'Latitude', lon: 'Longitude', azimuth: 'Azimuth', beamwidth: 'Beamwidth', area: 'Area name', radius: 'Approximate radius (m)', not_needed: 'Not needed' };
 export const REQUIRED_CDR = ['b_party', 'start', 'call_type'];
 
 /** Proposes a mapping from header words when no saved format matches. */
@@ -132,7 +133,7 @@ export function proposeMapping(header: string[], type: FileType): Mapping {
       if (/imsi/.test(n)) f = 'imsi';
     } else if (type === 'Tower list') {
       if (/cell/.test(n)) f = 'cell_id'; else if (/oper/.test(n)) f = 'operator'; else if (/^lat/.test(n)) f = 'lat'; else if (/^lon|lng/.test(n)) f = 'lon';
-      else if (/azi/.test(n)) f = 'azimuth'; else if (/beam/.test(n)) f = 'beamwidth'; else if (/area|name|loc/.test(n)) f = 'area';
+      else if (/azi/.test(n)) f = 'azimuth'; else if (/beam/.test(n)) f = 'beamwidth'; else if (/radius|range/.test(n)) f = 'radius'; else if (/area|name|loc/.test(n)) f = 'area';
     }
     m[h] = f;
   }
@@ -237,6 +238,10 @@ export function receive(inp: ReceiveInput): EvidenceFile {
   return f;
 }
 
+const versionHooks: ((caseId: string) => void)[] = [];
+/** Called after every new dataset version: analyses rerun, co-movement alerts and Lead Hunter refresh. */
+export function onDatasetVersion(h: (caseId: string) => void) { versionHooks.push(h); }
+
 let nowFn: () => number = () => Date.now() + 5.5 * 3600000;
 export function setIngestClock(fn: () => number) { nowFn = fn; }
 
@@ -286,13 +291,13 @@ export function applyMapping(inp: ApplyInput): EvidenceFile {
   const fileNum = parseInt(f.id.slice(2), 10);
 
   if (f.type === 'Tower list') {
-    const ci = col('cell_id'), op = col('operator'), la = col('lat'), lo = col('lon'), az = col('azimuth'), bw = col('beamwidth'), ar = col('area');
+    const ci = col('cell_id'), op = col('operator'), la = col('lat'), lo = col('lon'), az = col('azimuth'), bw = col('beamwidth'), ar = col('area'), ra = col('radius');
     let n = 0;
     table.rows.forEach((r) => {
       const id = r[ci]?.trim();
       if (!id) { bump('missing_field'); return; }
       const existing = db.towers.find((t) => t.cell_id === id);
-      const t = { cell_id: id, operator: r[op] || '', lat: +r[la], lon: +r[lo], azimuth: +(r[az] || 0), beamwidth: +(r[bw] || 65), area: r[ar] || id, source_import: `${f.id} ${f.name}`, valid_from: nowFn(), history: existing ? [...existing.history, { at: nowFn(), by: inp.officer, reason: `Imported in ${f.id}`, before: `${existing.lat}, ${existing.lon}` }] : [] };
+      const t = { cell_id: id, operator: r[op] || '', lat: +r[la], lon: +r[lo], azimuth: +(r[az] || 0), beamwidth: +(r[bw] || 65), radius: ra >= 0 && +r[ra] > 0 ? +r[ra] : undefined, area: r[ar] || id, source_import: `${f.id} ${f.name}`, valid_from: nowFn(), history: existing ? [...existing.history, { at: nowFn(), by: inp.officer, reason: `Imported in ${f.id}`, before: `${existing.lat}, ${existing.lon}` }] : [] };
       if (existing) Object.assign(existing, t); else db.towers.push(t);
       n++;
     });
@@ -303,7 +308,11 @@ export function applyMapping(inp: ApplyInput): EvidenceFile {
     const out: IpdrSession[] = [];
     table.rows.forEach((r, i) => {
       const msisdn = toE164(g(r, 'msisdn')) || '';
-      const st = parseStamp(g(r, 'start'), undefined, inp.dateOrder), en = parseStamp(g(r, 'end'), undefined, inp.dateOrder);
+      const utc = col('start_utc') >= 0;
+      const shift = utc ? 5.5 * 3600000 : 0;
+      const st0 = parseStamp(g(r, utc ? 'start_utc' : 'start'), undefined, inp.dateOrder), en0 = parseStamp(g(r, utc ? 'end_utc' : 'end'), undefined, inp.dateOrder);
+      const st = st0 == null ? null : st0 + shift, en = en0 == null ? null : en0 + shift;
+      const ps = +g(r, 'port_start') || 0, pe = +g(r, 'port_end') || 0;
       const flags: Flag[] = [];
       if (st == null) { flags.push('invalid_date'); bump('invalid_date'); }
       if (st != null && (st < auth.scope.from || st > auth.scope.to)) { flags.push('out_of_scope'); bump('out_of_scope'); }
@@ -312,7 +321,8 @@ export function applyMapping(inp: ApplyInput): EvidenceFile {
       const subj = msisdn ? db.subjects.find((s) => s.caseId === c.id && s.number === msisdn) : undefined;
       out.push({
         session_id: `S-${fileNum}${String(i + 2).padStart(4, '0')}`, file_id: f.id, row_no: i + 2, row_text: table.rawLines[i + 1], msisdn, imsi: g(r, 'imsi'),
-        public_ip: g(r, 'public_ip'), public_port: +g(r, 'public_port'), private_ip: g(r, 'private_ip'), dest_ip: dest, dest_port: +g(r, 'dest_port'),
+        public_ip: g(r, 'public_ip'), public_port: +g(r, 'public_port') || ps, port_start: ps || undefined, port_end: pe || undefined, imei: g(r, 'imei') || undefined, proto: g(r, 'proto') || undefined, utc: utc || undefined,
+        private_ip: g(r, 'private_ip'), dest_ip: dest, dest_port: +g(r, 'dest_port'),
         start_ts: st ?? 0, end_ts: en ?? st ?? 0, bytes_up: +g(r, 'bytes_up'), bytes_down: +g(r, 'bytes_down'), cell: g(r, 'cell'), service_hint: hint, subject: subj?.letter, flags,
       });
     });
@@ -377,6 +387,7 @@ export function applyMapping(inp: ApplyInput): EvidenceFile {
   if (fmtUsed(f)) fmtUsed(f)!.filesMatched++;
   c.datasetVersion++;
   db.versions.push({ caseId: c.id, n: c.datasetVersion, at: nowFn(), by: inp.officer, reason: `Mapping applied to ${f.id}`, records: db.records.filter((r) => r.case_id === c.id).length });
+  versionHooks.forEach((h) => h(c.id));
   f.custody.push({ at: nowFn(), by: inp.officer, what: `Mapped and normalised, dataset version ${c.datasetVersion}`, hashOk: sha256Bytes(f.bytes) === f.sha256 });
   audit({ officer: inp.officer, caseId: c.id, route: inp.route || 'D4', event: 'evidence.mapping.applied', object: f.id, detail: `version ${c.datasetVersion}` });
   return f;

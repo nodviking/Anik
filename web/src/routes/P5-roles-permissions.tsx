@@ -13,7 +13,7 @@ export default function RolesPermissions() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Roles and permissions" sub="What each role can do. Adjustments are allowed only where the state baseline permits, with a reason and a second administrator." />
+        <PageHead title="Roles and permissions" sub="What each role can do. Adjustments need a reason and stay within the state baseline." />
         <div className="tablewrap"><table className="t"><thead><tr><th><button>Permission</button></th>{ROLES.map((r) => <th key={r}><button>{ROLE_NAMES[r]}</button></th>)}</tr></thead><tbody>
           {d.perms.map((p) => <tr key={p.key}><td>{p.label}{p.fixed && <div className="small"><strong>Fixed:</strong> {p.fixed}</div>}</td>{ROLES.map((r) => <td key={r}>{d.canAdjust && !p.fixed ? <button className={`chip ${p.roles.includes(r) ? 'on' : 'plain'}`} onClick={() => setAdj({ permKey: p.key, label: p.label, role: r, on: !p.roles.includes(r) })} aria-label={`${p.label} for ${ROLE_NAMES[r]}`}>{p.roles.includes(r) ? 'Yes' : 'No'}</button> : p.roles.includes(r) ? 'Yes' : 'No'}</td>)}</tr>)}
         </tbody></table></div>

@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Y from 'yjs';
-import { MousePointer2, Spline, StickyNote, Database, LayoutDashboard, Undo2, Redo2, Maximize, History, Printer, Send, ZoomIn, ZoomOut } from 'lucide-react';
+import { MousePointer2, Spline, StickyNote, Database, LayoutDashboard, Undo2, Redo2, Maximize, Send, ZoomIn, ZoomOut } from 'lucide-react';
 import { boards, officerName } from '../lib/api';
-import { Banner, Button, Dialog, Field, Load, PageHead, Saved, Status, useApi, useSaved, Confirm } from '../components/ui';
+import { Banner, Button, Dialog, Field, Load, MoreMenu, PageHead, Saved, Status, useApi, useSaved, Confirm } from '../components/ui';
+import { svgToPng } from '../lib/download';
+import { initials } from '../shell/util';
 import { Cites } from '../components/evidence';
-import { BoardScene, bounds } from '../components/BoardCanvas';
+import { BoardScene, Minimap, bounds } from '../components/BoardCanvas';
 import { parseInstruction, applyEdits, autoArrange, type Edit } from '../server/boards';
 import * as AN from '../server/analytics';
 import { db } from '../server/store';
@@ -22,6 +24,8 @@ export default function BoardEditor() {
 }
 
 const GRID = 24;
+/** Cards are never drawn below 12 px text: 13 px card text times this zoom. */
+const MINZ = 0.93;
 const snap = (v: number) => Math.round(v / GRID) * GRID;
 
 function Editor({ caseId, b, canEdit, canComment, me }: { caseId: string; b: Board; canEdit: boolean; canComment: boolean; me: string }) {
@@ -33,7 +37,10 @@ function Editor({ caseId, b, canEdit, canComment, me }: { caseId: string; b: Boa
   const [pending, setPending] = useState<string | null>(null);
   const [past, setPast] = useState<BoardState[]>([]);
   const [future, setFuture] = useState<BoardState[]>([]);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoomRaw] = useState(1);
+  const setZoom = (v: number | ((z: number) => number)) => setZoomRaw((z) => Math.min(2, Math.max(MINZ, typeof v === 'function' ? v(z) : v)));
+  const [hypo, setHypo] = useState(false);
+  const [vw, setVw] = useState({ w: 1100, h: 600 });
   const [pan, setPan] = useState<[number, number]>(() => { const bb = bounds(b.state); return [bb.x, bb.y]; });
   const [instr, setInstr] = useState('');
   const [preview, setPreview] = useState<Edit[] | null>(null);
@@ -78,7 +85,8 @@ function Editor({ caseId, b, canEdit, canComment, me }: { caseId: string; b: Boa
 
   const undo = () => { if (!past.length) return; const prev = past[past.length - 1]; setPast(past.slice(0, -1)); setFuture([st, ...future]); commit(prev, 'Undo', false); };
   const redo = () => { if (!future.length) return; const n = future[0]; setFuture(future.slice(1)); setPast([...past, st]); commit(n, 'Redo', false); };
-  const fit = () => { const bb = bounds(st); const el = svgRef.current!.getBoundingClientRect(); const z = Math.min(el.width / bb.w, el.height / bb.h, 1.4); setZoom(z); setPan([bb.x, bb.y]); };
+  const fit = () => { const bb = bounds(st); const el = svgRef.current!.getBoundingClientRect(); setVw({ w: el.width, h: el.height }); const z = Math.min(el.width / bb.w, el.height / bb.h, 1); setZoom(z); setPan([bb.x, bb.y]); };
+  useEffect(() => { const ro = new ResizeObserver(() => { const el = svgRef.current?.getBoundingClientRect(); if (el) setVw({ w: el.width, h: el.height }); }); if (svgRef.current) ro.observe(svgRef.current); return () => ro.disconnect(); }, []);
   useEffect(() => { const id = setTimeout(() => { if (svgRef.current) fit(); }, 50); return () => clearTimeout(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const addNote = () => { const bb = bounds(st); commit({ ...st, cards: [...st.cards, { id: `note-${Date.now()}`, kind: 'note', x: snap(bb.x + 48), y: snap(bb.y + bb.h), w: 240, h: 96, title: 'Officer note', lines: ['Double-click to edit'], citations: [], officerNote: true }] }, 'Added note'); };
 
@@ -139,48 +147,65 @@ function Editor({ caseId, b, canEdit, canComment, me }: { caseId: string; b: Boa
   const runInstr = () => { const r = parseInstruction(st, instr); if ('error' in r) { setInstrErr(r.error); setPreview(null); } else { setInstrErr(null); setPreview(r); } };
   const updateCard = (patch: Partial<BoardCard>, reason: string) => commit({ ...st, cards: st.cards.map((c) => (c.id === sel ? { ...c, ...patch } : c)) }, reason);
 
+  const ghost = preview ? applyEdits(st, preview) : null;
+  const tool = (on: boolean, label: string, icon: React.ReactNode, onClick: () => void, disabled?: boolean, key?: string) => <Button small className={on ? 'on' : ''} icon={icon} onClick={onClick} disabled={disabled} aria-pressed={on} title={key ? `${label} (${key})` : label}>{label}</Button>;
   return (
     <>
-      <PageHead title={`${b.id} ${b.title}`} sub={<><Status s={b.status === 'Frozen' ? `Frozen in report ${b.frozenBy}` : b.status} quiet /> · {st.cards.length} cards, {st.lines.length} lines <Saved show={saved} />{live.length > 0 && <span className="presence"> · <span className="dot" /> Also editing: {live.join(', ')}</span>}</>} actions={<>
-        <Link className="btn plain" to={`/cases/${caseId}/boards/${b.id}/versions`}><History size={16} />Versions</Link>
-        <Link className="btn plain" to={`/cases/${caseId}/boards/${b.id}/print?size=A3`}><Printer size={16} />Print</Link>
+      <PageHead compact eyebrow={<><span className="mono">{b.id}</span>&nbsp;· {st.cards.length} cards, {st.lines.length} strings</>} title={b.title} sub={<><Status s={b.status === 'Frozen' ? `Frozen in report ${b.frozenBy}` : b.status} quiet /> <Saved show={saved} /></>} actions={<>
         {canEdit && b.status !== 'Shared for review' && <Button kind="primary" icon={<Send size={16} />} onClick={() => setShare(true)}>Share for review</Button>}
         {b.status === 'Frozen' && <Button kind="primary" onClick={async () => { const n = await boards.duplicate(caseId, b.id); nav(`/cases/${caseId}/boards/${n.id}`); }}>Duplicate to keep working</Button>}
+        <MoreMenu label="More board actions" items={[
+          { label: 'Versions', onClick: () => nav(`/cases/${caseId}/boards/${b.id}/versions`) },
+          { label: 'Print or PDF, A3', onClick: () => nav(`/cases/${caseId}/boards/${b.id}/print?size=A3`) },
+          { label: 'Print or PDF, A4', onClick: () => nav(`/cases/${caseId}/boards/${b.id}/print?size=A4`) },
+          { label: 'Export PNG', onClick: () => { if (svgRef.current) { boards.exported(caseId, b.id, 'PNG'); svgToPng(svgRef.current, `${caseId}_${b.id}.png`); } } },
+        ]} />
       </>} />
       {b.status === 'Frozen' && <Banner>This board is attached to report {b.frozenBy} and is read-only.</Banner>}
       <div className={(cur || curLine) ? 'with-panel' : ''}>
-        <div className="board-toolbar" role="toolbar" aria-label="Board tools">
-          <Button small className={mode === 'select' ? 'on' : ''} icon={<MousePointer2 size={16} />} onClick={() => setMode('select')} aria-pressed={mode === 'select'}>Select (V)</Button>
-          <Button small className={mode === 'connect' ? 'on' : ''} icon={<Spline size={16} />} onClick={() => setMode('connect')} aria-pressed={mode === 'connect'} disabled={!canEdit}>Connect (C)</Button>
-          <Button small icon={<Database size={16} />} onClick={() => setAdding(true)} disabled={!canEdit}>Add data card</Button>
-          <Button small icon={<StickyNote size={16} />} onClick={addNote} disabled={!canEdit}>Add note (N)</Button>
-          <Button small icon={<LayoutDashboard size={16} />} onClick={() => commit(autoArrange(st), 'Auto arrange')} disabled={!canEdit}>Auto arrange</Button>
-          <Button small icon={<Undo2 size={16} />} onClick={undo} disabled={!past.length}>Undo</Button>
-          <Button small icon={<Redo2 size={16} />} onClick={redo} disabled={!future.length}>Redo</Button>
-          <span style={{ flex: 1 }} />
-          <Button small icon={<ZoomOut size={16} />} onClick={() => setZoom((z) => Math.max(0.3, z - 0.15))}>Zoom out</Button>
-          <span className="mono small">{Math.round(zoom * 100)}%</span>
-          <Button small icon={<ZoomIn size={16} />} onClick={() => setZoom((z) => Math.min(2, z + 0.15))}>Zoom in</Button>
-          <Button small icon={<Maximize size={16} />} onClick={fit}>Fit (Ctrl+0)</Button>
+        <div className="boardwrap">
+          <div className="boardcanvas cork" style={{ height: 'calc(100vh - 300px)', minHeight: 520 }}>
+            {hypo && <div className="hypo-label">Working hypothesis, not a finding</div>}
+            <div className="float-top">
+              {live.length > 0 && <span className="avstack" title={`Also editing: ${live.join(', ')}`}>{live.map((n) => <span key={n} className="avatar sm ink">{initials(n)}</span>)}</span>}
+              <span className="filterbar" style={{ margin: 0 }}><span className="seg" role="group" aria-label="View"><button className={!hypo ? 'on' : ''} onClick={() => setHypo(false)}>Working view</button><button className={hypo ? 'on' : ''} onClick={() => setHypo(true)}>Hypothesis view</button></span></span>
+            </div>
+            <svg ref={svgRef} width="100%" height="100%" viewBox={`${pan[0]} ${pan[1]} ${vw.w / zoom} ${vw.h / zoom}`}
+              onPointerDown={(e) => { if (e.target === svgRef.current || space.current) { dragRef.current = { sx: e.clientX, sy: e.clientY, ox: pan[0], oy: pan[1], pan: true }; } }}
+              onPointerMove={onMove} onPointerUp={onUp} onClick={(e) => { if (e.target === svgRef.current) { setSel(null); setPending(null); } }}
+              onWheel={(e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); const [wx, wy] = toWorld(e.clientX, e.clientY); const nz = Math.min(2, Math.max(MINZ, zoom * (e.deltaY < 0 ? 1.1 : 0.9))); setZoom(nz); const r = svgRef.current!.getBoundingClientRect(); setPan([wx - (e.clientX - r.left) / nz, wy - (e.clientY - r.top) / nz]); return; } setPan(([x, y]) => [x + e.deltaX / zoom, y + e.deltaY / zoom]); }}
+              aria-label="Board canvas" role="application">
+              <BoardScene st={st} sel={sel} pending={pending} onCard={clickCard} onLine={(id) => setSel(id)} onCardDown={onCardDown} draw={b.drafted && past.length === 0} ghost={ghost} hypo={hypo} />
+            </svg>
+            <div className="float-bottom">
+              <div className="board-toolbar" role="toolbar" aria-label="Board tools">
+                {tool(mode === 'select', 'Select', <MousePointer2 size={16} />, () => setMode('select'), false, 'V')}
+                {tool(mode === 'connect', 'Connect', <Spline size={16} />, () => setMode('connect'), !canEdit, 'C')}
+                {tool(false, 'Card', <Database size={16} />, () => setAdding(true), !canEdit)}
+                {tool(false, 'Note', <StickyNote size={16} />, addNote, !canEdit, 'N')}
+                {tool(false, 'Arrange', <LayoutDashboard size={16} />, () => commit(autoArrange(st), 'Auto arrange'), !canEdit)}
+                <span className="sep" />
+                {tool(false, 'Undo', <Undo2 size={16} />, undo, !past.length, 'Ctrl Z')}
+                {tool(false, 'Redo', <Redo2 size={16} />, redo, !future.length, 'Ctrl Y')}
+                <span className="sep" />
+                <Button small icon={<ZoomOut size={16} />} onClick={() => setZoom((z) => z - 0.1)} aria-label="Zoom out" disabled={zoom <= MINZ}>{''}</Button>
+                <span className="mono small" style={{ minWidth: 44, textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
+                <Button small icon={<ZoomIn size={16} />} onClick={() => setZoom((z) => z + 0.1)} aria-label="Zoom in">{''}</Button>
+                <Button small icon={<Maximize size={16} />} onClick={fit} title="Fit (Ctrl 0)">Fit</Button>
+              </div>
+            </div>
+            <Minimap st={st} view={{ x: pan[0], y: pan[1], w: vw.w / zoom, h: vw.h / zoom }} onGo={(x, y) => setPan([x, y])} />
+          </div>
         </div>
-        <div className="boardcanvas" style={{ height: 560, borderRadius: '0 0 3px 3px', backgroundPosition: `${-pan[0] * zoom}px ${-pan[1] * zoom}px`, backgroundSize: `${24 * zoom}px ${24 * zoom}px` }}>
-          <svg ref={svgRef} width="100%" height="100%" viewBox={`${pan[0]} ${pan[1]} ${(svgRef.current?.clientWidth || 1100) / zoom} ${560 / zoom}`}
-            onPointerDown={(e) => { if (e.target === svgRef.current || space.current) { dragRef.current = { sx: e.clientX, sy: e.clientY, ox: pan[0], oy: pan[1], pan: true }; } }}
-            onPointerMove={onMove} onPointerUp={onUp} onClick={(e) => { if (e.target === svgRef.current) { setSel(null); setPending(null); } }}
-            onWheel={(e) => { if (e.ctrlKey) return; setPan(([x, y]) => [x + e.deltaX / zoom, y + e.deltaY / zoom]); }}
-            aria-label="Board canvas" role="application">
-            <BoardScene st={st} sel={sel} pending={pending} onCard={clickCard} onLine={(id) => setSel(id)} onCardDown={onCardDown} draw={b.drafted && past.length === 0} />
-          </svg>
-        </div>
-        {mode === 'connect' && <p className="small" style={{ marginTop: 6 }}>Connect mode: click the first card, then the second. {pending && <strong>First card chosen.</strong>}</p>}
+        {mode === 'connect' && <p className="small" style={{ marginTop: 6 }}>Connect: click the first card, then the second. {pending && <strong>First card chosen.</strong>}</p>}
         {canEdit && <section className="panel" style={{ marginTop: 12 }}>
           <form className="row" onSubmit={(e) => { e.preventDefault(); runInstr(); }}>
-            <label htmlFor="instr" className="small" style={{ fontWeight: 500 }}>Type an instruction</label>
+            <label htmlFor="instr" className="label">Instruction</label>
             <input id="instr" className="input grow" value={instr} onChange={(e) => setInstr(e.target.value)} placeholder='connect A and C as handler; mark +91 98293 01930 as checked; group the place cards' />
-            <Button type="submit" onClick={runInstr}>Preview edits</Button>
+            <Button type="submit" onClick={runInstr}>Preview</Button>
           </form>
           {instrErr && <p className="small" style={{ marginTop: 8 }}><strong>{instrErr}</strong></p>}
-          {preview && <div style={{ marginTop: 8 }}><div className="label">Edits to apply</div><ol>{preview.map((p, i) => <li key={i}>{p.text}</li>)}</ol><div className="row"><Button kind="primary" onClick={() => { commit(applyEdits(st, preview), `Instruction: ${instr}`); setPreview(null); setInstr(''); }}>Apply edits</Button><Button onClick={() => setPreview(null)}>Cancel</Button></div></div>}
+          {preview && <div style={{ marginTop: 8 }}><div className="label">Preview on the board: green dashed cards and strings will be added</div><ol>{preview.map((p, i) => <li key={i}>{p.text}</li>)}</ol><div className="row"><Button kind="primary" onClick={() => { commit(applyEdits(st, preview), `Instruction: ${instr}`); boards.instructionApplied(caseId, b.id, instr, preview.length); setPreview(null); setInstr(''); }}>Apply as one step</Button><Button onClick={() => setPreview(null)}>Cancel</Button></div></div>}
         </section>}
       </div>
       {cur && <Inspector card={cur} canEdit={canEdit} canComment={canComment} onClose={() => setSel(null)} onPatch={updateCard} onRemove={() => { commit({ cards: st.cards.filter((c) => c.id !== cur.id), lines: st.lines.filter((l) => l.from !== cur.id && l.to !== cur.id) }, `Removed card ${cur.title}`); setSel(null); }}
@@ -205,6 +230,7 @@ function Inspector({ card, canEdit, canComment, onClose, onPatch, onRemove, onCo
       <div className="sp-head"><h2>{card.title}</h2><Button small kind="text" onClick={onClose}>Close</Button></div>
       <div className="sp-body stack-sm">
         <div className="label">{card.kind === 'note' ? 'Officer note' : card.kind === 'person' ? 'Records check, context only' : 'Data card'}</div>
+        {canEdit && <label className="switch"><input type="checkbox" checked={!!card.hypo} onChange={(e) => onPatch({ hypo: e.target.checked }, e.target.checked ? 'Added to line of inquiry' : 'Removed from line of inquiry')} />Part of a line of inquiry</label>}
         {card.lines.map((l, i) => <p key={i} style={{ margin: 0 }}>{l}</p>)}
         <div><div className="label">Sources</div>{card.citations.length ? <Cites cites={card.citations} max={4} title={card.title} /> : <span className="small muted">{card.officerNote ? 'Officer note, no data source.' : 'No source rows.'}</span>}</div>
         {canEdit && <>

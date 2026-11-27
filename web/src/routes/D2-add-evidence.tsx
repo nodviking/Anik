@@ -55,7 +55,7 @@ export default function AddEvidence() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Add evidence files" sub="Files from any operator, in any common format. The system detects the format; you record where they came from." actions={<><Button onClick={() => nav(`/cases/${caseId}/evidence`)}>Back to files</Button><Button kind="primary" icon={<Upload size={18} />} disabled={!d.hasAuthority || !items.some((i) => i.state === 'ready' || (i.state === 'duplicate' && i.dupReason))} onClick={upload}>Upload and process</Button></>} />
+        <PageHead title="Add evidence files" sub="Drop files, record where they came from, then review what the system detected." actions={<><Button onClick={() => nav(`/cases/${caseId}/evidence`)}>Back to files</Button><Button kind="primary" icon={<Upload size={18} />} disabled={!d.hasAuthority || !items.some((i) => i.state === 'ready' || (i.state === 'duplicate' && i.dupReason))} onClick={upload}>Upload and process</Button></>} />
         {!d.hasAuthority ? <Banner link={{ label: 'Record legal authority', to: `/cases/${caseId}/legal` }}>Add the legal authority for this case before adding files.</Banner> : (
           <div className="grid">
             <div className="span-8 stack">

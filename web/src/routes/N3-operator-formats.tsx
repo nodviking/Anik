@@ -10,7 +10,7 @@ export default function OperatorFormats() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Operator file formats" sub="Saved column layouts for each operator and record type, so files are recognised automatically. New formats wait for supervisor approval." />
+        <PageHead title="Operator file formats" sub="Saved column layouts per operator and record type, so files are recognised." />
         <Table rows={d.list} rowKey={(f) => f.id} onRow={(f) => nav(`/reference/operator-formats/${f.id}`)} defaultSort={{ key: 'name', dir: 'asc' }} cols={[
           { key: 'name', label: 'Format', get: (f) => f.name, render: (f) => <>{f.name} <span className="mono small muted">{f.id}</span></> }, { key: 'op', label: 'Operator', get: (f) => f.operator }, { key: 'type', label: 'Record type', get: (f) => f.recordType },
           { key: 'cols', label: 'Columns', num: true, get: (f) => f.fingerprint.length }, { key: 'matched', label: 'Files matched', num: true, get: (f) => f.filesMatched },

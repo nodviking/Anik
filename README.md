@@ -58,8 +58,8 @@ npm run check:offline   # fails when any request leaves the app origin
 
 ## Design decisions
 
-- **Colour**: the build prompt names navy; the product owner asked for maroon and cream. The two-family rule is kept with Ink `#161616` and maroon `#6B1426` on cream `#F4EEE2`. See `docs/visual-notes.md` for what was taken from each reference and what was left out.
-- **Layout language**: follows storeenv.app (rounded sheets, floating nav, Inter Tight display type, pill controls, blur-and-rise reveals). Details in `docs/visual-notes.md`, revision 2.
+- **Colour**: StoreEnv language from the v3 build prompt: warm grey page `--bg`, white rounded blocks, ink pills and one orange accent. Every colour lives in `web/src/styles/tokens.css`; the copy gate fails on any colour literal elsewhere.
+- **Layout language**: icon rail, section panel and content block, as in the StoreEnv settings screen. See `docs/display-principles.md`.
 - **Motion**: quiet entrance fades, staggered list rows, side panel slide, line draw on drafted boards. Nothing loops or pulses. "Reduce motion" in Preferences, or the operating system setting, turns it all off.
 
 ## What this build does not include yet

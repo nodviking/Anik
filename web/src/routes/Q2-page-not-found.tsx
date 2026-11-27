@@ -24,7 +24,7 @@ export default function PageNotFound() {
       <h1 style={{ fontSize: 34, margin: '8px 0 12px' }}>This address does not lead to a page</h1>
       <p>The link may be mistyped or retired. {path && <span className="mono">{path}</span>}</p>
       {best && best.d <= 6 && <p>Did you mean <Link to={best.to}>{best.title}</Link> (<span className="mono">{best.to}</span>)?</p>}
-      <p className="row" style={{ marginTop: 16 }}><Link className="btn primary plain" style={{ color: '#fff' }} to="/search">Search</Link><Link className="btn plain" to="/dashboard">Dashboard</Link></p>
+      <p className="row" style={{ marginTop: 16 }}><Link className="btn primary plain" style={{ color: 'var(--ink-inv)' }} to="/search">Search</Link><Link className="btn plain" to="/dashboard">Dashboard</Link></p>
     </>
   );
 }

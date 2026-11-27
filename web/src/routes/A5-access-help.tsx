@@ -33,7 +33,7 @@ export default function AccessHelp() {
         <div className="small muted">{u.hours}</div>
       </div>
       <p className="small muted" style={{ marginTop: 12 }}>There is no self-service reset by email. Shared station computers and email are not trusted for account recovery.</p>
-      <div className="row" style={{ marginTop: 16 }}><Link to="/login" className="btn primary plain" style={{ color: '#fff' }}>Back to sign in</Link><Button icon={<Printer size={16} />} onClick={() => window.print()}>Print this page</Button></div>
+      <div className="row" style={{ marginTop: 16 }}><Link to="/login" className="btn primary plain" style={{ color: 'var(--ink-inv)' }}>Back to sign in</Link><Button icon={<Printer size={16} />} onClick={() => window.print()}>Print this page</Button></div>
     </AccessLayout>
   );
 }

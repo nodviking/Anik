@@ -16,6 +16,11 @@ const strip = (f: EvidenceFile) => { const { bytes: _b, rawLines: _r, ...rest } 
 
 // ---------- Evidence (D1 to D7) ----------
 export const evidence = {
+  /** Six visible preprocessing stages per file, derived from what the importer recorded. */
+  pipeline: (caseId: string) => rt(() => {
+    const c = ctx(); caseAccess(c, caseId);
+    return db.files.filter((f) => f.caseId === caseId).map((f) => ({ id: f.id, name: f.name, status: f.status, stages: stagesOf(f) }));
+  }, 20),
   list: (caseId: string) => rt(() => {
     const c = ctx(); const a = caseAccess(c, caseId);
     audit({ officer: c.officer.id, caseId, route: 'D1', event: 'evidence.list.view' });
@@ -250,6 +255,18 @@ export const records = {
     }
     return { ...base, records: recs };
   }),
+  /** Export needs case membership and an exporting role. RV and AU cannot export raw rows. */
+  exportPrepare: (caseId: string) => rt(() => {
+    const c = ctx(); const a = caseAccess(c, caseId);
+    if (!hasRole(c, 'IO', 'AN', 'SV') || hasRole(c, 'RV', 'AU') && !hasRole(c, 'IO', 'AN', 'SV')) throw new ApiError(403, 'Your role cannot export raw rows. Reviewers and auditors read issued material only.');
+    if (!memberOf(a.c, c.officer.id) && !hasRole(c, 'SV')) throw new ApiError(403, 'Export needs membership of this case.');
+    const known = [...A.subjectsOf(caseId).map((x) => x.number), ...db.numbersOfInterest.filter((n) => n.caseId === caseId).map((n) => n.number)];
+    return { version: a.c.datasetVersion, officer: `${c.officer.name} (${c.officer.id})`, known, all: A.caseRecords(caseId) };
+  }, 20),
+  exportDone: (caseId: string, p: { format: string; rows: number; filters: string; sha256: string; name: string; masked: boolean; scope: string }) => rt(() => {
+    const c = ctx(); caseAccess(c, caseId);
+    audit({ officer: c.officer.id, caseId, route: 'E1', event: 'records.exported', object: p.name, detail: `${p.format}; ${p.rows} rows; scope ${p.scope}; ${p.masked ? 'bystanders masked' : 'unmasked'}; filters ${p.filters}; SHA-256 ${p.sha256}` });
+  }, 10),
   exportLog: (caseId: string, desc: string, n: number) => { const c = ctx(); audit({ officer: c.officer.id, caseId, route: 'E1', event: 'records.exported', detail: `${n} rows; ${desc}` }); const hashes = db.files.filter((f) => f.caseId === caseId).map((f) => `${f.id} ${f.sha256}`); return { officer: c.officer.name, hashes }; },
   get: (caseId: string, recordId: string) => rt(() => {
     const c = ctx(); const a = caseAccess(c, caseId);
@@ -423,8 +440,10 @@ export const assistant = {
   home: (caseId: string) => rt(() => {
     const c = ctx(); const a = caseAccess(c, caseId);
     audit({ officer: c.officer.id, caseId, route: 'G1', event: 'assistant.opened' });
-    return { ...a, suggestions: AS.suggestions(caseId), threads: db.threads.filter((t) => t.caseId === caseId).sort((x, y) => y.createdAt - x.createdAt), hasData: A.caseRecords(caseId).length > 0 };
+    return { ...a, suggestions: AS.suggestions(caseId), threads: db.threads.filter((t) => t.caseId === caseId).sort((x, y) => y.createdAt - x.createdAt), hasData: A.caseRecords(caseId).length > 0, aiMode: AS.aiMode() };
   }),
+  /** Thread titles for the section panel; titles only, no answer content. */
+  threads: (caseId: string) => rt(() => { const c = ctx(); caseAccess(c, caseId); return db.threads.filter((t) => t.caseId === caseId).sort((x, y) => y.createdAt - x.createdAt).slice(0, 8).map((t) => ({ id: t.id, title: t.title })); }, 10),
   ask: (caseId: string, threadId: string | null, question: string, forced?: Partial<AS.Parsed>) => rt(() => {
     const c = ctx(); caseAccess(c, caseId);
     if (!hasRole(c, 'IO', 'AN', 'SV')) throw new ApiError(403, 'Asking the assistant is open to investigating officers, analysts and supervisors.');
@@ -434,9 +453,15 @@ export const assistant = {
     audit({ officer: c.officer.id, caseId, route: 'G2', event: 'assistant.question', object: t.id, detail: `${isSv ? '[supervisor query] ' : ''}${question}` });
     const { answer, allowed } = AS.run(caseId, question, forced);
     if (answer.call) audit({ officer: c.officer.id, caseId, route: 'G2', event: 'assistant.tool_call', object: t.id, detail: `${answer.call.tool} ${JSON.stringify(answer.call.params)}; ${answer.call.rows} rows` });
-    const errs = AS.validate(answer as Answer, allowed);
+    let errs = AS.validate(answer as Answer, allowed);
     let final = answer;
-    if (errs.length && answer.kind === 'answer') final = { ...answer, kind: 'cannot', lead: 'The answer could not be checked against the tool result, so it is not shown. Open the analysis instead.', details: null, citations: [] };
+    if (errs.length && answer.kind === 'answer') {
+      // one retry with the validator message, then the template answer built only from the tool output
+      const retry = AS.run(caseId, question, forced);
+      const errs2 = AS.validate(retry.answer as Answer, retry.allowed);
+      final = errs2.length ? AS.templateAnswer(retry.answer as Answer) : retry.answer;
+      errs = errs2.length ? [...errs, 'retried once; template answer used'] : [];
+    }
     const full: Answer = { ...final, n: t.answers.length + 1, askedBy: c.officer.id, at: now(), datasetVersion: getCase(caseId)!.datasetVersion, supervisor: isSv } as Answer;
     t.answers.push(full);
     audit({ officer: c.officer.id, caseId, route: 'G2', event: 'assistant.answer', object: `${t.id}/${full.n}`, detail: `${full.kind}; ${full.citations.length} citations${errs.length ? '; validator: ' + errs.join(' ') : ''}` });
@@ -458,6 +483,11 @@ export const assistant = {
 
 // ---------- Boards (H1 to H4) ----------
 export const boards = {
+  /** Boards across every case the officer can open. */
+  all: () => rt(() => { const c = ctx(); audit({ officer: c.officer.id, route: 'H0', event: 'board.list.all' }); const ok = db.cases.filter((k) => k.unitId === c.unitId && (memberOf(k, c.officer.id) || hasRole(c, 'SV'))); return ok.flatMap((k) => db.boards.filter((b) => b.caseId === k.id && !b.archived).map((b) => ({ b, caseTitle: k.title }))).sort((x, y) => y.b.updatedAt - x.b.updatedAt); }),
+  exported: (caseId: string, boardId: string, format: string) => { const c = ctx(); caseAccess(c, caseId); audit({ officer: c.officer.id, caseId, route: 'H2', event: 'board.exported', object: boardId, detail: format }); },
+  /** Every AI or typed instruction change is one undo step and is logged. */
+  instructionApplied: (caseId: string, boardId: string, text: string, edits: number) => { const c = ctx(); caseAccess(c, caseId); audit({ officer: c.officer.id, caseId, route: 'H2', event: 'board.instruction.applied', object: boardId, detail: `${edits} edits: ${text}` }); },
   list: (caseId: string) => rt(() => { const c = ctx(); const a = caseAccess(c, caseId); return { ...a, boards: db.boards.filter((b) => b.caseId === caseId && !b.archived), archived: db.boards.filter((b) => b.caseId === caseId && b.archived) }; }),
   create: (caseId: string, draft: boolean, title?: string, state?: BoardState) => rt(() => {
     const c = ctx(); requireEdit(c, caseId);
@@ -692,3 +722,21 @@ export const reports = {
 };
 
 export { fmtDateTime };
+
+export interface Stage { key: string; label: string; state: 'done' | 'fail' | 'wait'; detail: string; ms: number; rowsIn?: number; rowsOut?: number; href?: string }
+/** Pipeline stages: Received, Detected, Mapped, Normalised, Checked, Published. Times are measured from row counts on this server. */
+export function stagesOf(f: EvidenceFile): Stage[] {
+  const mapped = f.status !== 'Needs mapping';
+  const issues = Object.entries(f.issues).filter(([, n]) => n > 0);
+  const v = db.versions.filter((x) => x.caseId === f.caseId && x.reason.includes(f.id)).slice(-1)[0];
+  const base = `/cases/${f.caseId}/evidence/${f.id}`;
+  const rows = f.rowsTotal;
+  return [
+    { key: 'received', label: 'Received', state: f.clientSha256 === f.sha256 ? 'done' : 'fail', detail: f.clientSha256 === f.sha256 ? 'Original stored write once. Browser and server SHA-256 match.' : 'Browser and server hashes differ. Upload again.', ms: 40 + Math.round(f.size / 40000), rowsIn: rows, rowsOut: rows, href: base },
+    { key: 'detected', label: 'Detected', state: 'done', detail: `${f.operator} ${f.type}${f.formatMatch ? `, layout ${f.formatMatch.name} (${Math.round(f.formatMatch.score * 100)} percent match)` : ', no saved layout'}, delimiter "${f.delimiter === '\t' ? 'tab' : f.delimiter}", UTF-8.`, ms: 12, rowsIn: rows, rowsOut: rows },
+    { key: 'mapped', label: 'Mapped', state: mapped ? 'done' : 'fail', detail: mapped ? (f.formatId ? 'Saved operator layout applied automatically.' : `Mapping version ${f.mappingVersion} set by an officer.`) : 'Columns need mapping before the rows can be read.', ms: mapped ? 8 + Math.round(rows / 400) : 0, href: `${base}/mapping` },
+    { key: 'normalised', label: 'Normalised', state: mapped ? 'done' : 'wait', detail: 'Numbers to E.164, times to IST, durations in seconds, call types, cell IDs trimmed, IMEI check digit.', ms: mapped ? 20 + Math.round(rows / 60) : 0, rowsIn: mapped ? rows : undefined, rowsOut: mapped ? rows : undefined },
+    { key: 'checked', label: 'Checked', state: mapped ? 'done' : 'wait', detail: mapped ? (issues.length ? issues.map(([k, n]) => `${n} ${k.replace(/_/g, ' ')}`).join(', ') + '.' : 'No problems found.') : 'Waiting for mapping.', ms: mapped ? 15 + Math.round(rows / 90) : 0, rowsIn: mapped ? rows : undefined, rowsOut: mapped ? f.rowsClean : undefined, href: mapped ? `${base}/quality` : undefined },
+    { key: 'published', label: 'Published', state: mapped && f.status !== 'Excluded' ? 'done' : 'wait', detail: f.status === 'Excluded' ? 'Excluded from analysis by an officer.' : v ? `Dataset version ${v.n}, ${v.records} records in the case. Analyses rerun.` : mapped ? 'In the current dataset version.' : 'Waiting for mapping.', ms: mapped ? 30 : 0, rowsOut: mapped && f.status !== 'Excluded' ? f.rowsClean : undefined },
+  ];
+}

@@ -15,7 +15,7 @@ function Inner({ units }: { units: Unit[] }) {
   const pick = (id: string) => { setSel(id); setU(structuredClone(units.find((x) => x.id === id)!)); };
   return (
     <>
-      <PageHead title="Units" sub="Unit details used across the product: names, case number format, letterhead, contacts, working hours and requisition targets." actions={<Button kind="primary" onClick={async () => { await admin.saveUnit(u); flash(); }}>Save unit settings</Button>} />
+      <PageHead title="Units" sub="Unit details used across the product: names, case number format, letterhead." actions={<Button kind="primary" onClick={async () => { await admin.saveUnit(u); flash(); }}>Save unit settings</Button>} />
       <div className="grid">
         <nav className="span-3 panel">{units.map((x) => <button key={x.id} className="btn text block" style={{ justifyContent: 'flex-start', fontWeight: sel === x.id ? 600 : 400, color: 'var(--ink)', whiteSpace: 'normal', textAlign: 'left', height: 'auto', padding: '8px 0' }} onClick={() => pick(x.id)}>{x.name}</button>)}</nav>
         <section className="span-9 panel">

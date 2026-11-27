@@ -1,6 +1,26 @@
 // Help articles, written for investigators. Screens referred to use the training case CR-2026-0142.
 export interface Article { id: string; title: string; group: string; route?: string; steps: { h: string; p: string }[] }
+/** How location works: one source for the drawer on every map and the Help article. Administrators can update the retention text in Settings. */
+export const LOCATION_STEPS: { h: string; p: string }[] = [
+  { h: 'Where it comes from', p: 'CDR rows carry the cell ID that served the phone at the start of a call or SMS; some operators also give the last cell ID. IPDR sessions from some operators carry the cell ID at session start. The operator tower list maps each cell ID to the site latitude, longitude, azimuth and beamwidth.' },
+  { h: 'What we show', p: 'The sector of that tower, drawn as a wedge, or a circle of approximate radius. This is a tower area, not the phone’s exact position. Urban sectors cover hundreds of metres; rural sectors can cover several kilometres.' },
+  { h: 'When we know it', p: 'Only at the moments the phone made or received a call, SMS or data session. Between events the location is unknown: the map draws a dotted line and the stops list gives the gap with its duration.' },
+  { h: 'For how long', p: 'The period is fixed by the requisition and its legal authority, shown on the map as the range. Operators retain CDR and IPDR for the period set in their licence conditions: two years under the DoT licence amendment of December 2021.' },
+  { h: 'Accuracy notes', p: 'Cell IDs can be reused across circles. Roaming changes the operator. Tower lists can be outdated. Times come from the operator switch clock in IST.' },
+  { h: 'Coverage', p: 'For each subject the coverage panel shows the days with location events, the longest gaps and the share of events that carry a cell ID.' },
+];
+
 export const ARTICLES: Article[] = [
+  { id: 'how-location-works', title: 'How location works', group: 'Analysis', route: '/cases/CR-2026-0142/analysis/location', steps: LOCATION_STEPS },
+  { id: 'resolve-a-login', title: 'Resolve a platform login to a subscriber', group: 'Analysis', route: '/cases/CR-2026-0142/analysis/cgnat', steps: [
+    { h: 'Paste the line', p: 'Copy the login line from the bank or platform reply into the CGNAT resolver. The IP, port, date, time and zone are highlighted.' },
+    { h: 'Check the zone', p: 'The resolver converts the time to IST and shows both. It never guesses a zone; choose one when the reply does not give it.' },
+    { h: 'Read the result', p: 'One session gives the subscriber, handset, tower area and the calls before and after. Several sessions are listed with their reasons for you to choose. No session gives the nearest three.' },
+  ] },
+  { id: 'offline', title: 'What works when the connection drops', group: 'Getting started', steps: [
+    { h: 'The bar at the top', p: 'A slim bar says the connection to the unit server was lost. Pages already open stay readable.' },
+    { h: 'Your notes', p: 'Text you are typing stays in the page and is sent when the connection returns.' },
+  ] },
   { id: 'first-day', title: 'Your first day in TRINETRA', group: 'Getting started', route: '/dashboard', steps: [
     { h: 'Sign in with your Officer ID', p: 'Use the service ID issued by your unit and your password, then the code from the authenticator app.' },
     { h: 'Read the dashboard', p: 'Needs your attention lists items that block someone else. Continue takes you back to the last four places you worked.' },

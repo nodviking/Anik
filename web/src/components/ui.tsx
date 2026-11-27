@@ -2,13 +2,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { AlertCircle, ArrowDown, ArrowUp, X, Copy, Check } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, X, Copy, Check, MoreHorizontal } from 'lucide-react';
 import { ApiError, me } from '../lib/api';
 import { fmtInt } from '../lib/format';
 import { t } from '../i18n';
 
 // ---------- Buttons ----------
-type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'secondary' | 'text'; small?: boolean; icon?: ReactNode; why?: string };
+type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'secondary' | 'text' | 'danger'; small?: boolean; icon?: ReactNode; why?: string };
 export function Button({ kind = 'secondary', small, icon, children, className = '', why, ...rest }: BtnProps) {
   return (
     <button type="button" className={`btn ${kind === 'primary' ? 'primary' : kind === 'text' ? 'text' : ''} ${small ? 'small' : ''} ${className}`} title={rest.disabled && why ? why : rest.title} {...rest}>
@@ -17,15 +17,17 @@ export function Button({ kind = 'secondary', small, icon, children, className = 
   );
 }
 export function LinkButton({ to, kind = 'secondary', small, icon, children }: { to: string; kind?: 'primary' | 'secondary' | 'text'; small?: boolean; icon?: ReactNode; children: ReactNode }) {
-  return <Link to={to} className={`btn ${kind === 'primary' ? 'primary' : kind === 'text' ? 'text' : ''} ${small ? 'small' : ''} plain`} style={kind === 'primary' ? { color: 'var(--white)' } : kind === 'text' ? { color: 'var(--accent)' } : undefined}>{icon}{children}</Link>;
+  return <Link to={to} className={`btn ${kind === 'primary' ? 'primary' : kind === 'text' ? 'text' : ''} ${small ? 'small' : ''} plain`} style={kind === 'primary' ? { color: 'var(--ink-inv)' } : undefined}>{icon}{children}</Link>;
 }
 
 // ---------- Page head and tabs ----------
-export function PageHead({ title, sub, actions, children, eyebrow }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode; eyebrow?: ReactNode }) {
+/** Page header: eyebrow, huge title ending in an orange full stop, one line of grey copy (at most 90 characters). */
+export function PageHead({ title, sub, actions, children, eyebrow, how, compact }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode; eyebrow?: ReactNode; how?: () => void; compact?: boolean }) {
   useEffect(() => { if (typeof title === 'string') document.title = `${title} · TRINETRA`; }, [title]);
+  const shown = typeof title === 'string' ? <>{title.replace(/[.]$/, '')}<span className="stop">.</span></> : title;
   return (
-    <header className="pagehead enter">
-      <div className="grow">{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h1>{title}</h1>{sub && <div className="sub">{sub}</div>}{children}</div>
+    <header className={`pagehead enter ${compact ? 'compact' : ''}`}>
+      <div className="grow">{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h1>{shown}</h1>{(sub || how) && <div className="sub">{sub}{how && <button className="how" onClick={how}>How this works</button>}</div>}{children}</div>
       {actions && <div className="actions">{actions}</div>}
     </header>
   );
@@ -56,9 +58,12 @@ export function Field({ label, required, help, error, children, id }: { label: R
 export const ReqNote = () => <p className="req-note">Fields marked with an asterisk (*) are required.</p>;
 
 // ---------- Status, banner, chips ----------
-const FILLED = new Set(['Verified', 'Approved', 'Issued']);
+const OK = new Set(['Verified', 'Approved', 'Issued', 'Ready', 'Active', 'Done', 'Data received', 'Intact', 'Running', 'Confirmed', 'Healthy']);
+const WARN = new Set(['Needs mapping', 'Ready with warnings', 'Sent for review', 'Changes requested', 'Under review', 'Processing', 'Draft', 'Sent', 'Overdue', 'Queued', 'Open']);
+const BAD = new Set(['Rejected', 'Failed', 'Excluded', 'Broken', 'Revoked', 'Dismissed']);
+/** Status chip: a dot plus a label. Colour never carries meaning alone. */
 export function Status({ s, quiet }: { s: string; quiet?: boolean }) {
-  return <span className={`status ${FILLED.has(s) ? 'filled' : quiet ? 'quiet' : ''}`}>{s}</span>;
+  return <span className={`status ${quiet ? 'quiet' : OK.has(s) ? 'ok' : WARN.has(s) ? 'warn' : BAD.has(s) ? 'bad' : ''}`}>{s}</span>;
 }
 export function Banner({ children, link }: { children: ReactNode; link?: { label: string; to?: string; onClick?: () => void } }) {
   return (
@@ -82,6 +87,20 @@ export function useSaved(): [boolean, () => void] {
   const [s, setS] = useState(false);
   const ref = useRef<number>(0);
   return [s, useCallback(() => { setS(true); clearTimeout(ref.current); ref.current = window.setTimeout(() => setS(false), 2200); }, [])];
+}
+
+// ---------- Overflow menu ----------
+/** A small menu behind a three dot button, for secondary row actions. */
+export function MoreMenu({ items, label = 'More actions' }: { items: { label: string; onClick: () => void; danger?: boolean }[]; label?: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
+  return (
+    <div style={{ position: 'relative' }} ref={ref} onClick={(e) => e.stopPropagation()}>
+      <button className="iconbtn" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><MoreHorizontal size={18} /></button>
+      {open && <div className="menu" role="menu" style={{ top: 40 }}>{items.map((i) => <button key={i.label} role="menuitem" style={i.danger ? { color: 'var(--danger)' } : undefined} onClick={() => { setOpen(false); i.onClick(); }}>{i.label}</button>)}</div>}
+    </div>
+  );
 }
 
 // ---------- Copy ----------
@@ -236,6 +255,8 @@ export function Table<T>({ rows, cols, rowKey, onRow, selected, defaultSort, sor
   const raw = sp.get(sortParam);
   const sort = raw ? { key: raw.replace(/^-/, ''), dir: raw.startsWith('-') ? 'asc' as const : 'desc' as const } : defaultSort || { key: cols[0].key, dir: 'asc' as const };
   const [page, setPage] = useState(0);
+  const [all, setAll] = useState(false);
+  const top = pageSize <= 20;
   const sorted = useMemo(() => {
     const c = cols.find((x) => x.key === sort.key) || cols[0];
     const out = [...rows].sort((a, b) => { const x = c.get(a), y = c.get(b); const r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'en', { numeric: true }); return sort.dir === 'asc' ? r : -r; });
@@ -244,9 +265,9 @@ export function Table<T>({ rows, cols, rowKey, onRow, selected, defaultSort, sor
   useEffect(() => { if (highlight) { const i = sorted.findIndex((r) => rowKey(r) === highlight); if (i >= 0) setPage(Math.floor(i / pageSize)); } }, [highlight, sorted, pageSize, rowKey]);
   useEffect(() => { setPage(0); }, [rows.length]);
   const max = Math.max(1, ...cols.filter((c) => c.bar).flatMap((c) => rows.map((r) => Number(c.get(r)) || 0)));
-  const pageRows = sorted.slice(page * pageSize, page * pageSize + pageSize);
+  const pageRows = top ? (all ? sorted : sorted.slice(0, pageSize)) : sorted.slice(page * pageSize, page * pageSize + pageSize);
   const setSort = (k: string) => { const n = new URLSearchParams(sp); const dir = sort.key === k && sort.dir === 'desc' ? 'asc' : 'desc'; n.set(sortParam, dir === 'asc' ? '-' + k : k); setSp(n, { replace: true }); };
-  const pages = Math.ceil(sorted.length / pageSize);
+  const pages = top ? 1 : Math.ceil(sorted.length / pageSize);
   const hasTotals = cols.some((c) => c.total);
   return (
     <div className="tablewrap">
@@ -275,7 +296,8 @@ export function Table<T>({ rows, cols, rowKey, onRow, selected, defaultSort, sor
         {hasTotals && rows.length > 0 && <tfoot><tr>{cols.map((c, i) => <td key={c.key} className={c.num ? 'num' : ''}>{c.total ? c.total(rows) : i === 0 ? `Total, all ${fmtInt(rows.length)} rows` : ''}</td>)}</tr></tfoot>}
       </table>
       <div className="pager">
-        <span>{fmtInt(sorted.length)} rows{pages > 1 ? `, page ${page + 1} of ${pages}, 50 per page` : ''}</span>
+        <span>{top && !all && sorted.length > pageSize ? `Top ${pageSize} of ${fmtInt(sorted.length)}` : `${fmtInt(sorted.length)} rows`}{pages > 1 ? `, page ${page + 1} of ${pages}` : ''}</span>
+        {top && sorted.length > pageSize && <Button small kind="text" onClick={() => setAll(!all)}>{all ? `Show top ${pageSize}` : `Show all ${fmtInt(sorted.length)}`}</Button>}
         {footer}
         {pages > 1 && <span className="row"><Button small disabled={page === 0} onClick={() => setPage(page - 1)}>Previous page</Button><Button small disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next page</Button></span>}
       </div>

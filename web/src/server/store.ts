@@ -1,5 +1,5 @@
 // In-memory unit server state. Nothing here is written to browser storage.
-import type {
+import type { Alert, CaseDocument,
   Officer, Unit, Case, Authority, EvidenceFile, CallRecord, IpdrSession, Tower, Subject, Finding, Board, Thread, Report, Note, Task, SavedView,
   Notification, Requisition, RecordsCheckPerson, RecordsCheck, Playbook, OperatorFormat, IpRange, ServiceNumber, AuditEvent, CaseLink, Job,
   RetentionRequest, Backup, VerifyRun, Recent, SessionInfo, NumberOfInterest, Thresholds, Preferences, AccessRequest, CertificateDraft,
@@ -26,6 +26,7 @@ export interface DB {
   versions: DatasetVersion[]; accessRequests: AccessRequest[]; certificates: CertificateDraft[]; counters: Record<string, number>; aiEval?: { at: number; by: string; en: number; hi: number; refusals: number; total: number };
   patternDismissed: { caseId: string; id: string; by: string; at: number; reason: string }[]; deviceRegistrations: string[]; maintenance?: { start: number; end: number; note: string };
   adminLocked?: boolean; flaggedAnswers: { caseId: string; thread: string; n: number; by: string; at: number; text: string }[]; messages: { id: string; from: string; to: string; at: number; subject: string; body: string }[];
+  documents: CaseDocument[]; alerts: Alert[]; leadsDismissed: { caseId: string; id: string; by: string; at: number; reason: string }[];
 }
 
 const P = 'Trinetra@2026';
@@ -79,7 +80,7 @@ export function createDb(): DB {
 
   const cases: Case[] = [
     baseCase({
-      id: 'CR-2026-0142', title: 'Online investment fraud, Jaipur', fir: '0142/2026', crimeHead: 'Online financial fraud', status: 'Active',
+      id: 'CR-2026-0142', severity: 'S2', title: 'Online investment fraud, Jaipur', fir: '0142/2026', crimeHead: 'Online financial fraud', status: 'Active',
       description: 'Complainant reports transferring money to an online trading scheme promoted through phone calls and a messaging group. Three numbers given in the complaint are under examination.',
       complainantRef: 'Complaint 3381/2026, Cyber PS Jaipur', createdAt: ist(2026, 11, 2, 11, 5), createdBy: 'RJ-CYB-2231',
       instructions: 'Treat night as 22:00 to 06:00. Focus on contact between the three subjects and the number +91 98293 01930. Label subjects as alleged.',
@@ -93,7 +94,7 @@ export function createDb(): DB {
       purposeConfirmed: { by: 'RJ-CYB-2231', at: ist(2026, 11, 2, 11, 7) },
     }),
     baseCase({
-      id: 'CR-2026-0131', title: 'Extortion calls, Kota', fir: '0131/2026', crimeHead: 'Extortion', status: 'Active', createdAt: ist(2026, 10, 9, 12, 0), createdBy: 'RJ-CYB-2290',
+      id: 'CR-2026-0131', severity: 'S2', title: 'Extortion calls, Kota', fir: '0131/2026', crimeHead: 'Extortion', status: 'Active', createdAt: ist(2026, 10, 9, 12, 0), createdBy: 'RJ-CYB-2290',
       description: 'Extortion calls received by a Kota trader, case registered at Cyber PS Jaipur on transfer.',
       members: [
         { officerId: 'RJ-CYB-2290', caseRole: 'Lead IO', addedAt: ist(2026, 10, 9, 12, 0), addedBy: 'RJ-CYB-2290', lastOpened: ist(2026, 11, 24, 11, 0) },
@@ -102,14 +103,14 @@ export function createDb(): DB {
       purposeConfirmed: { by: 'RJ-CYB-2290', at: ist(2026, 10, 9, 12, 1) },
     }),
     baseCase({
-      id: 'CR-2025-0877', title: 'Loan app harassment, Jaipur', fir: '0877/2025', crimeHead: 'Online financial fraud', status: 'Closed', createdAt: ist(2025, 7, 14, 10, 0), createdBy: 'RJ-CYB-2231',
+      id: 'CR-2025-0877', severity: 'S3', title: 'Loan app harassment, Jaipur', fir: '0877/2025', crimeHead: 'Online financial fraud', status: 'Closed', createdAt: ist(2025, 7, 14, 10, 0), createdBy: 'RJ-CYB-2231',
       closedAt: ist(2026, 2, 27, 16, 30), closureReason: 'Charge sheet filed; final report issued RP-01.', retentionDate: ist(2027, 2, 27),
       description: 'Harassment calls from recovery agents of an unregistered loan application.',
       members: [{ officerId: 'RJ-CYB-2231', caseRole: 'Lead IO', addedAt: ist(2025, 7, 14, 10, 0), addedBy: 'RJ-CYB-2231', lastOpened: ist(2026, 2, 27, 16, 30) }],
       purposeConfirmed: { by: 'RJ-CYB-2231', at: ist(2025, 7, 14, 10, 1) },
     }),
     baseCase({
-      id: 'CR-2026-0098', title: 'SIM swap fraud, Ajmer Road', fir: '0098/2026', crimeHead: 'Identity theft', status: 'Under review', createdAt: ist(2026, 7, 19, 15, 0), createdBy: 'RJ-CYB-2417',
+      id: 'CR-2026-0098', severity: 'S3', title: 'SIM swap fraud, Ajmer Road', fir: '0098/2026', crimeHead: 'Identity theft', status: 'Under review', createdAt: ist(2026, 7, 19, 15, 0), createdBy: 'RJ-CYB-2417',
       description: 'Duplicate SIM issued without the subscriber present; bank OTPs intercepted.',
       members: [
         { officerId: 'RJ-CYB-2417', caseRole: 'Lead IO', addedAt: ist(2026, 7, 19, 15, 0), addedBy: 'RJ-CYB-2417', lastOpened: ist(2026, 11, 14, 11, 0) },
@@ -118,7 +119,7 @@ export function createDb(): DB {
       purposeConfirmed: { by: 'RJ-CYB-2417', at: ist(2026, 7, 19, 15, 2) },
     }),
     baseCase({
-      id: 'CR-2026-0160', title: 'Sextortion through video calls, Sodala', fir: '0160/2026', crimeHead: 'Sextortion', status: 'Active', createdAt: ist(2026, 11, 21, 13, 0), createdBy: 'RJ-CYB-2231',
+      id: 'CR-2026-0160', severity: 'S1', title: 'Sextortion through video calls, Sodala', fir: '0160/2026', crimeHead: 'Sextortion', status: 'Active', createdAt: ist(2026, 11, 21, 13, 0), createdBy: 'RJ-CYB-2231',
       crossCase: false, description: 'Victim is a minor. Cross-case matching switched off.',
       members: [{ officerId: 'RJ-CYB-2231', caseRole: 'Lead IO', addedAt: ist(2026, 11, 21, 13, 0), addedBy: 'RJ-CYB-2231', lastOpened: ist(2026, 11, 24, 10, 0) }],
       purposeConfirmed: { by: 'RJ-CYB-2231', at: ist(2026, 11, 21, 13, 2) },
@@ -131,6 +132,12 @@ export function createDb(): DB {
       scope: { numbers: ['+919829110210', '+919414441044', '+918003027302'], from: ist(2026, 9, 1), to: ist(2026, 10, 31, 23, 59, 59), types: ['CDR', 'IPDR', 'Tower list'] },
       purpose: 'Investigation of FIR 0142/2026 (online investment fraud). Records of three numbers named in the complaint.', docName: 'REQ-CYB-2026-118.pdf',
       addedBy: 'RJ-CYB-2231', addedAt: ist(2026, 11, 2, 11, 6), history: [], comments: [],
+    },
+    {
+      id: 'LA-05', caseId: 'CR-2026-0142', kind: 'Requisition under authority of DCP', ref: 'REQ/CYB/2026/131', date: ist(2026, 11, 16), authorisedBy: 'DCP Cyber, Jaipur',
+      scope: { numbers: ['+919829110210', '+919649071144', '+917340118822'], from: ist(2026, 9, 1), to: ist(2026, 10, 31, 23, 59, 59), types: ['CDR', 'IPDR'] },
+      purpose: 'Second requisition: records of two numbers seen near the subjects, IPDR of A, and subscribers behind 49.36.112.12 named in platform replies.', docName: 'REQ-CYB-2026-131.pdf',
+      addedBy: 'RJ-CYB-2231', addedAt: ist(2026, 11, 16, 15, 40), history: [], comments: [],
     },
     {
       id: 'LA-02', caseId: 'CR-2026-0131', kind: 'Requisition under authority of DCP', ref: 'REQ/CYB/2026/104', date: ist(2026, 10, 10), authorisedBy: 'DCP Cyber, Jaipur',
@@ -192,6 +199,23 @@ export function createDb(): DB {
       dateFormat: 'YMD', callTypes: {},
     },
     {
+      id: 'operator-y-ipdr-cgnat-v1', name: 'Operator Y IPDR, CGNAT port blocks', operator: 'Operator Y', recordType: 'IPDR', version: 1, status: 'Approved', filesMatched: 0, savedBy: 'RJ-CYB-3058', tests: [],
+      fingerprint: ['msisdn', 'imsi', 'imei', 'public_ip', 'public_port_start', 'public_port_end', 'private_ip', 'session_start_utc', 'session_end_utc', 'cell_id', 'uplink_bytes', 'downlink_bytes', 'dest_ip', 'dest_port', 'protocol'],
+      mapping: { MSISDN: 'msisdn', IMSI: 'imsi', IMEI: 'imei', PUBLIC_IP: 'public_ip', PUBLIC_PORT_START: 'port_start', PUBLIC_PORT_END: 'port_end', PRIVATE_IP: 'private_ip', SESSION_START_UTC: 'start_utc', SESSION_END_UTC: 'end_utc', CELL_ID: 'cell', UPLINK_BYTES: 'bytes_up', DOWNLINK_BYTES: 'bytes_down', DEST_IP: 'dest_ip', DEST_PORT: 'dest_port', PROTOCOL: 'proto' },
+      dateFormat: 'YMD', callTypes: {},
+    },
+    {
+      id: 'operator-x-ipdr-v1', name: 'Operator X IPDR', operator: 'Operator X', recordType: 'IPDR', version: 1, status: 'Approved', filesMatched: 0, savedBy: 'RJ-CYB-3058', tests: [],
+      fingerprint: ['msisdn', 'imsi', 'imei', 'apn', 'public_ip', 'public_port', 'private_ip', 'start_utc', 'end_utc', 'cell_id', 'bytes_up', 'bytes_down', 'dest_ip', 'dest_port', 'protocol'],
+      mapping: { MSISDN: 'msisdn', IMSI: 'imsi', IMEI: 'imei', APN: 'not_needed', PUBLIC_IP: 'public_ip', PUBLIC_PORT: 'public_port', PRIVATE_IP: 'private_ip', START_UTC: 'start_utc', END_UTC: 'end_utc', CELL_ID: 'cell', BYTES_UP: 'bytes_up', BYTES_DOWN: 'bytes_down', DEST_IP: 'dest_ip', DEST_PORT: 'dest_port', PROTOCOL: 'proto' },
+      dateFormat: 'YMD', callTypes: {},
+    },
+    {
+      id: 'tower-list-v2', name: 'Tower list with radius', operator: 'Any', recordType: 'Tower list', version: 2, status: 'Approved', filesMatched: 0, savedBy: 'RJ-CYB-2690', tests: [],
+      fingerprint: ['cell_id', 'operator', 'lat', 'lon', 'azimuth', 'beamwidth', 'area', 'radius_m'],
+      mapping: { CELL_ID: 'cell_id', OPERATOR: 'operator', LAT: 'lat', LON: 'lon', AZIMUTH: 'azimuth', BEAMWIDTH: 'beamwidth', AREA: 'area', RADIUS_M: 'radius' }, dateFormat: 'DMY', callTypes: {},
+    },
+    {
       id: 'tower-list-v1', name: 'Tower list, standard', operator: 'Any', recordType: 'Tower list', version: 1, status: 'Approved', filesMatched: 0, savedBy: 'RJ-CYB-2690', tests: [],
       fingerprint: ['cell_id', 'operator', 'lat', 'lon', 'azimuth', 'beamwidth', 'area'],
       mapping: { CELL_ID: 'cell_id', OPERATOR: 'operator', LAT: 'lat', LON: 'lon', AZIMUTH: 'azimuth', BEAMWIDTH: 'beamwidth', AREA: 'area' }, dateFormat: 'DMY', callTypes: {},
@@ -227,7 +251,7 @@ export function createDb(): DB {
   return {
     officers, units, cases, authorities, files: [], records: [], sessions: [], towers: [], subjects: [], numbersOfInterest: [], findings: [], boards: [], threads: [],
     reports: [], notes: [], tasks: [], views: [], notifications: [], requisitions: [], persons, checks: [], playbooks, formats, ipRanges, serviceNumbers, audit: [],
-    links: [], jobs: [], retention: [], backups: [], verifyRuns: [], recents: [], sessionsLog: [], versions: [], accessRequests: [], certificates: [],
+    links: [], jobs: [], retention: [], backups: [], verifyRuns: [], recents: [], sessionsLog: [], versions: [], accessRequests: [], certificates: [], documents: [], alerts: [], leadsDismissed: [],
     counters: {}, patternDismissed: [], deviceRegistrations: ['STN-JPR-DESK-04', 'STN-JPR-DESK-07'], flaggedAnswers: [], messages: [],
   };
 }

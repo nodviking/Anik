@@ -16,7 +16,7 @@ export default function Retention() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Retention and deletion" sub="Cases reaching the end of retention, legal holds first. Deletion runs only after an administrator request and a supervisor approval." />
+        <PageHead title="Retention and deletion" sub="Cases reaching the end of retention, legal holds first." />
         <section className="panel" style={{ marginBottom: 24 }}><h2 style={{ marginBottom: 6 }}>Policy</h2><p>Records are kept until case closure plus one year (state policy). A legal hold stops the clock. At closure, bystander numbers are pseudonymised. Audit log entries are never deleted. Each case has its own encryption key, destroyed after the deletion certificate is produced.</p></section>
         <Table rows={d.due} rowKey={(x) => x.k.id} defaultSort={{ key: 'ret', dir: 'asc' }} cols={[
           { key: 'id', label: 'Case', get: (x) => x.k.id, render: (x) => <><span className="mono">{x.k.id}</span> {x.k.title}</> }, { key: 'status', label: 'Status', get: (x) => x.k.status },

@@ -19,7 +19,7 @@ export default function CaseActivity() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Case activity" sub="Who uploaded, viewed, queried, edited, verified and exported what, and when. Nothing here can be edited or deleted, including by administrators." actions={canExport && <>
+        <PageHead title="Case activity" sub="Who uploaded, viewed, queried, edited, verified and exported what, and when." actions={canExport && <>
           <Button icon={<Download size={16} />} disabled={!d.list.length} onClick={() => { const first = d.list[d.list.length - 1].hash, last = d.list[0].hash; const vh = activity.exportLog(caseId, d.list.length, first, last, 'CSV'); downloadText(`${caseId}-activity.csv`, toCsv(['Seq', 'Time IST', 'Officer', 'Event', 'Description', 'Hash'], d.list.map((e) => [e.seq, fmtDateTime(e.at, true), e.who, e.event, e.text, e.hash]), [`${caseId} activity export`, `First hash ${first}`, `Last hash ${last}`, `Verification hash of range ${vh}`])); }}>Export CSV</Button>
           <Button kind="primary" icon={<Download size={16} />} disabled={!d.list.length} onClick={() => { activity.exportLog(caseId, d.list.length, d.list[d.list.length - 1].hash, d.list[0].hash, 'PDF'); window.print(); }}>Export PDF</Button>
         </>} />

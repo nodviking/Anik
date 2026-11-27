@@ -1,62 +1,94 @@
-/* Design tokens. Two colour families: Ink and Accent (maroon), on cream. Layout language after storeenv.app:
-   rounded sheets on a soft page, floating nav, tight display type, pill controls. */
+/* Design tokens, StoreEnv language. The only file allowed to hold colour literals (enforced by tools/lint-copy.mjs). */
 :root {
-  --ink: #111111;
-  --ink-2: #0b0b0b;
-  --ink-65: rgba(17, 17, 17, 0.62);
-  --ink-45: rgba(17, 17, 17, 0.45);
-  --ink-30: rgba(17, 17, 17, 0.22);
-  --ink-15: rgba(17, 17, 17, 0.1);
-  --ink-8: rgba(17, 17, 17, 0.06);
-  --ink-4: rgba(17, 17, 17, 0.035);
-  --accent: #7a1630;
-  --accent-dark: #5c0f23;
-  --accent-12: rgba(122, 22, 48, 0.1);
-  --accent-7: rgba(122, 22, 48, 0.06);
-  --accent-30: rgba(122, 22, 48, 0.28);
-  --paper: #efebe3;
-  --sheet: #fbfaf7;
-  --card: #ffffff;
-  --white: #ffffff;
-  --cream-on-accent: #f4eee2;
-  --on-dark-65: rgba(255, 255, 255, 0.62);
-  --on-dark-15: rgba(255, 255, 255, 0.12);
+  /* surfaces */
+  --bg: #efefed;
+  --surface: #ffffff;
+  --surface-2: #f6f6f4;
+  --surface-3: #ecece9;
+  --border: #e4e4e1;
+  --border-strong: #d6d6d2;
 
-  --font-ui: 'Inter', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
-  --font-head: 'Inter Tight', 'Inter', 'Noto Sans Devanagari', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --font-display: 'Inter Tight', 'Inter', sans-serif;
+  /* ink */
+  --ink: #0e0e0e;
+  --ink-2: #55554f;
+  --ink-3: #8e8e88;
+  --ink-inv: #ffffff;
+
+  /* accent: StoreEnv orange */
+  --accent: #f2622e;
+  --accent-ink: #c8481a;
+  --accent-soft: #fdebe3;
+
+  /* status, used sparingly, always with a text label */
+  --ok: #2e8b57;
+  --ok-soft: #e5f3eb;
+  --warn: #b7791f;
+  --warn-soft: #fbf1de;
+  --danger: #c73a2b;
+  --danger-soft: #fbe6e3;
+
+  /* board surfaces (evidence wall) */
+  --cork: #e9e2d6;
+  --yarn: #d9482b;
+  --sticky: #f6e7a6;
+  --newsprint: #f4f1ea;
+
+  /* overlays */
+  --scrim: rgba(14, 14, 14, 0.36);
+  --ink-a10: rgba(14, 14, 14, 0.1);
+  --ink-a20: rgba(14, 14, 14, 0.2);
+  --ink-a40: rgba(14, 14, 14, 0.4);
+  --inv-a15: rgba(255, 255, 255, 0.15);
+  --inv-a70: rgba(255, 255, 255, 0.7);
+
+  /* radius */
+  --r-rail: 24px;
+  --r-panel: 24px;
+  --r-card: 20px;
+  --r-input: 14px;
+  --r-pill: 999px;
+
+  /* spacing */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+
+  --shadow-pop: 0 8px 24px rgba(14, 14, 14, 0.08);
+
+  /* type */
+  --font: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --serif: 'Source Serif 4', Georgia, serif;
   --font-hi: 'Noto Sans Devanagari', 'Inter', sans-serif;
 
-  --base: 16px;
-  --fs-page: 44px;
+  --base: 14px;
+  --fs-page: 56px;
   --fs-section: 22px;
-  --fs-body: 16px;
-  --fs-table: 15px;
+  --fs-body: 14px;
+  --fs-table: 14px;
   --fs-label: 13px;
 
-  --pad: 24px;
-  --gap: 16px;
-  --nav-w: 248px;
-  --panel-w: 380px;
-  --top-h: 76px;
+  --rail-w: 72px;
+  --panel-w: 248px;
+  --drawer-w: 440px;
   --row-h: 44px;
-  --radius: 12px;
-  --radius-lg: 24px;
-  --radius-xl: 28px;
-  --rule: 1px solid var(--ink-15);
-  --rule-soft: 1px solid var(--ink-8);
-  --shadow-soft: 0 1px 2px rgba(17, 17, 17, 0.04), 0 12px 32px rgba(17, 17, 17, 0.08);
-  --shadow-float: 0 10px 40px rgba(17, 17, 17, 0.12);
+
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --t-fast: 150ms;
   --t-mid: 220ms;
-  --t-reveal: 800ms;
+
+  /* aliases kept for older inline styles */
+  --accent-7: var(--accent-soft);
+  --accent-12: var(--accent-soft);
+  --accent-30: var(--accent);
+  --ink-15: var(--border-strong);
+  --ink-30: var(--ink-3);
+  --white: var(--surface);
+  --font-ui: var(--font);
 }
 
-html[data-text='18'] { --base: 18px; --fs-page: 48px; --fs-section: 24px; --fs-body: 18px; --fs-table: 17px; --fs-label: 14px; }
-html[data-text='20'] { --base: 20px; --fs-page: 52px; --fs-section: 26px; --fs-body: 20px; --fs-table: 18px; --fs-label: 15px; }
-html[data-density='Compact'] { --row-h: 36px; --fs-table: 14px; --pad: 18px; }
+html[data-text='18'] { --base: 16px; --fs-page: 60px; --fs-body: 16px; --fs-table: 16px; --fs-label: 14px; }
+html[data-text='20'] { --base: 18px; --fs-page: 64px; --fs-body: 18px; --fs-table: 17px; --fs-label: 15px; }
+html[data-density='Compact'] { --row-h: 36px; }
+@media (max-width: 1400px) { :root { --fs-page: 48px; } }
 
 html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-motion='reduce'] *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {

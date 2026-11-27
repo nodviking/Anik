@@ -19,7 +19,7 @@ export function draftBoard(caseId: string): BoardState {
   subs.forEach((s, i) => {
     const rs = recs.filter((r) => r.subject === s.letter);
     const from = rs.length ? Math.min(...rs.map((r) => r.start_ts)) : 0, to = rs.length ? Math.max(...rs.map((r) => r.start_ts)) : 0;
-    cards.push({ id: `subj-${s.letter}`, kind: 'subject', x: snap(x0 + i * colW + 48), y: 48, w: W, h: H, title: `Subject ${s.letter}`, lines: [fmtMsisdn(s.number), `${fmtInt(rs.length)} records, ${fmtShortDM(from)} to ${fmtShortDM(to)}`], citations: cites(rs.slice(0, 3)), ref: s.letter });
+    cards.push({ id: `subj-${s.letter}`, kind: 'subject', x: snap(x0 + i * colW + 48), y: 24, w: 240, h: 168, title: `Subject ${s.letter}`, lines: [fmtMsisdn(s.number), s.label, `${fmtInt(rs.length)} records, ${fmtShortDM(from)} to ${fmtShortDM(to)}`, `${rs.filter((r) => A.nightOf(caseId)(r.start_ts)).length} at night`], citations: cites(rs.slice(0, 3)), ref: s.letter });
   });
   // 2. shared numbers below, connected to each subject
   const com = A.common(caseId, { hideService: true });

@@ -2,13 +2,14 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, MessageSquare, Save } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { records, officerName } from '../lib/api';
-import { Button, Dialog, Field, Load, PageHead, SidePanel, Table, Tabs, useApi, Empty, sum } from '../components/ui';
+import { Button, Dialog, Field, KV, Load, MoreMenu, PageHead, SidePanel, Table, Tabs, useApi, Empty } from '../components/ui';
+import { VirtualRecords } from '../components/VirtualRecords';
+import { ExportDialog } from '../components/ExportDialog';
 import { Cites, citesOf, Num, Subj, TowerLink } from '../components/evidence';
-import { FilterChips, FilterPanel, describeFilters, parseRecordParams } from '../components/recordFilters';
+import { FilterBar, FilterChips, FilterPanel, describeFilters, parseRecordParams } from '../components/recordFilters';
 import { fmtDate, fmtDateTime, fmtDuration, fmtInt, fmtMsisdn } from '../lib/format';
-import { downloadText, toCsv } from '../lib/download';
 import { useSession } from '../shells/session';
 import type { CallRecord } from '../server/types';
 
@@ -20,63 +21,70 @@ export function Explorer({ caseId, title, sub, extraActions }: { caseId: string;
   const qc = useQueryClient();
   const s = useSession();
   const [panel, setPanel] = useState<string | null>(null);
+  const [rec, setRec] = useState<string | null>(null);
+  const [sel, setSel] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState(false);
   const [save, setSave] = useState(false);
+  const [exp, setExp] = useState(false);
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); };
   const apply = (p: Record<string, string | null>) => { const n = new URLSearchParams(sp); for (const [k, v] of Object.entries(p)) { if (v) n.set(k, v); else n.delete(k); } setSp(n); };
   const canExport = s?.roles.some((r) => r === 'IO' || r === 'AN' || r === 'SV');
   return (
     <Load q={q}>{(d) => {
       const desc = describeFilters(rq, d.night);
-      const exportCsv = () => {
-        const info = records.exportLog(caseId, desc, d.total);
-        const pre = [`Case ${caseId}`, `Filters: ${desc}`, `Exported by ${info.officer} at ${fmtDateTime(Date.now() + 19800000)} IST`, ...info.hashes.map((h) => `Source ${h}`)];
-        if (d.contacts) downloadText(`${caseId}-contacts.csv`, toCsv(['Subject', 'Number', 'Records', 'Talk time s', 'Out', 'In', 'Night', 'Days', 'First', 'Last'], d.contacts.map((r) => [r.subject, fmtMsisdn(r.number), r.count, r.duration, r.outCount, r.inCount, r.night, r.days, fmtDateTime(r.first), fmtDateTime(r.last)]), pre));
-        else if (d.records) downloadText(`${caseId}-records.csv`, toCsv(['Record', 'Subject', 'Time IST', 'Type', 'Other number', 'Duration s', 'Cell', 'IMEI', 'File', 'Row'], d.records.map((r) => [r.record_id, r.subject, fmtDateTime(r.start_ts, true), r.call_type, fmtMsisdn(r.b_party), r.duration_s, r.cell_first, r.imei, r.file_id, r.row_no]), pre));
-        else if (d.towers) downloadText(`${caseId}-towers.csv`, toCsv(['Cell', 'Area', 'Records', 'Subjects'], d.towers.map((r) => [r.cell, r.area, r.count, r.subjects]), pre));
-        else if (d.days) downloadText(`${caseId}-days.csv`, toCsv(['Day', 'Records', 'Night', 'Talk time s'], d.days.map((r) => [fmtDate(r.day), r.count, r.night, r.duration]), pre));
-      };
-      const sel = d.contacts?.find((c) => `${c.subject}|${c.number}` === panel);
+      const viewRows = d.records || (d.contacts || d.towers || d.days || []).flatMap((g) => g.records);
+      const selRows = viewRows.filter((r) => sel.has(r.record_id));
+      const selC = d.contacts?.find((c) => `${c.subject}|${c.number}` === panel);
+      const curRec = viewRows.find((r) => r.record_id === rec);
       return (
-        <>
-          <PageHead title={title} sub={sub} actions={<>
+        <div className={selC || curRec ? 'with-panel' : ''}>
+          <PageHead eyebrow={<span className="mono">{caseId}</span>} title={title} sub={sub} actions={<>
             {extraActions}
-            {s?.roles.some((r) => r === 'IO' || r === 'AN') && <Button icon={<MessageSquare size={16} />} onClick={() => nav(`/cases/${caseId}/assistant?q=${encodeURIComponent(`About this view: ${desc}`)}&ctx=${encodeURIComponent(sp.toString())}`)}>Ask about this view</Button>}
-            {!s?.roles.includes('AU') && <Button icon={<Save size={16} />} onClick={() => setSave(true)}>Save view</Button>}
-            {canExport && <Button kind="primary" icon={<Download size={16} />} onClick={exportCsv}>Export CSV</Button>}
+            {canExport && <Button kind="primary" className="main" icon={<Download size={16} />} onClick={() => setExp(true)}>Export</Button>}
+            <MoreMenu label="More record actions" items={[
+              ...(s?.roles.some((r) => r === 'IO' || r === 'AN') ? [{ label: 'Ask about this view', onClick: () => nav(`/cases/${caseId}/assistant?q=${encodeURIComponent(`About this view: ${desc}`)}&ctx=${encodeURIComponent(sp.toString())}`) }] : []),
+              ...(!s?.roles.includes('AU') ? [{ label: 'Save view', onClick: () => setSave(true) }] : []),
+            ]} />
           </>} />
-          <Tabs active={rq.view} items={[['contacts', 'Contacts by frequency'], ['records', 'All records'], ['towers', 'By tower'], ['days', 'By day']].map(([k, l]) => { const n = new URLSearchParams(sp); n.set('view', k); n.delete('sort'); return { key: k, label: l, to: `?${n}` }; })} />
-          <FilterChips q={rq} night={d.night} set={set} clear={() => setSp({ view: rq.view })} onAdd={() => setFilters(true)} />
-          <p className="small muted" style={{ marginBottom: 8 }}>{desc}. {fmtInt(d.total)} matching records; totals cover all matching rows. Counts include voice and SMS unless filtered.</p>
-          {d.views.length > 0 && <p className="small" style={{ marginBottom: 12 }}>Saved views: {d.views.map((v) => <Link key={v.id} to={`/cases/${caseId}/records/views/${v.id}`} style={{ marginRight: 12 }}>{v.name}</Link>)}</p>}
-          <div className={sel ? 'with-panel' : ''}>
-            {d.total === 0 ? <Empty text="No records match these filters." action={<Button onClick={() => setSp({ view: rq.view })}>Clear all</Button>} /> : <>
-              {d.contacts && <Table rows={d.contacts} rowKey={(r) => `${r.subject}|${r.number}`} selected={panel} onRow={(r) => setPanel(`${r.subject}|${r.number}`)} defaultSort={{ key: 'count', dir: 'desc' }} cols={[
-                { key: 'subject', label: 'Subject', get: (r) => r.subject, render: (r) => <Subj caseId={caseId} l={r.subject} /> },
-                { key: 'number', label: 'Other number', get: (r) => r.number, render: (r) => <><Num caseId={caseId} n={r.number} /> {r.label && <span className={`tag ${r.label === 'shared' ? 'acc' : ''}`}>{r.label}</span>}</>, total: () => `Total, all ${fmtInt(d.contacts!.length)} contacts` },
-                { key: 'count', label: 'Records', num: true, bar: true, barAcc: (r) => r.label === 'shared', get: (r) => r.count, total: sum((r) => r.count) },
-                { key: 'duration', label: 'Talk time', num: true, get: (r) => r.duration, render: (r) => fmtDuration(r.duration), total: (rows) => fmtDuration(rows.reduce((a, r) => a + r.duration, 0)) },
-                { key: 'out', label: 'Out', num: true, get: (r) => r.outCount, total: sum((r) => r.outCount) }, { key: 'in', label: 'In', num: true, get: (r) => r.inCount, total: sum((r) => r.inCount) },
-                { key: 'night', label: 'Night', num: true, get: (r) => r.night, total: sum((r) => r.night) }, { key: 'days', label: 'Days', num: true, get: (r) => r.days },
-                { key: 'last', label: 'Last', get: (r) => r.last, render: (r) => <span className="mono small">{fmtDateTime(r.last)}</span> },
-              ]} />}
-              {d.records && <RecordTable caseId={caseId} rows={d.records} onRow={(r) => nav(`/cases/${caseId}/records/${r.record_id}`)} />}
-              {d.towers && <Table rows={d.towers} rowKey={(r) => r.cell} onRow={(r) => set('cell', r.cell)} defaultSort={{ key: 'count', dir: 'desc' }} cols={[
-                { key: 'cell', label: 'Tower', get: (r) => r.cell, render: (r) => <TowerLink caseId={caseId} cell={r.cell} /> }, { key: 'count', label: 'Records', num: true, bar: true, get: (r) => r.count, total: sum((r) => r.count) }, { key: 'subjects', label: 'Subjects', get: (r) => r.subjects },
-              ]} />}
-              {d.days && <Table rows={d.days} rowKey={(r) => String(r.day)} onRow={(r) => apply({ view: 'records', from: String(r.day), to: String(r.day + 86399000) })} defaultSort={{ key: 'count', dir: 'desc' }} cols={[
-                { key: 'day', label: 'Day', get: (r) => r.day, render: (r) => <span className="mono">{fmtDate(r.day)}</span> }, { key: 'count', label: 'Records', num: true, bar: true, get: (r) => r.count, total: sum((r) => r.count) }, { key: 'night', label: 'Night', num: true, get: (r) => r.night, total: sum((r) => r.night) }, { key: 'duration', label: 'Talk time', num: true, get: (r) => r.duration, render: (r) => fmtDuration(r.duration) },
-              ]} />}
-            </>}
+          <div className="row" style={{ marginBottom: 4 }}>
+            <Tabs active={rq.view} items={[['records', 'Rows'], ['contacts', 'By contact'], ['towers', 'By tower'], ['days', 'By day']].map(([k, l]) => { const n = new URLSearchParams(sp); n.set('view', k); n.delete('sort'); return { key: k, label: l, to: `?${n}` }; })} />
+            {d.views.length > 0 && <div className="chips" style={{ marginBottom: 20 }}>{d.views.map((v) => <Link key={v.id} to={`/cases/${caseId}/records/views/${v.id}`} className="chip plain">{v.name}</Link>)}</div>}
           </div>
-          {sel && <SidePanel title={`${sel.subject} and ${fmtMsisdn(sel.number)}`} onClose={() => setPanel(null)} footer={<Link className="btn plain" to={`/cases/${caseId}/numbers/${sel.number.replace('+', '')}`}>Open number in case</Link>}>
-            <p>{sel.count} records, {fmtDuration(sel.duration)} talk time, {sel.night} at night, {sel.days} distinct days. First {fmtDateTime(sel.first)}, last {fmtDateTime(sel.last)}.</p>
-            <Cites cites={citesOf(sel.records)} title={`Records of ${sel.subject} with ${fmtMsisdn(sel.number)}`} max={6} />
-            <ul className="list-ruled small" style={{ marginTop: 12 }}>{sel.records.slice(0, 30).map((r) => <li key={r.record_id} style={{ padding: '6px 0' }}><Link to={`/cases/${caseId}/records/${r.record_id}`} className="mono">{fmtDateTime(r.start_ts)}</Link> {r.call_type} {fmtDuration(r.duration_s)}</li>)}</ul>
+          <FilterBar key={sp.toString()} q={rq} subjects={d.subjects.map((x) => x.letter)} night={d.night} apply={apply} onMore={() => setFilters(true)} />
+          <FilterChips q={rq} night={d.night} set={set} clear={() => setSp({ view: rq.view })} />
+          <p className="answerline">{fmtInt(d.total)} record{d.total === 1 ? '' : 's'} match.</p>
+          {d.total === 0 ? <Empty text="No records match these filters." action={<Button onClick={() => setSp({ view: rq.view })}>Clear all</Button>} /> : <>
+            {d.records && <VirtualRecords caseId={caseId} rows={d.records} onRow={(r) => setRec(r.record_id)} active={rec} selected={sel} onSelect={setSel} />}
+            {d.contacts && <Table rows={d.contacts} rowKey={(r) => `${r.subject}|${r.number}`} selected={panel} onRow={(r) => setPanel(`${r.subject}|${r.number}`)} defaultSort={{ key: 'count', dir: 'desc' }} pageSize={15} cols={[
+              { key: 'subject', label: 'Subject', get: (r) => r.subject, render: (r) => <Subj caseId={caseId} l={r.subject} /> },
+              { key: 'number', label: 'Number', get: (r) => r.number, render: (r) => <><Num caseId={caseId} n={r.number} /> {r.label && <span className={`tag ${r.label === 'shared' ? 'acc' : ''}`}>{r.label}</span>}</> },
+              { key: 'count', label: 'Calls', num: true, bar: true, barAcc: (r) => r.label === 'shared', get: (r) => r.count },
+              { key: 'duration', label: 'Talk time', num: true, get: (r) => r.duration, render: (r) => fmtDuration(r.duration) },
+              { key: 'night', label: 'Night', num: true, get: (r) => r.night }, { key: 'days', label: 'Days', num: true, get: (r) => r.days },
+              { key: 'first', label: 'First', get: (r) => r.first, render: (r) => <span className="mono small">{fmtDate(r.first)}</span> },
+              { key: 'last', label: 'Last', get: (r) => r.last, render: (r) => <span className="mono small">{fmtDate(r.last)}</span> },
+            ]} />}
+            {d.towers && <Table rows={d.towers} rowKey={(r) => r.cell} onRow={(r) => apply({ view: 'records', cell: r.cell })} defaultSort={{ key: 'count', dir: 'desc' }} pageSize={15} cols={[
+              { key: 'cell', label: 'Tower', get: (r) => r.cell, render: (r) => <TowerLink caseId={caseId} cell={r.cell} /> }, { key: 'area', label: 'Area', get: (r) => r.area }, { key: 'count', label: 'Records', num: true, bar: true, get: (r) => r.count }, { key: 'subjects', label: 'Subjects', get: (r) => r.subjects },
+            ]} />}
+            {d.days && <Table rows={d.days} rowKey={(r) => String(r.day)} onRow={(r) => apply({ view: 'records', from: String(r.day), to: String(r.day + 86399000) })} defaultSort={{ key: 'count', dir: 'desc' }} pageSize={15} cols={[
+              { key: 'day', label: 'Day', get: (r) => r.day, render: (r) => <span className="mono">{fmtDate(r.day)}</span> }, { key: 'count', label: 'Records', num: true, bar: true, get: (r) => r.count }, { key: 'night', label: 'Night', num: true, get: (r) => r.night }, { key: 'duration', label: 'Talk time', num: true, get: (r) => r.duration, render: (r) => fmtDuration(r.duration) },
+            ]} />}
+          </>}
+          {selC && <SidePanel title={`${selC.subject} and ${fmtMsisdn(selC.number)}`} onClose={() => setPanel(null)} footer={<Link className="btn plain" to={`/cases/${caseId}/numbers/${selC.number.replace('+', '')}`}>Open number in case</Link>}>
+            <p>{selC.count} records, {fmtDuration(selC.duration)} talk time, {selC.night} at night, {selC.days} distinct days. First {fmtDateTime(selC.first)}, last {fmtDateTime(selC.last)}.</p>
+            <Cites cites={citesOf(selC.records)} title={`Records of ${selC.subject} with ${fmtMsisdn(selC.number)}`} />
+            <ul className="list-ruled small" style={{ marginTop: 12 }}>{selC.records.slice(0, 30).map((r) => <li key={r.record_id} style={{ padding: '6px 0' }}><Link to={`/cases/${caseId}/records/${r.record_id}`} className="mono">{fmtDateTime(r.start_ts)}</Link> {r.call_type} {fmtDuration(r.duration_s)}</li>)}</ul>
+          </SidePanel>}
+          {curRec && <SidePanel title={`Record ${curRec.record_id}`} onClose={() => setRec(null)} footer={<><Link className="btn plain primary" style={{ color: 'var(--ink-inv)' }} to={`/cases/${caseId}/records/${curRec.record_id}`}>Open record</Link><Link className="btn plain" to={`/cases/${caseId}/evidence/${curRec.file_id}/preview?row=${curRec.row_no}`}>Row as received</Link></>}>
+            <KV rows={[['Time (IST)', <span className="mono">{fmtDateTime(curRec.start_ts, true)}</span>], ['Subject', <Subj caseId={caseId} l={curRec.subject} />], ['Type', curRec.call_type], ['Number', <Num caseId={caseId} n={curRec.b_party} />], ['Talk time', fmtDuration(curRec.duration_s)], ['Tower', <TowerLink caseId={caseId} cell={curRec.cell_first} />], ['IMEI', <span className="mono">{curRec.imei}</span>], ['Source', <Cites cites={citesOf([curRec])} max={1} />]]} />
+            <div className="label" style={{ marginTop: 16 }}>Row as received</div>
+            <div className="code noprompt" style={{ marginTop: 6 }}>{curRec.row_text}</div>
           </SidePanel>}
           {filters && <FilterPanel q={rq} subjects={d.subjects.map((x) => x.letter)} night={d.night} apply={apply} onClose={() => setFilters(false)} />}
           {save && <SaveView desc={desc} onClose={() => setSave(false)} onSave={async (name) => { const v = await records.saveView(caseId, name, sp.toString()); qc.invalidateQueries({ queryKey: [caseId] }); nav(`/cases/${caseId}/records/views/${v.id}`); }} />}
-        </>
+          {exp && <ExportDialog caseId={caseId} view={viewRows} selected={selRows} filters={desc} onClose={() => setExp(false)} />}
+        </div>
       );
     }}</Load>
   );
@@ -100,5 +108,5 @@ function SaveView({ desc, onClose, onSave }: { desc: string; onClose: () => void
 export default function RecordsExplorer() {
   const { caseId = '' } = useParams();
   void officerName;
-  return <Explorer caseId={caseId} title="Records" sub="Every normalised record in the case. Grouped by contact and sorted by highest frequency by default." />;
+  return <Explorer caseId={caseId} title="Records" sub="Every normalised record in the case, each with its source row." />;
 }

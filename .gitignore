@@ -8,3 +8,7 @@ __pycache__/
 *.pyc
 .env
 ops/pki/out/
+backend/.venv/
+backend/.pytest_cache/
+backend/.mypy_cache/
+backend/.ruff_cache/

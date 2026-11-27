@@ -21,7 +21,7 @@ export default function NewReport() {
       const chosen = fs ?? d.findings.filter((f) => f.status === 'Verified').map((f) => f.id);
       return (
         <>
-          <PageHead title="New report" sub="Templates follow unit formats, so the output looks like documents seniors and courts already know." actions={<Button kind="primary" onClick={async () => { try { const r = await reports.create(caseId, tpl, title, { findings: chosen, boards: bs, hashes, unverifiedAppendix: appendix }); nav(`/cases/${caseId}/reports/${r.id}`); } catch (e) { setErr((e as Error).message); } }}>Create draft</Button>} />
+          <PageHead title="New report" sub="Templates follow unit formats that seniors and courts already know." actions={<Button kind="primary" onClick={async () => { try { const r = await reports.create(caseId, tpl, title, { findings: chosen, boards: bs, hashes, unverifiedAppendix: appendix }); nav(`/cases/${caseId}/reports/${r.id}`); } catch (e) { setErr((e as Error).message); } }}>Create draft</Button>} />
           {err && <p><strong>{err}</strong></p>}
           <div className="grid">
             <section className="span-5 panel"><h2 style={{ marginBottom: 8 }}><span className="secno">01</span>Template</h2>

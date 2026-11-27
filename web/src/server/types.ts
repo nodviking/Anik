@@ -31,7 +31,7 @@ export interface Member { officerId: string; caseRole: CaseRole; addedAt: number
 export interface Thresholds { nightStart: number; nightEnd: number; burstMin: number; burstHours: number; silenceDays: number; newContactMin: number; oneWayMin: number; nightShare: number; colocGap: number }
 export interface Case {
   id: string; unitId: string; title: string; fir: string; ps: string; crimeHead: string; description: string; complainantRef: string;
-  status: CaseStatus; createdAt: number; createdBy: string; members: Member[]; legalHold?: { by: string; at: number; reason: string };
+  status: CaseStatus; severity?: Severity; severityInputs?: SeverityInputs; severityPending?: { to: Severity; by: string; at: number; reason: string }; severityHistory?: { at: number; by: string; from?: Severity; to: Severity; reason: string; approvedBy?: string }[]; createdAt: number; createdBy: string; members: Member[]; legalHold?: { by: string; at: number; reason: string };
   retentionDate?: number; closedAt?: number; closureReason?: string; crossCase: boolean; instructions: string; thresholds: Thresholds;
   playbookId?: string; playbookVersion?: number; nextSteps: NextStep[]; draftStep?: number; purposeConfirmed?: { by: string; at: number };
   datasetVersion: number; dismissedSuggestions: string[]; restrictedFrom?: string[]; summaryAt?: number;
@@ -70,8 +70,10 @@ export interface IpdrSession {
   session_id: string; file_id: string; row_no: number; row_text: string; msisdn: string; imsi: string; public_ip: string; public_port: number;
   private_ip: string; dest_ip: string; dest_port: number; start_ts: number; end_ts: number; bytes_up: number; bytes_down: number; cell: string;
   service_hint: string; subject?: string; flags: Flag[];
+  /** CGNAT port block, handset, protocol, and whether the operator gave times in UTC (stored converted to IST). */
+  port_start?: number; port_end?: number; imei?: string; proto?: string; utc?: boolean;
 }
-export interface Tower { cell_id: string; operator: string; lat: number; lon: number; azimuth: number; beamwidth: number; area: string; source_import: string; valid_from: number; history: { at: number; by: string; reason: string; before: string }[] }
+export interface Tower { cell_id: string; operator: string; lat: number; lon: number; azimuth: number; beamwidth: number; radius?: number; area: string; source_import: string; valid_from: number; history: { at: number; by: string; reason: string; before: string }[] }
 
 export interface Subject { caseId: string; letter: string; label: string; number: string; personName?: string; addedAt: number; labelHistory: { at: number; by: string; label: string }[] }
 export interface NumberOfInterest { caseId: string; number: string; reason: string; by: string; at: number }
@@ -87,9 +89,9 @@ export interface Finding {
 export interface BoardCard {
   id: string; kind: 'subject' | 'shared' | 'number' | 'place' | 'device' | 'note' | 'pattern' | 'summary' | 'person' | 'linked' | 'finding' | 'record' | 'most_connected' | 'timeline';
   x: number; y: number; w: number; h: number; title: string; lines: string[]; citations: Citation[]; marker?: 'To check' | 'Checked' | 'Ruled out' | 'Needs requisition';
-  ref?: string; officerNote?: boolean; comments?: { by: string; at: number; text: string }[];
+  ref?: string; officerNote?: boolean; comments?: { by: string; at: number; text: string }[]; hypo?: boolean;
 }
-export interface BoardLine { id: string; from: string; to: string; label?: string; citations: Citation[]; dashed?: boolean }
+export interface BoardLine { id: string; from: string; to: string; label?: string; citations: Citation[]; dashed?: boolean; style?: 'call' | 'coloc' | 'device' }
 export interface BoardState { cards: BoardCard[]; lines: BoardLine[] }
 export interface BoardVersion { n: number; at: number; by: string; name?: string; reason: string; state: BoardState }
 export interface Board { id: string; caseId: string; title: string; status: 'Working' | 'Shared for review' | 'Frozen'; frozenBy?: string; createdBy: string; createdAt: number; updatedAt: number; state: BoardState; versions: BoardVersion[]; archived?: boolean; drafted: boolean }
@@ -100,6 +102,8 @@ export interface Answer {
   lead: string; details: { cols: string[]; rows: (string | number)[][] } | null; bullets?: string[]; citations: Citation[]; call?: ToolCall;
   datasetVersion: number; model: string; choices?: string[]; context: string[]; feedback?: { by: string; at: number; text: string }; supervisor?: boolean;
   helpRoute?: { label: string; href: string }; followUps?: string[]; openAs?: string;
+  /** Fixed answer structure (v3 section 6.7), generated from the tool call plan, never by the model. */
+  keyFindings?: { text: string; cites: Citation[] }[]; why?: { datasets: string[]; filters: string[]; fit: string; excluded: string[] }; limits?: string; runMs?: number; scanned?: number; fallback?: boolean;
 }
 export interface Thread { id: string; caseId: string; title: string; createdBy: string; createdAt: number; answers: Answer[] }
 
@@ -115,7 +119,7 @@ export interface Note { id: string; caseId: string; author: string; createdAt: n
 export interface Task { id: string; caseId: string; title: string; assignee: string; due: number; source: string; createdBy: string; createdAt: number; done?: { at: number; by: string; outcome?: string }; href?: string }
 export interface SavedView { id: string; caseId: string; name: string; params: string; createdBy: string; shared: boolean; createdAt: number }
 
-export interface Notification { id: string; to: string; category: 'Verification' | 'Review' | 'Case' | 'Data' | 'Requisition' | 'Task' | 'System'; text: string; caseId?: string; at: number; read?: boolean; href: string; action: string; detail: string; pinnedUntilResolved?: boolean; dismissedOn?: string }
+export interface Notification { id: string; to: string; category: 'Verification' | 'Review' | 'Case' | 'Data' | 'Requisition' | 'Task' | 'System'; text: string; caseId?: string; at: number; read?: boolean; href: string; action: string; detail: string; pinnedUntilResolved?: boolean; dismissedOn?: string; due?: number }
 
 export interface Requisition { id: string; caseId: string; recipient: string; kind: string; identifiers: { type: string; value: string }[]; from: number; to: number; records: string[]; status: 'Draft' | 'Sent' | 'Data received' | 'Closed without data'; createdBy: string; createdAt: number; sentAt?: number; channel?: string; due?: number; events: { at: number; text: string }[]; fileIds: string[]; authorityRef: string }
 
@@ -139,3 +143,11 @@ export interface VerifyRun { id: string; at: number; by: string; from: number; t
 export interface Recent { officerId: string; label: string; caseId?: string; href: string; at: number }
 export interface AccessRequest { id: string; by: string; caseId: string; reason: string; at: number }
 export interface CertificateDraft { fileId: string; version: number; savedAt: number; savedBy: string; fields: Record<string, string>; sentForReview?: boolean }
+
+/** Co-movement and handover alerts raised after each dataset version. Language is 'to check', never a conclusion. */
+export interface Alert { id: string; caseId: string; kind: 'co-travel' | 'handover'; text: string; at: number; status: 'Open' | 'Confirmed' | 'Dismissed'; pair: string[]; day?: string; by?: string; reason?: string; findingId?: string }
+export type Severity = 'S1' | 'S2' | 'S3' | 'S4';
+
+/** Case documents (FIR copy, complaint, requisition replies, notes) searched by the assistant with page references. */
+export interface CaseDocument { id: string; caseId: string; title: string; kind: 'FIR' | 'Complaint' | 'Reply' | 'Requisition' | 'Note'; source: string; receivedOn: number; pages: string[] }
+export interface SeverityInputs { amount?: number; victims?: number; vulnerable?: boolean; threat?: boolean; interstate?: boolean }

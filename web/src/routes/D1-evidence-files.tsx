@@ -1,54 +1,113 @@
 // D1 Evidence files: what the analysis rests on, with hashes, status and coverage.
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, Upload } from 'lucide-react';
-import { evidence, officerName } from '../lib/api';
-import { Button, Confirm, Empty, LinkButton, Load, PageHead, Status, Table, Tabs, useApi } from '../components/ui';
+import { Upload } from 'lucide-react';
+import { evidence, officerName, type EvidenceFile as FullFile } from '../lib/api';
+type EvidenceFile = Omit<FullFile, 'rawLines' | 'bytes'>;
+import type { Stage } from '../server/api2';
+import { Button, Confirm, Dialog, Empty, LinkButton, Load, MoreMenu, PageHead, SidePanel, Status, Table, Tabs, useApi } from '../components/ui';
 import { fmtBytes, fmtDate, fmtDateTime, fmtInt, ist } from '../lib/format';
 import { useSession } from '../shells/session';
 import { downloadBlob } from '../lib/download';
 import { SampleFiles } from './D2-add-evidence';
 
+export function Pipeline({ stages }: { stages: Stage[] }) {
+  return (
+    <div className="pipeline" aria-label="Processing stages">
+      {stages.map((st, i) => (
+        <div key={st.key} className={`st ${st.state}`}>
+          <b><span className="mono" style={{ fontWeight: 400, color: 'var(--ink-3)' }}>{i + 1}</span>{st.label}</b>
+          <div className="m">{st.state === 'done' ? `${st.ms} ms` : st.state === 'fail' ? 'Needs you' : 'Waiting'}{st.rowsOut != null ? ` · ${fmtInt(st.rowsOut)} rows` : ''}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FileDrawer({ caseId, f, stages, onClose, onExclude, canEx }: { caseId: string; f: EvidenceFile; stages: Stage[]; onClose: () => void; onExclude: () => void; canEx: boolean }) {
+  const nav = useNavigate();
+  const fail = stages.find((x) => x.state === 'fail');
+  return (
+    <SidePanel title={f.name} onClose={onClose} footer={<>
+      <Button kind="primary" small onClick={() => nav(`/cases/${caseId}/evidence/${f.id}`)}>Open file and custody</Button>
+      <Button small onClick={() => nav(`/cases/${caseId}/evidence/${f.id}/preview`)}>Rows as received</Button>
+      {canEx && <Button small kind="danger" onClick={onExclude}>Exclude</Button>}
+    </>}>
+      <div className="stack">
+        <div className="small muted"><span className="mono">{f.id}</span> · {f.type} · {f.operator} · {fmtBytes(f.size)}</div>
+        <Pipeline stages={stages} />
+        {fail && <div className="banner"><span className="msg">{fail.detail}</span>{fail.href && <Link to={fail.href}>Fix</Link>}</div>}
+        <ul className="list-ruled">{stages.map((st) => <li key={st.key} style={{ padding: '10px 0' }}><div className="row-between"><strong>{st.label}</strong>{st.href && st.state !== 'wait' && <Link to={st.href} className="small">Log</Link>}</div><div className="small body2">{st.detail}</div>{st.rowsIn != null && <div className="small muted">Rows in {fmtInt(st.rowsIn)}, out {fmtInt(st.rowsOut ?? 0)} · {st.ms} ms</div>}</li>)}</ul>
+        <div><div className="label">SHA-256</div><div className="mono small" style={{ wordBreak: 'break-all' }}>{f.sha256}</div></div>
+      </div>
+    </SidePanel>
+  );
+}
+
 export default function EvidenceFiles() {
   const { caseId = '' } = useParams();
   const q = useApi([caseId, 'evidence'], () => evidence.list(caseId), {});
+  const pq = useApi([caseId, 'pipeline'], () => evidence.pipeline(caseId));
   const nav = useNavigate();
   const qc = useQueryClient();
   const s = useSession();
-  const [tab, setTab] = useState('files');
+  const [sp, setSp] = useSearchParams();
+  const tab = sp.get('tab') || 'files';
+  const setTab = (t: string) => { const n = new URLSearchParams(sp); n.set('tab', t); setSp(n, { replace: true }); };
+  const [open, setOpen] = useState<string | null>(null);
   const [ex, setEx] = useState<string | null>(null);
+  const [samples, setSamples] = useState(false);
   const canAdd = s?.roles.some((r) => r === 'IO' || r === 'AN');
   return (
     <Load q={q}>{(d) => {
       const files = d.files;
       const cdr = files.filter((f) => f.coverage && f.status !== 'Excluded' && f.status !== 'Superseded');
+      const stagesFor = (id: string) => pq.data?.find((x) => x.id === id)?.stages || [];
+      const oos = files.reduce((a, f) => a + (f.issues.out_of_scope || 0), 0);
+      const cur = files.find((f) => f.id === open);
+      const canEx = (f: EvidenceFile) => !!s?.roles.includes('IO') && d.mode === 'edit' && f.status !== 'Excluded' && f.status !== 'Superseded';
       return (
-        <>
-          <PageHead eyebrow="Evidence" title="Evidence files" sub="Every file as received, with its legal authority, hash, processing state and data quality. Files are never edited or replaced." actions={<>
-            <Button icon={<Download size={16} />} onClick={() => hashReport(caseId)}>Download hash report</Button>
+        <div className={cur ? 'with-panel' : ''}>
+          <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Evidence" sub="Every file as received, with its processing stage and data quality." actions={<>
             {canAdd && d.mode === 'edit' && <LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`} icon={<Upload size={18} />}>Add files</LinkButton>}
+            <MoreMenu label="More evidence actions" items={[{ label: 'Download hash report', onClick: () => hashReport(caseId) }, { label: 'Training samples', onClick: () => setSamples(true) }]} />
           </>} />
-          <Tabs active={tab} onChange={setTab} items={[{ key: 'files', label: 'Files', count: files.length }, { key: 'coverage', label: 'Coverage' }, { key: 'queue', label: 'Processing queue', count: d.jobs.length }, { key: 'data', label: 'Data (sample files)' }]} />
+          <div className="row" style={{ marginBottom: 4 }}>
+            <Tabs active={tab} onChange={setTab} items={[{ key: 'files', label: 'Files', count: files.length }, { key: 'processing', label: 'Processing' }, { key: 'coverage', label: 'Coverage' }]} />
+            {oos > 0 && <Link to={`/cases/${caseId}/legal`} className="chip plain" style={{ marginBottom: 20 }}>{fmtInt(oos)} rows out of scope</Link>}
+          </div>
           {tab === 'files' && (files.length === 0 ? (
-            <div className="empty" style={{ padding: 48, borderWidth: 2 }}><p>Add the CDR, IPDR and tower files received from operators.</p><p className="small muted">Accepted: CSV, TXT, XLSX, and password-protected ZIP. Executable files and files with macros are rejected.</p>{canAdd && <LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`}>Add files</LinkButton>}</div>
+            <Empty text="Add the CDR, IPDR and tower files received from operators." action={canAdd ? <LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`}>Add files</LinkButton> : undefined} />
           ) : (
-            <Table rows={files} rowKey={(f) => f.id} onRow={(f) => nav(f.status === 'Needs mapping' ? `/cases/${caseId}/evidence/${f.id}/mapping` : `/cases/${caseId}/evidence/${f.id}`)} defaultSort={{ key: 'id', dir: 'asc' }} cols={[
-              { key: 'id', label: 'File', get: (f) => f.id, render: (f) => <><span className="mono">{f.id}</span> {f.name}<div className="small muted">{f.type} · {f.operator} · {fmtBytes(f.size)}</div></> },
-              { key: 'subject', label: 'Subject', get: (f) => f.subject || '', render: (f) => f.subject ? <span className="subj">{f.subject}</span> : <span className="muted">none</span> },
-              { key: 'rows', label: 'Rows after cleaning', num: true, get: (f) => f.rowsClean, render: (f) => <>{fmtInt(f.rowsClean)} <span className="muted small">of {fmtInt(f.rowsTotal)}</span></> },
-              { key: 'issues', label: 'Issues', num: true, get: (f) => Object.values(f.issues).reduce((a, b) => a + b, 0) },
-              { key: 'hash', label: 'SHA-256 (first 10)', get: (f) => f.sha256, render: (f) => <span className="mono">{f.sha256.slice(0, 10)}</span> },
-              { key: 'auth', label: 'Authority', get: (f) => d.auth.find((a) => a.id === f.provenance.authorityId)?.ref || '', render: (f) => <span className="mono small">{d.auth.find((a) => a.id === f.provenance.authorityId)?.ref}</span> },
-              { key: 'status', label: 'Status', get: (f) => f.status, render: (f) => <Status s={f.status} quiet={f.status !== 'Ready'} /> },
-              { key: 'act', label: 'Action', get: () => '', render: (f) => s?.roles.includes('IO') && d.mode === 'edit' && f.status !== 'Excluded' && f.status !== 'Superseded' ? <Button small kind="text" onClick={(e) => { e.stopPropagation(); setEx(f.id); }}>Exclude</Button> : null },
+            <Table rows={files} rowKey={(f) => f.id} selected={open} onRow={(f) => setOpen(f.id)} defaultSort={{ key: 'id', dir: 'asc' }} cols={[
+              { key: 'id', label: 'File', get: (f) => f.id, render: (f) => <div className="cell2" title={`SHA-256 ${f.sha256}`}><span className="trunc" style={{ maxWidth: 420 }}>{f.name}</span><span className="s"><span className="mono">{f.id}</span> · {f.type} · {f.operator}</span></div> },
+              { key: 'subject', label: 'Subject', get: (f) => f.subject || '', render: (f) => f.subject ? <span className="subj">{f.subject}</span> : <span className="muted">none</span>, width: 90 },
+              { key: 'rows', label: 'Rows', num: true, get: (f) => f.rowsClean, render: (f) => <>{fmtInt(f.rowsClean)} <span className="muted small">of {fmtInt(f.rowsTotal)}</span></>, width: 150 },
+              { key: 'issues', label: 'Issues', get: (f) => Object.values(f.issues).reduce((a, b) => a + b, 0), render: (f) => { const n = Object.values(f.issues).reduce((a, b) => a + b, 0); return n ? <Link to={`/cases/${caseId}/evidence/${f.id}/quality`} className="chip plain" onClick={(e) => e.stopPropagation()}>{fmtInt(n)} issues</Link> : <span className="muted small">none</span>; }, width: 130 },
+              { key: 'status', label: 'Status', get: (f) => f.status, render: (f) => <Status s={f.status} />, width: 190 },
+              { key: 'act', label: '', get: () => '', width: 56, render: (f) => <MoreMenu label={`Actions for ${f.name}`} items={[
+                ...(f.status === 'Needs mapping' ? [{ label: 'Map columns', onClick: () => nav(`/cases/${caseId}/evidence/${f.id}/mapping`) }] : [{ label: 'Data quality', onClick: () => nav(`/cases/${caseId}/evidence/${f.id}/quality`) }]),
+                { label: 'Rows as received', onClick: () => nav(`/cases/${caseId}/evidence/${f.id}/preview`) },
+                { label: 'File and custody', onClick: () => nav(`/cases/${caseId}/evidence/${f.id}`) },
+                ...(canEx(f) ? [{ label: 'Exclude from analysis', onClick: () => setEx(f.id), danger: true }] : []),
+              ]} /> },
             ]} />
           ))}
+          {tab === 'processing' && (
+            <div className="stack">{(pq.data || []).map((p) => (
+              <section key={p.id} className="panel">
+                <div className="panel-head"><h2><span className="mono small muted">{p.id}</span> {p.name}</h2><Status s={p.status} /></div>
+                <Pipeline stages={p.stages} />
+                {p.stages.filter((x) => x.state === 'fail').map((x) => <div key={x.key} className="row" style={{ marginTop: 10 }}><span className="small">{x.label}: {x.detail}</span>{x.href && <LinkButton small to={x.href}>Retry</LinkButton>}</div>)}
+              </section>
+            ))}{d.jobs.length > 0 && <p className="small muted">{d.jobs.length} job{d.jobs.length === 1 ? '' : 's'} running.</p>}</div>
+          )}
           {tab === 'coverage' && <Coverage files={cdr.map((f) => ({ id: f.id, label: `${f.subject || ''} ${f.type} ${f.name}`, days: f.coverage!.days }))} />}
-          {tab === 'queue' && (d.jobs.length === 0 ? <Empty text="No files are being parsed or analysed." /> : <ul className="list-ruled panel">{d.jobs.map((j) => <li key={j.id} className="item"><div className="grow"><div className="t">{j.label}</div><div className="small muted">{j.progress} percent, about {j.minutesLeft || 1} minute{(j.minutesLeft || 1) === 1 ? '' : 's'} left</div></div><Status s={j.status} quiet /></li>)}</ul>)}
-          {tab === 'data' && <SampleFiles />}
+          {cur && <FileDrawer caseId={caseId} f={cur} stages={stagesFor(cur.id)} onClose={() => setOpen(null)} onExclude={() => setEx(cur.id)} canEx={canEx(cur)} />}
+          {samples && <Dialog title="Training samples" wide onClose={() => setSamples(false)} actions={<Button onClick={() => setSamples(false)}>Close</Button>}><SampleFiles /></Dialog>}
           {ex && <Confirm title={`Exclude ${ex} from analysis?`} body={<p>The file stays stored and listed with its hash. Its rows stop counting in every analysis, and verified findings that cite it return to Unverified.</p>} action="Exclude file" reason onClose={() => setEx(null)} onConfirm={async (r) => { await evidence.exclude(caseId, ex, r); qc.invalidateQueries({ queryKey: [caseId] }); }} />}
-        </>
+        </div>
       );
     }}</Load>
   );
@@ -59,15 +118,15 @@ function Coverage({ files }: { files: { id: string; label: string; days: number[
   const W = 900, rowH = 34, left = 240;
   return (
     <div className="panel">
-      <p className="small muted">Days covered by each file, 01-09-2026 to 31-10-2026. Gaps are drawn as empty space, so absence of records is not mistaken for absence of activity.</p>
+      <p className="small muted">Days covered by each file, 01-09-2026 to 31-10-2026. Gaps show as empty space.</p>
       <svg viewBox={`0 0 ${W} ${files.length * rowH + 40}`} width="100%" role="img" aria-label="Coverage by day">
         {files.map((f, i) => {
           const set = new Set(f.days.map((x) => x - start));
           const gaps: number[] = []; for (let k = 0; k < n; k++) if (!set.has(k)) gaps.push(k);
           return <g key={f.id} transform={`translate(0 ${i * rowH + 8})`}>
             <text x={0} y={16} fontSize="13" fontFamily="Inter">{f.id} {f.label.slice(0, 30)}</text>
-            {Array.from({ length: n }, (_, k) => <rect key={k} x={left + k * ((W - left) / n)} y={4} width={(W - left) / n - 1} height={18} fill={set.has(k) ? '#161616' : 'none'} stroke="rgba(22,22,22,.3)" strokeWidth={0.5} />)}
-            {gaps.length > 0 && <text x={W} y={16} textAnchor="end" fontSize="11" fill="#7a1630">{gaps.length} day gap</text>}
+            {Array.from({ length: n }, (_, k) => <rect key={k} x={left + k * ((W - left) / n)} y={4} width={(W - left) / n - 1} height={18} fill={set.has(k) ? 'var(--ink)' : 'none'} stroke="var(--border-strong)" strokeWidth={0.5} />)}
+            {gaps.length > 0 && <text x={W} y={16} textAnchor="end" fontSize="11" fill="var(--accent)">{gaps.length} day gap</text>}
           </g>;
         })}
         <text x={left} y={files.length * rowH + 30} fontSize="12" fontFamily="JetBrains Mono">01-09</text>

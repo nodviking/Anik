@@ -46,7 +46,7 @@ export default function CaseNotes() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Case notes" sub="Observations, calls with operators and instructions from seniors. Type @ and a citation such as @opX_A #214 to cite a row." actions={canWrite && d.mode === 'edit' && <Button kind="primary" icon={<Plus size={18} />} onClick={() => { idRef.current = null; setEditing({ id: null, body: '', cites: [] }); }}>New note</Button>} />
+        <PageHead title="Case notes" sub="Observations, operator calls and instructions. Type @ and a citation to cite a row." actions={canWrite && d.mode === 'edit' && <Button kind="primary" icon={<Plus size={18} />} onClick={() => { idRef.current = null; setEditing({ id: null, body: '', cites: [] }); }}>New note</Button>} />
         {editing && (
           <section className="panel enter" style={{ marginBottom: 24 }}>
             <div className="row-between"><strong>{editing.id ? 'Edit note' : 'New note'}</strong><span>{queued ? <span className="small"><strong>Offline: draft queued, sent when the connection returns.</strong></span> : <Saved show={saved} />}</span></div>

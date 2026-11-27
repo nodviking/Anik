@@ -13,7 +13,7 @@ export default function Backups() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Backups" sub="Encrypted backups on the unit backup device and the state data centre. Never on public cloud storage." actions={<Button kind="primary" disabled={!!busy} onClick={async () => { setBusy('now'); await admin.backupNow(); refresh(); setBusy(null); }}>{busy === 'now' ? 'Backing up' : 'Back up now'}</Button>} />
+        <PageHead title="Backups" sub="Encrypted backups on the unit backup device and the state data centre." actions={<Button kind="primary" disabled={!!busy} onClick={async () => { setBusy('now'); await admin.backupNow(); refresh(); setBusy(null); }}>{busy === 'now' ? 'Backing up' : 'Back up now'}</Button>} />
         {d.stale && <Banner>The last restore test is older than 30 days. Test a restore.</Banner>}
         <section className="panel" style={{ marginBottom: 24 }}><KV rows={[['Last backup', d.last ? fmtDateTime(d.last.at) : 'None'], ['Last restore test', d.lastTest ? fmtDateTime(d.lastTest) : 'Never'], ['Schedule', 'Daily at 02:30, kept 30 days; monthly kept 1 year'], ['Encryption', 'AES-256, keys in the unit vault']]} /></section>
         <Table rows={d.list} rowKey={(b) => b.id} defaultSort={{ key: 'at', dir: 'desc' }} cols={[

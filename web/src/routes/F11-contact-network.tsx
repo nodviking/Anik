@@ -63,13 +63,13 @@ export default function ContactNetwork() {
           {tooMany ? <Banner>{d.nodes.length} numbers exceed the 150 that can be read on screen. Raise the threshold.</Banner> : (
             <div className={cur ? 'with-panel' : ''}>
               <div className="boardcanvas">
-                <svg ref={svg} viewBox="0 0 1000 640" width="100%" role="img" aria-label="Contact network" style={{ background: '#fff' }}
+                <svg ref={svg} viewBox="0 0 1000 640" width="100%" role="img" aria-label="Contact network" style={{ background: 'var(--surface)' }}
                   onMouseMove={(e) => { if (!drag.current) return; const r = svg.current!.getBoundingClientRect(); setMoved((m) => ({ ...m, [drag.current!]: [((e.clientX - r.left) / r.width) * 1000, ((e.clientY - r.top) / r.height) * 640] })); }} onMouseUp={() => (drag.current = null)} onMouseLeave={() => (drag.current = null)}>
-                  {d.edges.map((e, i) => { const [x1, y1] = P(e.from), [x2, y2] = P(e.to); return <g key={i}><line x1={x1} y1={y1} x2={x2} y2={y2} stroke={sel && (e.to === sel || e.from === sel) ? '#7a1630' : 'rgba(22,22,22,.45)'} strokeWidth={0.8 + (e.count / maxE) * 6} /><text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 3} fontSize="10" fontFamily="JetBrains Mono" fill="rgba(22,22,22,.7)">{e.count}</text></g>; })}
+                  {d.edges.map((e, i) => { const [x1, y1] = P(e.from), [x2, y2] = P(e.to); return <g key={i}><line x1={x1} y1={y1} x2={x2} y2={y2} stroke={sel && (e.to === sel || e.from === sel) ? 'var(--accent)' : 'var(--ink-3)'} strokeWidth={0.8 + (e.count / maxE) * 6} /><text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 3} fontSize="10" fontFamily="JetBrains Mono" fill="var(--ink-2)">{e.count}</text></g>; })}
                   {d.nodes.map((n) => { const [x, y] = P(n.id); return <g key={n.id} onMouseDown={() => (drag.current = n.id)} onClick={() => setSel(n.id)} style={{ cursor: 'pointer' }} tabIndex={0} role="button" aria-label={n.kind === 'subject' ? `Subject ${n.label}` : n.label} onKeyDown={(e) => { if (e.key === 'Enter') setSel(n.id); }}>
-                    {n.kind === 'subject' ? <><circle cx={x} cy={y} r={22} fill="#161616" /><text x={x} y={y + 6} textAnchor="middle" fill="#fff" fontSize="18" fontWeight="600" fontFamily="Inter">{n.label}</text></>
-                      : n.kind === 'shared' ? <><circle cx={x} cy={y} r={11} fill="#fff" stroke="#7a1630" strokeWidth={3} /><text x={x} y={y + 24} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono">{n.label}</text></>
-                      : <><circle cx={x} cy={y} r={5} fill="rgba(22,22,22,.4)" />{sel === n.id && <text x={x} y={y - 9} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono">{n.label}</text>}</>}
+                    {n.kind === 'subject' ? <><circle cx={x} cy={y} r={22} fill="var(--ink)" /><text x={x} y={y + 6} textAnchor="middle" fill="var(--surface)" fontSize="18" fontWeight="600" fontFamily="Inter">{n.label}</text></>
+                      : n.kind === 'shared' ? <><circle cx={x} cy={y} r={11} fill="var(--surface)" stroke="var(--accent)" strokeWidth={3} /><text x={x} y={y + 24} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono">{n.label}</text></>
+                      : <><circle cx={x} cy={y} r={5} fill="var(--ink-3)" />{sel === n.id && <text x={x} y={y - 9} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono">{n.label}</text>}</>}
                   </g>; })}
                 </svg>
               </div>

@@ -16,7 +16,7 @@ export default function ImportTowers() {
   const qc = useQueryClient();
   return (
     <>
-      <PageHead title="Import tower list" sub="Import an operator tower list, check its columns and see how it changes reference data before applying." />
+      <PageHead title="Import tower list" sub="Import an operator tower list and see the changes before applying them." />
       <Stepper steps={['Choose file', 'Check columns', 'Review changes', 'Apply']} current={step} maxReached={step} onGo={setStep} />
       {err && <p><strong>{err}</strong></p>}
       {step === 1 && <div className="empty" style={{ padding: 40 }}><p>Choose the tower list received from the operator (CSV or XLSX).</p><input type="file" accept=".csv,.txt,.xlsx" aria-label="Tower list file" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const bytes = new Uint8Array(await f.arrayBuffer()); setFile({ name: f.name, bytes }); try { setPrev(await reference.previewTowers(bytes, f.name)); setStep(2); } catch (x) { setErr((x as Error).message); } }} /><p className="small muted" style={{ marginTop: 8 }}>Sample: cell_tower_list.csv from the training case (Evidence, Data tab).</p></div>}

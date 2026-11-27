@@ -67,11 +67,19 @@ export const ROUTES: RouteDef[] = [
   { id: 'F9', title: 'Patterns and anomalies', path: '/cases/:caseId/analysis/patterns', roles: IAS_R, layout: 'case', nav: 'patterns', file: 'F9-patterns' },
   { id: 'F10', title: 'Tower in case', path: '/cases/:caseId/analysis/towers/:cellId', roles: IAS_R, layout: 'case', nav: 'location', file: 'F10-tower-in-case' },
   { id: 'F11', title: 'Contact network', path: '/cases/:caseId/network', roles: IAS_R, layout: 'case', nav: 'network', file: 'F11-contact-network' },
+  { id: 'F12', title: 'CGNAT resolver', path: '/cases/:caseId/analysis/cgnat', roles: IAS_R, layout: 'case', file: 'F12-cgnat-resolver' },
+  { id: 'F13', title: 'Co-travel and convoy', path: '/cases/:caseId/analysis/cotravel', roles: IAS_R, layout: 'case', file: 'F13-co-travel' },
+  { id: 'F14', title: 'Silent handover', path: '/cases/:caseId/analysis/handover', roles: IAS_R, layout: 'case', file: 'F14-silent-handover' },
+  { id: 'F15', title: 'Dark calls', path: '/cases/:caseId/analysis/darkcalls', roles: IAS_R, layout: 'case', file: 'F15-dark-calls' },
+  { id: 'F16', title: 'Lead Hunter', path: '/cases/:caseId/analysis/leads', roles: IAS_R, layout: 'case', file: 'F16-lead-hunter' },
+  { id: 'F17', title: 'Calls between subjects', path: '/cases/:caseId/analysis/direct', roles: IAS_R, layout: 'case', file: 'F17-calls-between' },
+  { id: 'F18', title: 'Night activity', path: '/cases/:caseId/analysis/night', roles: IAS_R, layout: 'case', file: 'F18-night-activity' },
 
   { id: 'G1', title: 'Assistant: new conversation', path: '/cases/:caseId/assistant', roles: ['IO', 'AN', 'SV'], layout: 'case', nav: 'assistant', file: 'G1-assistant-new' },
   { id: 'G2', title: 'Assistant conversation', path: '/cases/:caseId/assistant/:threadId', roles: IAS_R, layout: 'case', nav: 'assistant', file: 'G2-assistant-conversation' },
   { id: 'G3', title: 'Answer evidence view', path: '/cases/:caseId/assistant/:threadId/answers/:answerId', roles: IAS_RA, layout: 'case', nav: 'assistant', file: 'G3-answer-evidence' },
 
+  { id: 'H0', title: 'All boards', path: '/boards', roles: IAS_R, layout: 'global', file: 'H0-all-boards' },
   { id: 'H1', title: 'Boards', path: '/cases/:caseId/boards', roles: IAS_R, layout: 'case', nav: 'boards', file: 'H1-boards' },
   { id: 'H2', title: 'Board editor', path: '/cases/:caseId/boards/:boardId', roles: IAS_R, layout: 'case', nav: 'boards', file: 'H2-board-editor' },
   { id: 'H3', title: 'Board versions', path: '/cases/:caseId/boards/:boardId/versions', roles: IAS_R, layout: 'case', nav: 'boards', file: 'H3-board-versions' },
@@ -79,6 +87,8 @@ export const ROUTES: RouteDef[] = [
 
   { id: 'I1', title: 'Findings', path: '/cases/:caseId/findings', roles: IAS_R, layout: 'case', nav: 'findings', file: 'I1-findings' },
   { id: 'I2', title: 'Finding detail and verification', path: '/cases/:caseId/findings/:findingId', roles: IAS_R, layout: 'case', nav: 'findings', file: 'I2-finding-detail' },
+  { id: 'I8', title: 'Courtroom storyboard', path: '/cases/:caseId/storyboard', roles: IAS_R, layout: 'case', file: 'I8-storyboard' },
+  { id: 'I9', title: 'Section 63 pack', path: '/cases/:caseId/section63', roles: ['IO', 'SV'], layout: 'case', file: 'I9-section63' },
   { id: 'I3', title: 'Reports', path: '/cases/:caseId/reports', roles: IAS_R, layout: 'case', nav: 'reports', file: 'I3-reports' },
   { id: 'I4', title: 'New report', path: '/cases/:caseId/reports/new', roles: ['IO', 'AN'], layout: 'case', nav: 'reports', file: 'I4-new-report' },
   { id: 'I5', title: 'Report editor', path: '/cases/:caseId/reports/:reportId', roles: IAS_R, layout: 'case', nav: 'reports', file: 'I5-report-editor' },

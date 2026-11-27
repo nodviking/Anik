@@ -3,8 +3,8 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, extname } from 'path';
 
-const roots = ['src', 'tools', 'public', 'index.html', '../docs/visual-notes.md', '../README.md'];
-const exts = new Set(['.ts', '.tsx', '.css', '.html', '.md', '.mjs', '.json', '.geojson']);
+const roots = ['src', 'tools', 'public', 'index.html', '../docs', '../README.md', '../PROGRESS.md', '../BUGS.md', '../MORNING.md', '../backend/app', '../ops'];
+const exts = new Set(['.ts', '.tsx', '.css', '.html', '.md', '.mjs', '.json', '.geojson', '.py', '.yml', '.yaml', '.sh']);
 const files = [];
 const walk = (p) => {
   let st; try { st = statSync(p); } catch { return; }
@@ -18,9 +18,14 @@ const checks = [
   { name: 'emoji', re: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u },
   { name: 'exclamation mark in interface text', re: /[A-Za-z]!(?=\s+[A-Z]|['"`<]|$)/, only: /\.tsx$/ },
   { name: 'marketing voice', re: /\b(unlock (your|the power|insights)|supercharge|seamless|revolutioni[sz]e|ai-powered|let's get started|welcome back)\b/i, skip: /lint-copy/ },
-  { name: 'guilt language in UI', re: /['"`>][^'"`<]*\b(prime suspect|kingpin|mastermind|culprit)\b[^'"`<]*['"`<]/i, only: /routes\/|components\//, allow: /not|never|cannot|no ranking|calls a person|Who is the mastermind|culprit\|/i },
+  { name: 'hex colour outside tokens.css', re: /(?<![&\w])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/, only: /\.(tsx?|css)$/, skip: /tokens\.css$|lint-copy|\.test\.ts$/, test: (l) => [...l.matchAll(/(?<![&\w])#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/g)].some((m) => /[a-fA-F]/.test(m[1]) || m[1].length !== 3 || m[1] === '000') },
+  { name: 'raw rgb colour outside tokens.css', re: /rgba?\(\s*\d/, only: /\.(tsx?|css)$/, skip: /tokens\.css$|lint-copy/ },
+  { name: 'old maroon accent', re: /7a1630|6b1426|5c0f23|maroon/i, skip: /lint-copy|visual-notes/ },
+  { name: 'guilt language in UI', re: /['"`>][^'"`<]*\b(prime suspect|kingpin|mastermind|culprit|guilty|criminal)\b[^'"`<]*['"`<]/i, only: /routes\/|components\//, allow: /not|never|cannot|no ranking|calls a person|Who is the mastermind|culprit\|/i },
 ];
 // Conditional "if ... then" within one sentence of a string literal.
+// Page subtitles: one line, at most 90 characters (only plain string literals are measurable).
+const subRe = /<PageHead[^>]*\bsub=(?:"([^"]*)"|\{'([^']*)'\}|\{`([^`$]*)`\})/;
 const cond = /(['"`])(?:(?!\1).)*\bif\b[^.'"`]*\bthen\b(?:(?!\1).)*\1/i;
 
 let fails = 0;
@@ -30,8 +35,11 @@ for (const f of files) {
     for (const c of checks) {
       if (c.only && !c.only.test(f)) continue;
       if (c.skip && c.skip.test(f)) continue;
-      if (c.re.test(l) && !(c.allow && c.allow.test(l))) { fails++; console.log(`${f}:${i + 1}  ${c.name}: ${l.trim().slice(0, 140)}`); }
+      if (c.re.test(l) && (!c.test || c.test(l)) && !(c.allow && c.allow.test(l))) { fails++; console.log(`${f}:${i + 1}  ${c.name}: ${l.trim().slice(0, 140)}`); }
     }
+    const sm = /\.tsx$/.test(f) && l.match(subRe);
+    if (sm) { const txt = sm[1] ?? sm[2] ?? sm[3] ?? ''; if (txt.length > 90) { fails++; console.log(`${f}:${i + 1}  page subtitle over 90 characters (${txt.length}): ${txt.slice(0, 100)}`); } }
+    if (/^\s*['"][\w.]+['"]:\s*['"]If /.test(l) && /i18n|copy/.test(f)) { fails++; console.log(`${f}:${i + 1}  UI string starting with "If": ${l.trim().slice(0, 140)}`); }
     if (cond.test(l) && !/lint-copy/.test(f)) { fails++; console.log(`${f}:${i + 1}  conditional if...then: ${l.trim().slice(0, 140)}`); }
   });
 }

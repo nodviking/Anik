@@ -18,6 +18,7 @@ export default function Inbox() {
   const list = q.data?.list || [];
   const cur = list.find((n) => n.id === sel);
   const open = async (id: string) => { setSel(id); await inbox.read(id); qc.invalidateQueries({ queryKey: ['inbox-count'] }); qc.invalidateQueries({ queryKey: ['inbox', filter] }); };
+  useEffect(() => { if (!sel && list.length) { const first = list.find((n) => !n.read) || list[0]; open(first.id); } }, [list.length, filter]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === 'INPUT') return;
@@ -30,26 +31,26 @@ export default function Inbox() {
   });
   return (
     <>
-      <PageHead eyebrow="Inbox" title="Inbox" sub="Every notification with its reason and one action. Kept for 180 days." actions={<><Link to="/account/preferences#notifications" className="btn plain">Notification settings</Link><Button kind="primary" disabled={!list.some((n) => !n.read)} onClick={() => setConfirm(true)}>Mark all as read</Button></>} />
+      <PageHead eyebrow="Inbox" title="Inbox" sub="Every notification with its reason and one action. Kept for 180 days." actions={<><Link to="/account/preferences#notifications" className="btn plain">Notification settings</Link><Button disabled={!list.some((n) => !n.read)} onClick={() => setConfirm(true)}>Mark all as read</Button></>} />
       <Load q={q}>{(d) => (
         <>
           <Tabs active={filter} items={CATS.filter((c) => c === 'all' || c === 'unread' || d.counts[c]).map((c) => ({ key: c, label: c === 'all' ? 'All' : c === 'unread' ? 'Unread' : c, count: d.counts[c] || 0, to: `/inbox?filter=${c}` }))} />
           {d.list.length === 0 ? <Empty text="Your inbox is empty." action={<Link to="/account/preferences#notifications">Notification settings</Link>} /> : (
             <div className="splitlist">
-              <div className="l" role="list">{d.list.map((n) => (
+              <div style={{ display: 'flex', flexDirection: 'column', borderRight: '1px solid var(--border)' }}><div className="l" role="list" style={{ borderRight: 0, flex: 1 }}>{d.list.map((n) => (
                 <button key={n.id} role="listitem" className={`inboxrow ${n.read ? '' : 'unread'} ${sel === n.id ? 'sel' : ''}`} onClick={() => open(n.id)}>
                   <div className="t">{n.text.replace(/\+91\s?\d{5}\s?\d{5}/g, 'a number')}</div>
                   <div className="small muted">{n.caseId || n.category} · <span title={fmtDateTime(n.at)}>{relTime(n.at)}</span>{n.pinnedUntilResolved && ' · stays until resolved'}</div>
                 </button>
-              ))}</div>
+              ))}</div><div className="foot"><span className="kbd">J</span> <span className="kbd">K</span> move · <span className="kbd">Enter</span> opens the action</div></div>
               <div className="r">
-                {!cur ? <p className="muted">Choose a notification to read it here. J and K move between items; Enter opens the action.</p> : (
+                {!cur ? <p className="muted">Choose a notification.</p> : (
                   <div className="enter stack">
-                    <div className="label">{cur.category}{cur.caseId ? ` · ${cur.caseId}` : ''}</div>
+                    <div className="eyebrow">{cur.category}{cur.caseId ? ` · ${cur.caseId}` : ''}</div>
                     <h2 style={{ fontSize: 20 }}>{cur.text}</h2>
                     <div className="small muted">{fmtDateTime(cur.at)}</div>
                     {cur.detail && <p>{cur.detail}</p>}
-                    <Button kind="primary" onClick={() => { inbox.act(cur.id); nav(cur.href); }}>{cur.action}</Button>
+                    <div><Button kind="primary" className="main" onClick={() => { inbox.act(cur.id); nav(cur.href); }}>{cur.action}</Button></div>
                   </div>
                 )}
               </div>

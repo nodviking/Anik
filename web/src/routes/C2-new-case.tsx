@@ -4,17 +4,21 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { cases, officerName } from '../lib/api';
 import { Button, Dialog, Field, PageHead, ReqNote, Saved, Stepper, useSaved } from '../components/ui';
+import { SeverityInputsForm } from '../components/SeverityForm';
+import { severity } from '../lib/api';
+import type { Severity, SeverityInputs } from '../server/types';
 import { db, getCase } from '../server/store';
 import { useSession } from '../shells/session';
 import { fromInputDateTime, toE164, fmtMsisdn, nowIst, toInputDate } from '../lib/format';
 import type { CaseRole, Member } from '../server/types';
 
-const STEPS = ['Case details', 'Legal authority', 'Team', 'Playbook'];
+const STEPS = ['Case details', 'Legal authority', 'Team', 'Playbook', 'Severity'];
 const HEADS = ['Online financial fraud', 'Extortion', 'Sextortion', 'Identity theft', 'Other'];
 const HELP: Record<number, [string, string][]> = {
   1: [['Title', 'A short name officers will recognise, for example "Online investment fraud, Jaipur". It appears on every page header and export.'], ['Crime head', 'Follows the state classification.'], ['Complainant reference', 'The complaint number only. Victim personal data is not needed. SOP 4.2.']],
   2: [['Requisition reference and date', 'Printed on every export and certificate draft. SOP 6.1 requires the authority to be recorded before any file is received.'], ['Scope', 'Numbers, period and record types. The assistant warns when a question goes outside the scope.'], ['Purpose confirmation', 'Recorded with your name and time.']],
   3: [['Team', 'Being in the same unit does not give access to a case. Add only officers who need to know.']],
+  5: [['Severity', 'Suggested from the facts you enter, with reasons. You choose the level.']],
   4: [['Playbook', 'Adds standard tasks, prepared questions and thresholds. You can apply one later from Playbooks.']],
 };
 
@@ -23,7 +27,7 @@ export default function NewCase() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const s = useSession()!;
-  const step = Math.min(4, Math.max(1, +(sp.get('step') || 1)));
+  const step = Math.min(5, Math.max(1, +(sp.get('step') || 1)));
   const draftId = sp.get('id') || undefined;
   const existing = draftId ? getCase(draftId) : undefined;
   const auth0 = draftId ? db.authorities.find((a) => a.caseId === draftId) : undefined;
@@ -37,6 +41,9 @@ export default function NewCase() {
   const [saved, flash] = useSaved();
   const [dup, setDup] = useState<{ id: string } | null>(null);
   const [dupReason, setDupReason] = useState('');
+  const [sevIn, setSevIn] = useState<SeverityInputs>(existing?.severityInputs || {});
+  const [sev, setSev] = useState<Severity>(existing?.severity || 'S3');
+  const [sevReason, setSevReason] = useState('');
   useEffect(() => { setMax((m) => Math.max(m, step)); }, [step]);
 
   const validate = (n: number) => {
@@ -70,19 +77,19 @@ export default function NewCase() {
   };
   const go = async (n: number) => { if (n < step || (await save(step, n))) { setSp({ ...(draftId ? { id: draftId } : {}), step: String(n) }); } };
   const create = async () => {
-    const k = await save(4, 4);
+    const k = await save(5, 5);
     if (!k) return;
-    try { await cases.create(k.id, confirmed, dupReason || undefined); qc.invalidateQueries(); nav(`/cases/${k.id}`); }
+    try { await cases.create(k.id, confirmed, dupReason || undefined); await severity.set(k.id, sev, sevReason.trim() || 'Set when the case was created', sevIn); qc.invalidateQueries(); nav(`/cases/${k.id}`); }
     catch (e) { setErrs({ create: (e as Error).message }); }
   };
   const others = db.officers.filter((o) => o.postings.some((p) => p.unitId === s.unitId && !p.roles.includes('AD') && !p.roles.includes('AU')) && !members.some((m) => m.officerId === o.id));
   const E = (k: string) => errs[k];
   return (
     <>
-      <PageHead title="New case" sub={<>Fill it from the FIR copy in hand. The case number is assigned by the system and cannot be edited later.{draftId && <> Draft <span className="mono">{draftId}</span></>}<Saved show={saved} /></>} actions={<><Button onClick={async () => { if (await save(step)) nav('/dashboard'); }}>Save and finish later</Button>{step === 4 && <Button kind="primary" onClick={create}>Create case</Button>}</>} />
+      <PageHead eyebrow={`Step ${step} of 5 · ${STEPS[step - 1]}`} title="New case" sub={<>Fill it from the FIR copy. The system assigns the case number.{draftId && <> Draft <span className="mono">{draftId}</span></>}<Saved show={saved} /></>} actions={<><Button onClick={async () => { if (await save(step)) nav('/dashboard'); }}>Save and finish later</Button>{step === 5 && <Button kind="primary" onClick={create}>Create case</Button>}</>} />
       <Stepper steps={STEPS} current={step} maxReached={max} onGo={go} />
       <div className="grid">
-        <div className="span-8 panel enter" key={step}>
+        <div className="span-12 form1 enter" key={step} style={{ maxWidth: 640 }}>
           <ReqNote />
           {step === 1 && <>
             <Field label="Title" required id="title" error={E('title')}><input id="title" className={`input ${E('title') ? 'invalid' : ''}`} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Online investment fraud, Jaipur" /></Field>
@@ -125,17 +132,16 @@ export default function NewCase() {
             <div className="radio-cards">
               {[...db.playbooks.filter((p) => p.status === 'Approved'), null].map((p) => <label key={p?.id || 'none'} className={playbook === (p?.id || '') ? 'on' : ''}><input type="radio" checked={playbook === (p?.id || '')} onChange={() => setPlaybook(p?.id || '')} /><span><strong>{p ? `${p.title}, version ${p.version}` : 'No playbook'}</strong><br /><span className="small muted">{p ? `${p.tasks.length} tasks, ${p.questions.length} prepared questions` : 'Add tasks yourself.'}</span></span></label>)}
             </div>
+          </>}
+          {step === 5 && <>
+            <SeverityInputsForm caseId={draftId} inputs={sevIn} setInputs={setSevIn} level={sev} setLevel={setSev} reason={sevReason} setReason={setSevReason} />
             {errs.create && <p style={{ marginTop: 12 }}><strong>{errs.create}</strong></p>}
           </>}
           <div className="row-between" style={{ marginTop: 24 }}>
             {step > 1 ? <Button onClick={() => go(step - 1)}>Back to {STEPS[step - 2]}</Button> : <span />}
-            {step < 4 ? <Button kind="primary" onClick={() => go(step + 1)}>Save and continue to {STEPS[step]}</Button> : <Button kind="primary" onClick={create}>Create case</Button>}
+            {step < 5 ? <Button kind="primary" className="main" onClick={() => go(step + 1)}>Save and continue</Button> : <Button kind="primary" className="main" onClick={create}>Create case</Button>}
           </div>
         </div>
-        <aside className="span-4 panel" aria-label="Help for this step">
-          <div className="label" style={{ marginBottom: 8 }}>Step {step}: {STEPS[step - 1]}</div>
-          {HELP[step].map(([h, p]) => <div key={h} style={{ marginBottom: 12 }}><strong>{h}</strong><p className="small">{p}</p></div>)}
-        </aside>
       </div>
       {dup && <Dialog title={`A case with FIR ${f.fir} exists (${dup.id}). Continue?`} onClose={() => setDup(null)} actions={<><Button onClick={() => nav(`/cases/${dup.id}`)}>Open {dup.id} instead</Button><Button kind="primary" disabled={!dupReason.trim()} onClick={async () => { setDup(null); await save(1, 2); }}>Continue for a separate investigation</Button></>}>
         <p>Open the existing case, or continue for a separate investigation with a reason.</p>

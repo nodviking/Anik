@@ -16,7 +16,7 @@ export default function AuditVerify() {
       const last = d.runs[0];
       return (
         <>
-          <PageHead title="Audit chain verification" sub="Prove that the audit log has not been altered by recomputing the hash chain. An automatic daily run covers the last day." />
+          <PageHead title="Audit chain verification" sub="Recompute the hash chain to prove the audit log has not been altered." />
           {last && !last.ok && <Banner>Break found at entry {last.breakAt}. The supervisor and the state security cell were alerted; administrator changes are locked until reviewed.</Banner>}
           <section className="panel" style={{ marginBottom: 24 }}>
             <div className="row"><Field label="From entry" id="vf"><input id="vf" className="input mono" style={{ width: 120 }} value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ''))} /></Field><Field label={`To entry (latest ${d.total})`} id="vt"><input id="vt" className="input mono" style={{ width: 120 }} value={to || String(d.total)} onChange={(e) => setTo(e.target.value.replace(/\D/g, ''))} /></Field>

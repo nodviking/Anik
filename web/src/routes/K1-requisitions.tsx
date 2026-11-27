@@ -13,7 +13,7 @@ export default function Requisitions() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title="Requisitions" sub="Requests for records sent to operators and platforms: what was asked, when, under which authority, and whether data arrived." actions={d.isIo && <LinkButton kind="primary" to="/requisitions/new" icon={<Plus size={18} />}>New requisition</LinkButton>} />
+        <PageHead title="Requisitions" sub="Requests sent to operators and platforms, under which authority, and their replies." actions={d.isIo && <LinkButton kind="primary" to="/requisitions/new" icon={<Plus size={18} />}>New requisition</LinkButton>} />
         <Tabs active={status} items={[['all', 'All'], ['overdue', 'Overdue'], ['awaiting', 'Awaiting reply'], ['draft', 'Drafts'], ['closed', 'Closed']].map(([k, l]) => ({ key: k, label: l, count: d.counts[k] || 0, to: `?status=${k}` }))} />
         <Table rows={d.list} rowKey={(x) => x.r.id} onRow={(x) => nav(`/requisitions/${x.r.id}`)} defaultSort={{ key: 'due', dir: 'asc' }} cols={[
           { key: 'id', label: 'Requisition', get: (x) => x.r.id, mono: true }, { key: 'case', label: 'Case', get: (x) => x.r.caseId, mono: true },

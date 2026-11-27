@@ -67,7 +67,7 @@ function Detail({ caseId, findingId }: { caseId: string; findingId: string }) {
             {f.checklist && <section className="span-12 panel"><h2 style={{ marginBottom: 8 }}>Checklist recorded</h2><ul>{CHECKS.map((c) => <li key={c}>{c}</li>)}</ul></section>}
             <section className="span-12"><h2 style={{ fontSize: 20, margin: '8px 0 12px' }}>Cited rows ({f.citations.length})</h2>
               <Table rows={d.rows} rowKey={(x) => x.ct.fileId + x.ct.row} onRow={(x) => nav(`/cases/${caseId}/evidence/${x.ct.fileId}/preview?row=${x.ct.row}`)} defaultSort={{ key: 't', dir: 'asc' }} cols={[
-                { key: 'c', label: 'Citation', get: (x) => x.ct.row, render: (x) => <span className="cite">{citeName(x.ct.fileId)} #{x.ct.row}</span> },
+                { key: 'c', label: 'Citation', get: (x) => x.ct.row, render: (x) => <span className="cite" title={citeName(x.ct.fileId)}>{x.ct.fileId} : {x.ct.row}</span> },
                 { key: 't', label: 'Time (IST)', get: (x) => x.r?.start_ts || x.s?.start_ts || 0, render: (x) => <span className="mono small">{fmtDateTime(x.r?.start_ts || x.s?.start_ts, true)}</span> },
                 { key: 'w', label: 'Record', get: (x) => x.r?.subject || '', render: (x) => x.r ? `${x.r.subject} ${x.r.call_type} ${fmtMsisdn(x.r.b_party)} ${fmtDuration(x.r.duration_s)}` : `${x.s?.public_ip}:${x.s?.public_port}` },
                 { key: 'o', label: 'Original row', get: (x) => (x.r || x.s)?.row_text || '', render: (x) => <span className="mono small">{(x.r || x.s)?.row_text}</span> },
