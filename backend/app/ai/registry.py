@@ -17,7 +17,7 @@ from typing import Any
 import polars as pl
 from pydantic import BaseModel, Field
 
-from ..analytics import cgnat, movement, ps03_tools
+from ..analytics import cgnat, movement, ps03, ps03_tools
 from ..analytics.frames import CaseFrames, load_case
 from ..auth.permissions import Officer, allowed
 
@@ -129,6 +129,10 @@ PS03_TOOLS = [
     Tool("colocation", "Occasions when two subjects were served by the same tower close in time.", NoIn, "analysis.run", 0, None, "subjects: two of S1 to S6"),
     Tool("direct_links", "Calls between subjects themselves (who called whom among the subjects).", NoIn, "analysis.run", 0, None),
     Tool("case_summary", "Summary of the case data: files, records, period and subjects.", NoIn, "case.read", 0, None),
+    Tool("co_travel", "Numbers seen at two or more of the same tower dump sites as a subject, each time within 15 minutes (travelling together, same route, saath).", NoIn, "analysis.run", 100, lambda p: ps03.co_travel()),
+    Tool("silent_handover", "A number stops and a new number starts on the same handset (phone switched, new SIM, band).", NoIn, "analysis.run", 50, lambda p: ps03.silent_handover()),
+    Tool("dark_calls", "Possible internet calls in voice gaps. Needs IPDR; none was received for this case.", NoIn, "analysis.run", 10, lambda p: ps03.NEEDS_IPDR),
+    Tool("resolve_cgnat", "Resolve a platform login line to a subscriber. Needs IPDR; none was received for this case.", CgnatIn, "analysis.run", 10, lambda p: ps03.NEEDS_IPDR, "raw_text: the question text"),
 ]
 
 REGISTRY: dict[str, dict[str, Tool]] = {FIXTURE: {t.name: t for t in FIXTURE_TOOLS}, PS03: {t.name: t for t in PS03_TOOLS}}

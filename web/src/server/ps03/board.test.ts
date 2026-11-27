@@ -74,3 +74,16 @@ describe('board tidy layouts and links', async () => {
     expect(f.size).toBe(1 + st.lines.filter((l) => l.from === s1.id || l.to === s1.id).length);
   });
 });
+
+describe('privacy', () => {
+  it('Lead Hunter unmasks 8107354926 once, with an audit event', async () => {
+    const { recordUnmasking } = await import('../api4');
+    const X = await import('../analytics2');
+    const text = X.leadHunter(K).map((l) => `${l.title} ${l.reason}`).join(' ');
+    recordUnmasking(K, text, 'Lead Hunter');
+    recordUnmasking(K, text, 'Lead Hunter');
+    const ev = db.audit.filter((e) => e.event === 'privacy.number.unmasked' && e.caseId === K);
+    expect(ev.map((e) => e.object)).toContain('+918107354926');
+    expect(ev.filter((e) => e.object === '+918107354926').length).toBe(1);
+  });
+});
