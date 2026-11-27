@@ -22,8 +22,8 @@ export default function CallsBetween() {
               { key: 'pair', label: 'Pair', get: (r) => r.a + r.b, render: (r) => <strong>{r.a} and {r.b}</strong> },
               { key: 'count', label: 'Contacts', num: true, bar: true, get: (r) => r.count },
               { key: 'ab', label: 'First to second', num: true, get: (r) => r.aToB }, { key: 'ba', label: 'Second to first', num: true, get: (r) => r.bToA },
-              { key: 'first', label: 'First', get: (r) => r.records[0]?.start_ts || 0, render: (r) => <span className="mono small">{fmtDate(r.records[0]?.start_ts)}</span> },
-              { key: 'last', label: 'Last', get: (r) => r.records[r.records.length - 1]?.start_ts || 0, render: (r) => <span className="mono small">{fmtDate(r.records[r.records.length - 1]?.start_ts)}</span> },
+              { key: 'first', label: 'First', get: (r) => r.records[0]?.start_ts || 0, render: (r) => <span className="nowrap small">{fmtDate(r.records[0]?.start_ts)}</span> },
+              { key: 'last', label: 'Last', get: (r) => r.records[r.records.length - 1]?.start_ts || 0, render: (r) => <span className="nowrap small">{fmtDate(r.records[r.records.length - 1]?.start_ts)}</span> },
               { key: 'src', label: 'Sources', get: () => 0, render: (r) => <Cites cites={citesOf(r.records)} title={`${r.a} and ${r.b}`} max={2} /> },
             ]} />
             <ResultActions caseId={caseId} title={`${top.a} and ${top.b} direct contact`} lines={[`${top.count} direct contacts`]} cites={citesOf(top.records)} ask={`How often did ${top.a} and ${top.b} call each other?`} statement={`${top.a} and ${top.b} were in direct contact ${top.count} times.`} />

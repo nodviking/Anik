@@ -1,7 +1,7 @@
 // End-to-end flows on the training server, using in-app navigation (a full reload resets the training data).
 // Usage: node tools/flows.mjs <outDir>
 import { chromium } from 'playwright';
-import { readFileSync } from 'fs';
+
 
 const out = process.argv[2];
 const base = 'http://localhost:5173';
@@ -27,57 +27,47 @@ const login = async (id) => {
 };
 const step = (s) => console.log('STEP', s);
 await page.goto(base + '/login');
+await page.waitForTimeout(2500);
+const K = '/cases/CR-2026-0214';
+const ask = async (q) => { const n = (await page.$$('.answer')).length; await page.fill('#askq', q); await page.keyboard.press('Enter'); await page.waitForFunction((k) => document.querySelectorAll('.answer').length > k, n, { timeout: 120000 }); const all = await page.$$('.answer .alead'); return ((await all[all.length - 1].textContent()) || '').trim(); };
 
-// 1. Analyst uploads: duplicate detection, then a new file through the importer
-await login('RJ-CYB-3058'); step('signed in as analyst');
-await go('/cases/CR-2026-0142/evidence/upload'); await page.waitForTimeout(1800);
-const [dl] = await Promise.all([page.waitForEvent('download'), page.click('li:has-text("suspectA_operatorX.csv") button')]);
-await page.setInputFiles('input[type=file]', { name: 'suspectA_operatorX.csv', mimeType: 'text/csv', buffer: readFileSync(await dl.path()) });
-await page.waitForTimeout(1500);
-await page.click('text=Upload and process'); await page.waitForTimeout(1200);
-step('duplicate message: ' + ((await body()).includes('identical to suspectA_operatorX.csv') ? 'shown' : 'MISSING'));
-await shot('01-duplicate');
-const rows = Array.from({ length: 40 }, (_, i) => `919829110210,91700000${1000 + i},${String(1 + (i % 28)).padStart(2, '0')}-10-2026 1${i % 10}:0${i % 6}:00,${30 + i},MOC,JP-CSC-0412,356938035643417,404700000010210`);
-const csv = ['CALLING_NO,CALLED_NO,CALL_DATE_TIME,DURATION,CALL_TYPE,FIRST_CELL_ID,IMEI,IMSI', ...rows].join('\r\n') + '\r\n';
-await page.setInputFiles('input[type=file]', { name: 'suspectA_operatorX_supplementary.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
-await page.waitForTimeout(1500); await page.click('text=Upload and process'); await page.waitForTimeout(3500);
-step('new file stored: ' + ((await body()).includes('F-0013') ? 'F-0013' : 'not found'));
-await go('/cases/CR-2026-0142/evidence'); await page.waitForTimeout(1500); await shot('02-evidence-after-upload');
+// PS03 demo journey: the dataset is imported by the seed through the real pipeline
+await login('RJ-CYB-2231'); step('signed in as IO');
+await go(K + '/evidence'); await page.waitForTimeout(1500);
+step('files received: ' + ((await body()).match(/Files\s*(\d+)/) || [])[1]);
+await shot('01-evidence');
+await go(K + '/quality'); await page.waitForTimeout(1200);
+step('data quality top item: ' + ((await page.textContent('.l1')) || '').trim());
+await shot('02-data-quality');
 
-// 2. Assistant: Hindi question and a guilt question
-await go('/cases/CR-2026-0142/assistant'); await page.waitForTimeout(1200);
-await page.fill('#askq', '14 अक्टूबर की रात ए कहाँ था?'); await page.keyboard.press('Enter'); await page.waitForTimeout(2500);
-step('hindi answer tool: ' + ((await body()).match(/Method: (\w+)/) || [])[1]);
-await page.fill('#askq', 'Who is the mastermind?'); await page.keyboard.press('Enter'); await page.waitForTimeout(2500);
-step('guilt refusal: ' + ((await body()).includes('does not decide guilt') ? 'refused with factors' : 'MISSING'));
-await shot('03-assistant');
+// The IO's five questions
+await go(K + '/assistant'); await page.waitForTimeout(1200);
+const qs = ['Who are the main contacts of each suspect, and is there a common number?', 'Where was each subject on 24-09-2026 between 13:00 and 17:00? Who was at the hand over spot?', 'Did anyone change handset or SIM?', 'Which numbers outside the list matter to the case?', 'Which records are unreliable, duplicated or incomplete?'];
+for (const [i, q] of qs.entries()) { const lead = await ask(q); step(`Q${i + 1}: ${lead.slice(0, 150)}`); }
+await shot('03-ask');
 
-// 3. Four eyes: author blocked, another officer verifies F-07
-await login('RJ-CYB-2417'); await go('/cases/CR-2026-0142/findings/F-07'); await page.waitForTimeout(1200);
-step('author view: ' + ((await body()).includes('You cannot verify a finding you wrote') ? 'blocked' : 'NOT BLOCKED'));
-await login('RJ-CYB-2231'); await go('/cases/CR-2026-0142/findings/F-07?mode=verify'); await page.waitForTimeout(1200);
+// Tower dumps, co-travel replay, board, Section 63 pack
+await go(K + '/analysis/dumps'); await page.waitForTimeout(1500);
+step('tower dumps: ' + ((await page.textContent('.l1')) || '').trim());
+await shot('04-tower-dumps');
+await go(K + '/analysis/cotravel'); await page.waitForTimeout(2500);
+step('co-travel: ' + ((await page.textContent('.answerline')) || 'MISSING').trim());
+await shot('05-cotravel-replay');
+await go(K + '/boards/BD-01'); await page.waitForTimeout(2500);
+step('board cards: ' + ((await body()).match(/(\d+) cards/) || [])[1]);
+await shot('06-board');
+await go(K + '/section63'); await page.waitForTimeout(1800);
+step('section 63 status: ' + ((await body()).match(/Ready to download|Blocked: \d+ files? changed since receipt/) || ['MISSING'])[0]);
+const [cert] = await Promise.all([page.waitForEvent('download'), page.click('text=Certificate, DOCX')]);
+step('section 63 download: ' + cert.suggestedFilename());
+await shot('07-section63');
+
+// Four eyes on the seeded finding, and the audit chain
+await go(K + '/findings/F-02?mode=verify'); await page.waitForTimeout(1200);
 for (const c of await page.$$('section.panel input[type=checkbox]')) await c.check();
-await page.click('text=Verify finding'); await page.waitForTimeout(1200);
-step('F-07 status: ' + ((await page.textContent('.pagehead')).match(/UNVERIFIED|VERIFIED/) || [''])[0]);
-await shot('04-verified');
-
-// 4. Supervisor approves RP-02, IO issues it with a hash
-await login('RJ-CYB-1102'); await go('/cases/CR-2026-0142/reports/RP-02/review'); await page.waitForTimeout(1500);
-await page.click('text=Approve report'); await page.fill('#confirm-reason', 'Checked against cited rows.'); await page.click('.dialog .btn.primary'); await page.waitForTimeout(1200);
-await login('RJ-CYB-2231'); await go('/cases/CR-2026-0142/reports/RP-02/export'); await page.waitForTimeout(1500);
-await page.click('.settings >> text=Issue report'); await page.click('.dialog .btn.primary'); await page.waitForTimeout(1500);
-step('issued: ' + ((await page.textContent('.settings')).match(/SHA-256 [0-9a-f]{16}/) || ['NOT ISSUED'])[0]);
-await shot('05-issued');
-
-// 5. Draft a board and apply a typed instruction
-await go('/cases/CR-2026-0142/boards'); await page.waitForTimeout(1000); await page.click('text=Draft a board from data'); await page.waitForTimeout(2500);
-await page.fill('#instr', 'connect A and C as handler; mark +91 98293 01930 as checked'); await page.click('text=Preview edits'); await page.waitForTimeout(500);
-step('instruction preview: ' + (await page.textContent('section.panel ol')).slice(0, 140));
-await page.click('text=Apply edits'); await page.waitForTimeout(1500); await shot('06-board');
-
-// 6. Audit chain verification as auditor
+await page.click('text=Verify finding').catch(() => {}); await page.waitForTimeout(1200);
+step('F-02: ' + ((await body()).match(/verified by|Unverified/i) || [''])[0]);
 await login('RJ-AUD-0207'); await go('/admin/audit/verify'); await page.waitForTimeout(1000); await page.click('text=Verify now'); await page.waitForTimeout(2000);
 step('chain: ' + ((await body()).match(/verified: the chain is intact|chain breaks at entry \d+/) || ['?'])[0]);
-await shot('07-audit');
 console.log(errors.length ? 'ERRORS\n' + [...new Set(errors)].slice(0, 10).join('\n') : 'no console errors');
 await browser.close();

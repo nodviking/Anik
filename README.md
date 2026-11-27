@@ -5,10 +5,17 @@ CDR and IPDR investigation workspace for cyber police officers. Built from `docs
 ## Run it
 
 ```
-cd web
-npm install
-npm run dev          # http://localhost:5173
+make dev             # unit server on :8000 and the web app on http://localhost:5173, together
 ```
+
+`make dev` needs `backend/.venv` (see `backend/pyproject.toml`) and `web/node_modules` (`cd web && npm install`).
+
+**Local AI.** Ask chooses its tool with `qwen3:8b` on the local Ollama, through the unit server. Nothing leaves the machine.
+- Install and start Ollama, then run `ollama pull qwen3:8b`.
+- Check it with `make ai`. It prints the AI mode and routes one question through the model.
+- The Ask page loads the model in the background when it opens, so the first answer does not wait about 15 seconds.
+
+When the unit server or Ollama is down, Ask uses the rule-based router and the answer's Method line says so. Running `npm run dev` alone starts only the web app, with the in-page server and no model.
 
 Or as a container on a unit server (no internet needed at runtime):
 
@@ -22,7 +29,7 @@ Password for every account: `Trinetra@2026`. The second-factor step shows the cu
 
 | Officer ID | Person | Role |
 |---|---|---|
-| RJ-CYB-2231 | Insp. Rajveer Shekhawat | Investigating Officer, lead IO of CR-2026-0142 (two postings, so the unit choice page appears) |
+| RJ-CYB-2231 | Insp. Rajveer Shekhawat | Investigating Officer, lead IO of CR-2026-0214 |
 | RJ-CYB-2417 | SI M. Choudhary | Investigating Officer, co-investigator |
 | RJ-CYB-3058 | HC Pooja Meena | Analyst |
 | RJ-CYB-1102 | ACP Sunita Meena | Supervisor (security key) |
@@ -44,9 +51,24 @@ Password for every account: `Trinetra@2026`. The second-factor step shows the cu
   - Hash-chained audit log `h_n = SHA-256(h_(n-1) || event_n)` with verification (P9), written by every action named in the route specifications.
 - **Training seed**: the operator files of Section 5 are generated deterministically as real CSV and XLSX bytes and pass through the importer. Download them from any case: Evidence, tab "Data (sample files)", then drag them back into Add evidence files.
 
+## v3 additions (27-11-2026)
+
+- StoreEnv layout: icon rail, section panel, command palette (Ctrl K or /), bell, notes drawer (N). Eight case items in three groups.
+- Analyse: Lead Hunter, CGNAT resolver, co-travel with replay and alerts, silent handover, dark calls, contact network on Cytoscape.
+- Records: virtual table for 200,000 rows, filter bar, record drawer, Export dialog: CSV, XLSX with hashed header, PDF, JSON, Parquet, i2.
+- Ask: fixed answer structure with key findings, evidence, why this data, method and limits; stricter validator with template fallback.
+- Evidence board redesign; storyboard; Section 63 pack with hash recheck; case severity; device certificates.
+- `backend/`: FastAPI, Polars and DuckDB analytics, tool registry, permission matrix, 60 question AI evaluation, mTLS test, no-egress check.
+
 ## Checks
 
 ```
+make check              # typecheck, copy gate, ruff, mypy
+make test               # web unit tests (76) and backend tests (60)
+make egress             # no outbound network calls
+node tools/axe.mjs      # accessibility, every route (dev server running)
+node tools/perf.mjs     # performance budget
+node tools/sweep.mjs    # screenshots and overflow check of every route
 npm run verify          # typecheck, golden tests, copy gate
 npm run check:flows     # end-to-end flows (dev server running)
 npm run check:offline   # fails when any request leaves the app origin
@@ -66,9 +88,9 @@ npm run check:offline   # fails when any request leaves the app origin
 
 Be clear about these before a pilot:
 
-1. **The backend services of PDF Part V are not built.** There is no FastAPI, PostgreSQL with row-level security, DuckDB and Parquet, MinIO object lock, job queue or Nginx gateway. The unit server runs as a module inside the page, behind function signatures that mirror the Chapter 41 endpoints, so it can be replaced by HTTP calls.
+1. **Most of the unit server still runs in the page.** The FastAPI service (`backend/`, `uvicorn app.main:app --port 8000`; Vite proxies `/api` to it) serves Ask tool choice, the PS03 case files with the manifest check, records, and the PS03 analyses; Data quality, Tower dumps and Handset and SIM changes show its figures beside the page's. Everything else (cases, boards, findings, reports, audit) still runs as the in-page module. PostgreSQL, MinIO and the job queue are not exercised.
 2. **State is in memory and resets on a full page reload** to the training seed (the session survives). Navigation inside the app keeps all changes. This also satisfies "no record data in browser storage", but it is not persistence.
-3. **No language model is installed.** The assistant uses the rule-based intent parser that Chapter 38 specifies as the fallback. The orchestrator, tools, templates and validators are real; a local 7B to 8B model would slot in at intent extraction. P10 runs a 20-question evaluation, not the 100-per-language set.
+3. **The local model chooses the tool; it does not write answers.** With the FastAPI unit server and Ollama running (`qwen3:8b`, thinking off, keep alive 30m), Ask sends the question to `POST /api/cases/{id}/route`; the model picks the tool and its slots, and the composer writes the answer from tool output only, with the same validators. A guilt question is refused by a guard before the model. When the unit server, Ollama or the model is not reachable, the rule-based parser chooses and the answer says so. The model evaluation runs with `cd backend && .venv/bin/python -m tests.ai_eval.run_eval` and System health shows its last result.
 4. **Authentication is simulated** on the training server: TOTP codes are real RFC 6238 codes from a derived secret, the security key step is a stand-in for WebAuthn, and there is no directory, TLS or key vault.
 5. **Collaboration** on boards merges between windows of the same browser; there is no board sync service.
 6. **Map** uses a simplified Jaipur base layer served by the app instead of vector tiles; labels are drawn as markers.

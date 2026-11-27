@@ -30,7 +30,7 @@ export default function CoTravel() {
         <Field label="Near sites within, km" id="ct-n"><input id="ct-n" className="input" style={{ width: 100 }} value={near} onChange={(e) => set({ near: e.target.value.replace(/[^\d.]/g, '') || '1.5' })} /></Field>
       </div>
       <Load q={q}>{(d) => {
-        const sel = d.pairs.find((p) => `${p.a}${p.b}${p.day}` === sp.get('sel')) || d.pairs.find((p) => p.a === sp.get('a') && p.b === sp.get('b') && String(p.day) === sp.get('day')) || d.pairs[0];
+        const sel = d.pairs.find((p) => `${p.a}${p.b}${p.day}` === sp.get('sel')) || d.pairs.find((p) => p.a === sp.get('a') && p.b === sp.get('b') && String(p.day) === sp.get('day')) || d.pairs.find((p) => p.b.startsWith('+')) || d.pairs[0];
         return (
           <>
             {d.alerts.filter((a) => a.status === 'Open').map((a) => (
@@ -42,8 +42,8 @@ export default function CoTravel() {
             {d.pairs.length === 0 ? <Empty text="No pair moved together at these settings." /> : <>
               <p className="answerline">{sel.sentence}</p>
               <Table rows={d.pairs} rowKey={(p) => `${p.a}${p.b}${p.day}`} selected={`${sel.a}${sel.b}${sel.day}`} onRow={(p) => set({ sel: `${p.a}${p.b}${p.day}`, a: null, b: null, day: null })} defaultSort={{ key: 'score', dir: 'desc' }} pageSize={15} cols={[
-                { key: 'pair', label: 'Pair', get: (p) => p.a + p.b, render: (p) => <strong>{p.a} and {p.b}</strong> },
-                { key: 'day', label: 'Day', get: (p) => p.day, render: (p) => <span className="mono">{fmtDate(p.day)}</span> },
+                { key: 'pair', label: 'Pair', get: (p) => p.a + p.b, render: (p) => <strong>{p.a} and {p.b.startsWith('+') ? p.b.slice(3) : p.b}</strong> },
+                { key: 'day', label: 'Day', get: (p) => p.day, render: (p) => <span className="nowrap">{fmtDate(p.day)}</span> },
                 { key: 'run', label: 'Run', num: true, get: (p) => p.run.length },
                 { key: 'total', label: 'Matches', num: true, get: (p) => p.total },
                 { key: 'sites', label: 'Sites', num: true, get: (p) => p.sites },
@@ -111,7 +111,7 @@ function ReplayInner({ pair, a, b }: { pair: Pair; a: SeqE[]; b: SeqE[] }) {
         {[[pair.a, 'a'], [pair.b, 'b']].map(([l, k]) => (
           <div key={k} className="span-6">
             <div className="label" style={{ marginBottom: 6 }}>Matched events of {l}</div>
-            <ul className="list-ruled small">{pair.run.map((r, i) => { const e = k === 'a' ? r.a : r.b; return <li key={i} className="row" style={{ padding: '6px 0', opacity: Math.max(r.a.t, r.b.t) <= t ? 1 : 0.55 }}><span className="mono">{fmtTime(e.t)}</span><span className="grow">{towers.find((x) => x.cell_id === e.cell)?.area} <span className="mono muted">{e.cell}</span>{r.rel === 'near' && <span className="tag">near site</span>}</span><Cites cites={[e.src]} max={1} /></li>; })}</ul>
+            <ul className="list-ruled small">{pair.run.map((r, i) => { const e = k === 'a' ? r.a : r.b; return <li key={i} className="row" style={{ padding: '6px 0', color: Math.max(r.a.t, r.b.t) <= t ? 'var(--ink)' : 'var(--ink-3)' }}><span className="nowrap">{fmtTime(e.t)}</span><span className="grow">{towers.find((x) => x.cell_id === e.cell)?.area} <span className="mono muted">{e.cell}</span>{r.rel === 'near' && <span className="tag">near site</span>}</span><Cites cites={[e.src]} max={1} /></li>; })}</ul>
           </div>
         ))}
       </div>

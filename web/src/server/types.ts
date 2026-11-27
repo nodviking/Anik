@@ -31,7 +31,7 @@ export interface Member { officerId: string; caseRole: CaseRole; addedAt: number
 export interface Thresholds { nightStart: number; nightEnd: number; burstMin: number; burstHours: number; silenceDays: number; newContactMin: number; oneWayMin: number; nightShare: number; colocGap: number }
 export interface Case {
   id: string; unitId: string; title: string; fir: string; ps: string; crimeHead: string; description: string; complainantRef: string;
-  status: CaseStatus; severity?: Severity; severityInputs?: SeverityInputs; severityPending?: { to: Severity; by: string; at: number; reason: string }; severityHistory?: { at: number; by: string; from?: Severity; to: Severity; reason: string; approvedBy?: string }[]; createdAt: number; createdBy: string; members: Member[]; legalHold?: { by: string; at: number; reason: string };
+  status: CaseStatus; handover?: { at: number; label: string; site?: string }; severity?: Severity; severityInputs?: SeverityInputs; severityPending?: { to: Severity; by: string; at: number; reason: string }; severityHistory?: { at: number; by: string; from?: Severity; to: Severity; reason: string; approvedBy?: string }[]; createdAt: number; createdBy: string; members: Member[]; legalHold?: { by: string; at: number; reason: string };
   retentionDate?: number; closedAt?: number; closureReason?: string; crossCase: boolean; instructions: string; thresholds: Thresholds;
   playbookId?: string; playbookVersion?: number; nextSteps: NextStep[]; draftStep?: number; purposeConfirmed?: { by: string; at: number };
   datasetVersion: number; dismissedSuggestions: string[]; restrictedFrom?: string[]; summaryAt?: number;
@@ -45,26 +45,32 @@ export interface Authority {
   comments: { at: number; by: string; text: string }[];
 }
 
-export type FileType = 'CDR' | 'IPDR' | 'Tower list' | 'Subscriber details' | 'Other';
-export type FileStatus = 'Needs mapping' | 'Processing' | 'Ready' | 'Ready with warnings' | 'Excluded' | 'Superseded';
+export type FileType = 'CDR' | 'IPDR' | 'Tower list' | 'Tower dump' | 'Subscriber details' | 'Image' | 'Other';
+export type FileStatus = 'Needs mapping' | 'Processing' | 'Ready' | 'Ready with warnings' | 'Excluded' | 'Superseded' | 'Damaged';
 export interface CustodyEvent { at: number; by: string; what: string; hashOk: boolean; note?: string }
 export interface Provenance { authorityId: string; sender: string; receivedOn: number; medium: string }
 export interface Mapping { [column: string]: string } // file column to standard field or 'not_needed'
 export interface EvidenceFile {
+  /** Media type of image evidence. */
+  mime?: string;
   id: string; caseId: string; name: string; size: number; sha256: string; clientSha256: string; type: FileType; operator: string;
   formatId?: string; formatMatch?: { name: string; score: number }; subject?: string; targetNumber?: string; status: FileStatus;
   uploadedBy: string; uploadedAt: number; provenance: Provenance; header: string[]; rawLines: string[]; rowsTotal: number; rowsClean: number;
   issues: Record<string, number>; custody: CustodyEvent[]; mapping?: Mapping; dateFormat?: string; supersededBy?: string; excluded?: { by: string; at: number; reason: string };
   bytes: Uint8Array; delimiter: string; mappingVersion: number; jobProgress?: number; coverage?: { from: number; to: number; days: number[] };
+  req?: 'number' | 'imei' | 'cell'; meta?: Record<string, string>; subscriber?: Record<string, string>; damagedSigns?: string[]; pairedWith?: string; declaredTotal?: number;
 }
 
 export type CallType = 'MO' | 'MT' | 'SMS-O' | 'SMS-T';
-export type Flag = 'invalid_date' | 'missing_cell' | 'out_of_scope' | 'imei_check_failed' | 'duplicate' | 'unknown_tower' | 'impossible_duration';
+export type Flag = 'invalid_date' | 'missing_cell' | 'out_of_scope' | 'imei_check_failed' | 'duplicate' | 'unknown_tower' | 'impossible_duration' | 'same_event' | 'damaged';
 export interface Decision { flag: Flag; choice: 'keep' | 'exclude' | 'correct'; by: string; at: number; reason: string; corrected?: string }
 export interface CallRecord {
   record_id: string; case_id: string; dataset_version: number; file_id: string; row_no: number; row_text: string; subject: string;
   a_party: string; b_party: string; call_type: CallType; start_ts: number; duration_s: number; cell_first: string; cell_last: string;
   imei: string; imsi: string; roaming_circle?: string; flags: Flag[]; decisions: Decision[]; source_zone: string; raw_date?: string;
+  /** Operator export detail (PS03 formats). line_no is the physical line in the file; row_no counts data rows from 1. */
+  operator?: string; req?: 'number' | 'imei' | 'cell'; dir?: 'IN' | 'OUT' | 'FWD'; service?: 'VOICE' | 'VIDEO' | 'SMS'; subtype?: string; party_kind?: 'number' | 'sender_id' | 'short_code' | 'other';
+  imei14?: string; line_no?: number; bts?: string; lrn?: string; called_operator?: string; event_key?: string; bystander?: boolean; ip?: string; port?: string; damaged_reason?: string; same_as?: string;
 }
 export interface IpdrSession {
   session_id: string; file_id: string; row_no: number; row_text: string; msisdn: string; imsi: string; public_ip: string; public_port: number;
@@ -73,9 +79,9 @@ export interface IpdrSession {
   /** CGNAT port block, handset, protocol, and whether the operator gave times in UTC (stored converted to IST). */
   port_start?: number; port_end?: number; imei?: string; proto?: string; utc?: boolean;
 }
-export interface Tower { cell_id: string; operator: string; lat: number; lon: number; azimuth: number; beamwidth: number; radius?: number; area: string; source_import: string; valid_from: number; history: { at: number; by: string; reason: string; before: string }[] }
+export interface Tower { cell_id: string; operator: string; lat: number; lon: number; azimuth: number; beamwidth: number; radius?: number; area: string; site_id?: string; site_name?: string; city?: string; source_import: string; valid_from: number; history: { at: number; by: string; reason: string; before: string }[] }
 
-export interface Subject { caseId: string; letter: string; label: string; number: string; personName?: string; addedAt: number; labelHistory: { at: number; by: string; label: string }[] }
+export interface Subject { caseId: string; letter: string; label: string; number: string; personName?: string; addedAt: number; labelHistory: { at: number; by: string; label: string }[]; role?: 'subject' | 'complainant' | 'related' }
 export interface NumberOfInterest { caseId: string; number: string; reason: string; by: string; at: number }
 
 export interface Citation { fileId: string; row: number; recordId?: string }
@@ -87,7 +93,9 @@ export interface Finding {
 }
 
 export interface BoardCard {
-  id: string; kind: 'subject' | 'shared' | 'number' | 'place' | 'device' | 'note' | 'pattern' | 'summary' | 'person' | 'linked' | 'finding' | 'record' | 'most_connected' | 'timeline';
+  id: string; kind: 'subject' | 'shared' | 'number' | 'place' | 'device' | 'note' | 'pattern' | 'summary' | 'person' | 'linked' | 'finding' | 'record' | 'most_connected' | 'timeline' | 'image';
+  /** Evidence file id of an image shown on the card (image cards, or a subject's photo attached from evidence). */
+  image?: string;
   x: number; y: number; w: number; h: number; title: string; lines: string[]; citations: Citation[]; marker?: 'To check' | 'Checked' | 'Ruled out' | 'Needs requisition';
   ref?: string; officerNote?: boolean; comments?: { by: string; at: number; text: string }[]; hypo?: boolean;
 }
@@ -104,6 +112,8 @@ export interface Answer {
   helpRoute?: { label: string; href: string }; followUps?: string[]; openAs?: string;
   /** Fixed answer structure (v3 section 6.7), generated from the tool call plan, never by the model. */
   keyFindings?: { text: string; cites: Citation[] }[]; why?: { datasets: string[]; filters: string[]; fit: string; excluded: string[] }; limits?: string; runMs?: number; scanned?: number; fallback?: boolean;
+  /** Who chose the tool: the local model, the safety guard, the in-page parser (fallback) or the officer (a chip or choice). */
+  chosenBy?: 'model' | 'guard' | 'parser' | 'officer'; routeMs?: number;
 }
 export interface Thread { id: string; caseId: string; title: string; createdBy: string; createdAt: number; answers: Answer[] }
 
@@ -151,3 +161,6 @@ export type Severity = 'S1' | 'S2' | 'S3' | 'S4';
 /** Case documents (FIR copy, complaint, requisition replies, notes) searched by the assistant with page references. */
 export interface CaseDocument { id: string; caseId: string; title: string; kind: 'FIR' | 'Complaint' | 'Reply' | 'Requisition' | 'Note'; source: string; receivedOn: number; pages: string[] }
 export interface SeverityInputs { amount?: number; victims?: number; vulnerable?: boolean; threat?: boolean; interstate?: boolean }
+export interface DeviceCert { id: string; serial: string; fingerprint: string; issuedAt: number; expiresAt: number; status: 'Valid' | 'Revoked'; revokedAt?: number; reason?: string; by: string }
+/** A widget on a customisable board (Analyse, Home): which one, its size and whether it is hidden. */
+export interface WidgetSlot { id: string; size: 'S' | 'M' | 'W' | 'T'; hidden?: boolean }

@@ -31,7 +31,7 @@ export default function DeviceInCase() {
           </section>
           <section className="panel" style={{ marginTop: 24 }}><h2 style={{ marginBottom: 8 }}>First and last records for each combination</h2>
             <table className="t"><thead><tr><th><button>Number</button></th><th><button>IMSI</button></th><th className="num"><button>Records</button></th><th><button>First</button></th><th><button>Last</button></th><th><button>Source</button></th></tr></thead><tbody>
-              {d.combos.map((c) => <tr key={c.imsi}><td><Num caseId={caseId} n={c.number} /> <span className="small">({c.subject})</span></td><td className="mono">{c.imsi}</td><td className="num">{c.count}</td><td className="mono small">{fmtDateTime(c.first.start_ts)}</td><td className="mono small">{fmtDateTime(c.last.start_ts)}</td><td><Cites cites={citesOf([c.first, c.last])} /></td></tr>)}
+              {d.combos.map((c) => <tr key={c.imsi}><td><Num caseId={caseId} n={c.number} /> <span className="small">({c.subject})</span></td><td className="mono">{c.imsi}</td><td className="num">{c.count}</td><td className="nowrap small">{fmtDateTime(c.first.start_ts)}</td><td className="nowrap small">{fmtDateTime(c.last.start_ts)}</td><td><Cites cites={citesOf([c.first, c.last])} /></td></tr>)}
             </tbody></table>
           </section>
         </>

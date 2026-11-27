@@ -17,7 +17,7 @@ export default function Backups() {
         {d.stale && <Banner>The last restore test is older than 30 days. Test a restore.</Banner>}
         <section className="panel" style={{ marginBottom: 24 }}><KV rows={[['Last backup', d.last ? fmtDateTime(d.last.at) : 'None'], ['Last restore test', d.lastTest ? fmtDateTime(d.lastTest) : 'Never'], ['Schedule', 'Daily at 02:30, kept 30 days; monthly kept 1 year'], ['Encryption', 'AES-256, keys in the unit vault']]} /></section>
         <Table rows={d.list} rowKey={(b) => b.id} defaultSort={{ key: 'at', dir: 'desc' }} cols={[
-          { key: 'id', label: 'Backup', get: (b) => b.id, mono: true }, { key: 'at', label: 'Time', get: (b) => b.at, render: (b) => <span className="mono small">{fmtDateTime(b.at)}</span> }, { key: 'kind', label: 'Kind', get: (b) => b.kind },
+          { key: 'id', label: 'Backup', get: (b) => b.id, mono: true }, { key: 'at', label: 'Time', get: (b) => b.at, render: (b) => <span className="nowrap small">{fmtDateTime(b.at)}</span> }, { key: 'kind', label: 'Kind', get: (b) => b.kind },
           { key: 'size', label: 'Size', num: true, get: (b) => b.size, render: (b) => fmtBytes(b.size) }, { key: 'hash', label: 'Hash verified', get: (b) => b.hash, render: (b) => <span className="mono small">{fmtHash(b.hash)} {b.verified ? 'verified' : ''}</span> },
           { key: 'test', label: 'Restore test', get: (b) => b.restoreTested || 0, render: (b) => b.restoreTested ? fmtDateTime(b.restoreTested) : <Button small disabled={!!busy} onClick={async () => { setBusy(b.id); await admin.testRestore(b.id); refresh(); setBusy(null); }}>{busy === b.id ? 'Restoring to test area' : 'Test restore'}</Button> },
         ]} />

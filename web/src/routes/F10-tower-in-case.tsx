@@ -24,7 +24,7 @@ export default function TowerInCase() {
           <section className="span-5 panel"><h2 style={{ marginBottom: 8 }}>Reference data</h2><KV rows={[['Cell ID', <span className="mono">{d.t.cell_id}</span>], ['Operator', d.t.operator], ['Location', <span className="mono">{d.t.lat.toFixed(4)}, {d.t.lon.toFixed(4)}</span>], ['Azimuth', `${d.t.azimuth} degrees, beamwidth ${d.t.beamwidth}`], ['Area name', d.t.area], ['Source', d.t.source_import], ['Valid from', fmtDate(d.t.valid_from)]]} /></section>
           <section className="span-12"><Table rows={d.per} rowKey={(p) => p.subject} defaultSort={{ key: 'count', dir: 'desc' }} cols={[
             { key: 'subject', label: 'Subject', get: (p) => p.subject, render: (p) => <Subj caseId={caseId} l={p.subject} /> }, { key: 'count', label: 'Records', num: true, bar: true, get: (p) => p.count },
-            { key: 'first', label: 'First', get: (p) => p.first, render: (p) => <span className="mono small">{fmtDateTime(p.first)}</span> }, { key: 'last', label: 'Last', get: (p) => p.last, render: (p) => <span className="mono small">{fmtDateTime(p.last)}</span> },
+            { key: 'first', label: 'First', get: (p) => p.first, render: (p) => <span className="nowrap small">{fmtDateTime(p.first)}</span> }, { key: 'last', label: 'Last', get: (p) => p.last, render: (p) => <span className="nowrap small">{fmtDateTime(p.last)}</span> },
             { key: 'src', label: 'Source', get: () => 0, render: (p) => <Cites cites={citesOf(p.records)} max={1} /> },
           ]} /></section>
         </div>

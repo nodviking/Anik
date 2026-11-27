@@ -8,7 +8,7 @@ import { fmtDateTime, relTime } from '../lib/format';
 
 const CATS = ['all', 'unread', 'Verification', 'Review', 'Case', 'Data', 'Requisition', 'Task', 'System'];
 export default function Inbox() {
-  const [sp, setSp] = useSearchParams();
+  const [sp] = useSearchParams();
   const filter = sp.get('filter') || 'all';
   const nav = useNavigate();
   const qc = useQueryClient();

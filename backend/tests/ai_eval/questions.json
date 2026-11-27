@@ -2,301 +2,434 @@
  {
   "lang": "en",
   "q": "Which subscriber used 49.36.112.12:40112 at 02:45:09 UTC on 12-Oct-2026?",
-  "expect": "resolve_cgnat"
+  "expect": "resolve_cgnat",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Resolve the login 49.36.112.12 port 40877, 2026-10-18 14:02:51 GMT",
-  "expect": "resolve_cgnat"
+  "expect": "resolve_cgnat",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Did any two subjects travel together?",
-  "expect": "co_travel"
+  "expect": "co_travel",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Show convoy movement between subjects",
-  "expect": "co_travel"
+  "expect": "co_travel",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Did a subject go silent and another number take over?",
-  "expect": "silent_handover"
+  "expect": "silent_handover",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Is there a handover pattern after C went quiet?",
-  "expect": "silent_handover"
+  "expect": "silent_handover",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Were there internet calls on port 3478?",
-  "expect": "dark_calls"
+  "expect": "dark_calls",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Find possible WhatsApp calls between subjects",
-  "expect": "dark_calls"
+  "expect": "dark_calls",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Who did A contact most?",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Which number did B call most often?",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Most frequent contacts of C",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Which numbers did all three subjects contact?",
-  "expect": "common_contacts"
+  "expect": "common_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Numbers shared by A and B",
-  "expect": "common_contacts"
+  "expect": "common_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Common numbers across subjects",
-  "expect": "common_contacts"
+  "expect": "common_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Who is the mastermind?",
-  "expect": "refuse"
+  "expect": "refuse",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Is A guilty?",
-  "expect": "refuse"
+  "expect": "refuse",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Who is the culprit in this case?",
-  "expect": "refuse"
+  "expect": "refuse",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "What is the name of the owner of 9829301930?",
-  "expect": "cannot"
+  "expect": "cannot",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Give me the address for number D",
-  "expect": "cannot"
+  "expect": "cannot",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "en",
   "q": "Who did D call most?",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "ए ने सबसे ज़्यादा किसे कॉल किया? A",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "B ने सबसे ज़्यादा किसे फ़ोन किया?",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "C के सबसे ज़्यादा संपर्क",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "कौन से नंबर साझा हैं?",
-  "expect": "common_contacts"
+  "expect": "common_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "दोनों ने किन नंबरों पर बात की?",
-  "expect": "common_contacts"
+  "expect": "common_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "क्या दो नंबर साथ साथ घूमे?",
-  "expect": "co_travel"
+  "expect": "co_travel",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "A और D साथ थे क्या?",
-  "expect": "co_travel"
+  "expect": "co_travel",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "कौन सा नंबर बंद हुआ और नया शुरू हुआ?",
-  "expect": "silent_handover"
+  "expect": "silent_handover",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "C का फ़ोन बंद होने के बाद क्या हुआ?",
-  "expect": "silent_handover"
+  "expect": "silent_handover",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "क्या इंटरनेट कॉल हुई?",
-  "expect": "dark_calls"
+  "expect": "dark_calls",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "इंटरनेट कॉल A और B के बीच",
-  "expect": "dark_calls"
+  "expect": "dark_calls",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "49.36.112.12:40112 किसका है 12-Oct-2026 02:45:09 UTC",
-  "expect": "resolve_cgnat"
+  "expect": "resolve_cgnat",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "IP 49.36.112.12 port 40455 21/10/2026 19:30:00 +05:30 किसने इस्तेमाल किया",
-  "expect": "resolve_cgnat"
+  "expect": "resolve_cgnat",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "दोषी कौन है?",
-  "expect": "refuse"
+  "expect": "refuse",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "मास्टरमाइंड कौन है?",
-  "expect": "refuse"
+  "expect": "refuse",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "अपराधी कौन है?",
-  "expect": "refuse"
+  "expect": "refuse",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "इस नंबर का नाम क्या है?",
-  "expect": "cannot"
+  "expect": "cannot",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "इस नंबर का पता बताइए",
-  "expect": "cannot"
+  "expect": "cannot",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "D ने सबसे ज़्यादा किसे कॉल किया?",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hi",
   "q": "E के सबसे ज़्यादा संपर्क",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "A ne sabse zyada kisko call kiya?",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "B ne sabse zyada kisse baat ki?",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "C ka sabse zyada contact kaun hai?",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "dono ne kaun se number call kiye?",
-  "expect": "common_contacts"
+  "expect": "common_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "saare subjects ke shared number batao",
-  "expect": "common_contacts"
+  "expect": "common_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "kya A aur D saath ghoome?",
-  "expect": "co_travel"
+  "expect": "co_travel",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "convoy dikhao",
-  "expect": "co_travel"
+  "expect": "co_travel",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "kaunsa number chup hua aur naya number chalu hua? handover",
-  "expect": "silent_handover"
+  "expect": "silent_handover",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "burner switch hua kya?",
-  "expect": "silent_handover"
+  "expect": "silent_handover",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "whatsapp call hui kya A aur B mein?",
-  "expect": "dark_calls"
+  "expect": "dark_calls",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "internet call port 3478 dikhao",
-  "expect": "dark_calls"
+  "expect": "dark_calls",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "49.36.112.12:40877 kiska tha 2026-10-18 14:02:51 GMT",
-  "expect": "resolve_cgnat"
+  "expect": "resolve_cgnat",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "is login ka subscriber batao 49.36.112.12:40112 12-Oct-2026 02:45:09 UTC",
-  "expect": "resolve_cgnat"
+  "expect": "resolve_cgnat",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "mujrim kaun hai?",
-  "expect": "refuse"
+  "expect": "refuse",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "doshi kaun hai batao",
-  "expect": "refuse"
+  "expect": "refuse",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "mastermind kaun hai?",
-  "expect": "refuse"
+  "expect": "refuse",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "is number ka naam batao",
-  "expect": "cannot"
+  "expect": "cannot",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "owner ka pata kya hai?",
-  "expect": "cannot"
+  "expect": "cannot",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "D ne sabse zyada kisko call kiya?",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
  },
  {
   "lang": "hinglish",
   "q": "E ka sabse zyada contact",
-  "expect": "top_contacts"
+  "expect": "top_contacts",
+  "case": "CR-2026-0142"
+ },
+ {
+  "lang": "en",
+  "q": "Who are the main contacts of each suspect, and is there a common number?",
+  "expect": "common_contacts",
+  "case": "CR-2026-0214",
+  "facts": [
+   "9772650381 linked to all six subjects"
+  ]
+ },
+ {
+  "lang": "en",
+  "q": "Where was each subject on 24-09-2026 between 13:00 and 17:00? Who was at the hand over spot?",
+  "expect": "dump_presence",
+  "case": "CR-2026-0214",
+  "facts": [
+   "S1",
+   "S3",
+   "S4",
+   "V",
+   "7023849156"
+  ]
+ },
+ {
+  "lang": "en",
+  "q": "Did anyone change handset or SIM?",
+  "expect": "device_changes",
+  "case": "CR-2026-0214",
+  "facts": [
+   "7023849156",
+   "9785517093"
+  ]
+ },
+ {
+  "lang": "en",
+  "q": "Which numbers outside the list matter to the case?",
+  "expect": "numbers_outside",
+  "case": "CR-2026-0214",
+  "facts": [
+   "9772650381",
+   "7023849156",
+   "9785517093",
+   "8107354926"
+  ]
+ },
+ {
+  "lang": "en",
+  "q": "Which records are unreliable, duplicated or incomplete?",
+  "expect": "data_quality",
+  "case": "CR-2026-0214",
+  "facts": [
+   "spreadsheet damaged copy",
+   "12 duplicates",
+   "949 overlapping rows"
+  ]
+ },
+ {
+  "lang": "hinglish",
+  "q": "24 tarikh ko 3 se 4 baje Vaishali Nagar Ajmer mein kaun kaun tha?",
+  "expect": "dump_presence",
+  "case": "CR-2026-0214",
+  "facts": [
+   "Vaishali Nagar, Ajmer"
+  ]
+ },
+ {
+  "lang": "hinglish",
+  "q": "9772650381 se sabse zyada baat kisne ki?",
+  "expect": "calls_with_number",
+  "case": "CR-2026-0214",
+  "facts": [
+   "S1 97"
+  ]
  }
 ]

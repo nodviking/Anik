@@ -4,27 +4,24 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { analysis } from '../lib/api';
 import { Button, Load, PageHead, SidePanel, Table, useApi, KV } from '../components/ui';
 import { Cites, PinButton, citesOf, Num, TowerLink } from '../components/evidence';
-import { fmtDateTime, fmtDuration, fmtShortDM, fmtTime, ist, toInputDateTime, fromInputDateTime } from '../lib/format';
+import { fmtDateTime, fmtDuration, fmtShortDM, fmtTime, toInputDateTime, fromInputDateTime } from '../lib/format';
 import { useSession } from '../shells/session';
 
-const PRESETS: [string, number, number][] = [
-  ['Two months', ist(2026, 9, 1), ist(2026, 10, 31, 23, 59)], ['October', ist(2026, 10, 1), ist(2026, 10, 31, 23, 59)], ['Week of 12-10', ist(2026, 10, 12), ist(2026, 10, 18, 23, 59)],
-  ['Night of 14-10', ist(2026, 10, 14, 18), ist(2026, 10, 15, 6)], ['22:00 to 23:59 on 14-10', ist(2026, 10, 14, 22), ist(2026, 10, 14, 23, 59)],
-];
 export default function Timeline() {
   const { caseId = '' } = useParams();
   const [sp, setSp] = useSearchParams();
-  const from = sp.get('from') ? +sp.get('from')! || fromInputDateTime(sp.get('from')!)! : PRESETS[3][1];
-  const to = sp.get('to') ? +sp.get('to')! || fromInputDateTime(sp.get('to')!)! : PRESETS[3][2];
+  const from0 = sp.get('from') ? +sp.get('from')! || fromInputDateTime(sp.get('from')!)! : undefined;
+  const to0 = sp.get('to') ? +sp.get('to')! || fromInputDateTime(sp.get('to')!)! : undefined;
   const subjects = sp.get('subjects')?.split(',');
-  const q = useApi([caseId, 'timeline', from, to, subjects?.join()], () => analysis.timeline(caseId, { from, to, subjects }));
+  const q = useApi([caseId, 'timeline', from0, to0, subjects?.join()], () => analysis.timeline(caseId, { from: from0, to: to0, subjects }));
   const [sel, setSel] = useState<string | null>(null);
   const s = useSession();
   const svgRef = useRef<SVGSVGElement>(null);
   const setRange = (f: number, t: number) => { const n = new URLSearchParams(sp); n.set('from', String(f)); n.set('to', String(t)); setSp(n, { replace: true }); };
-  const [ef, setEf] = useState(toInputDateTime(from)), [et, setEt] = useState(toInputDateTime(to));
+  const [ef, setEf] = useState(from0 ? toInputDateTime(from0) : ''), [et, setEt] = useState(to0 ? toInputDateTime(to0) : '');
   return (
     <Load q={q}>{(d) => {
+      const from = d.from, to = d.to, PRESETS = d.presets;
       const lanes = (subjects || d.subs.map((x) => x.letter));
       const W = 1100, L = 60, laneH = 56, span = Math.max(1, to - from);
       const x = (t: number) => L + ((t - from) / span) * (W - L - 20);
@@ -56,7 +53,7 @@ export default function Timeline() {
               <p className="small muted">Circles are calls, squares are messages. Accent marks involve a number shared by two or more subjects; thin lines join them across lanes.</p>
             </section>
             <div style={{ marginTop: 16 }}><Table rows={events} rowKey={(e) => e.r.record_id} selected={sel} onRow={(e) => setSel(e.r.record_id)} defaultSort={{ key: 'time', dir: 'asc' }} cols={[
-              { key: 'time', label: 'Time (IST)', get: (e) => e.r.start_ts, render: (e) => <span className="mono">{fmtDateTime(e.r.start_ts, true)}</span> },
+              { key: 'time', label: 'Time (IST)', get: (e) => e.r.start_ts, render: (e) => <span className="nowrap">{fmtDateTime(e.r.start_ts, true)}</span> },
               { key: 'subject', label: 'Subject', get: (e) => e.r.subject }, { key: 'type', label: 'Type', get: (e) => e.r.call_type },
               { key: 'other', label: 'Other number', get: (e) => e.r.b_party, render: (e) => <><Num caseId={caseId} n={e.r.b_party} />{e.shared && <span className="tag acc" style={{ marginLeft: 6 }}>shared</span>}</> },
               { key: 'dur', label: 'Duration', num: true, get: (e) => e.r.duration_s, render: (e) => fmtDuration(e.r.duration_s) },

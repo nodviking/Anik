@@ -6,23 +6,26 @@ import hashlib
 import json
 import os
 import time
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from .ai import assistant, registry
+from .analytics import ps03_tools
 from .auth.permissions import ROLES, Officer, allowed, break_glass, matrix
 
 app = FastAPI(title="TRINETRA unit server", version="1.0.0", docs_url=None, redoc_url=None)
 TRUSTED_PROXIES = set(os.environ.get("TRUSTED_PROXIES", "127.0.0.1,testclient").split(","))
 DEV_OFFICERS: dict[str, tuple[tuple[str, ...], set[str]]] = {
-    "RJ-CYB-2231": (("IO",), {"CR-2026-0142", "CR-2026-0131", "CR-2026-0160"}),
-    "RJ-CYB-2417": (("IO",), {"CR-2026-0142"}),
-    "RJ-CYB-3058": (("AN",), {"CR-2026-0142", "CR-2026-0131"}),
+    "RJ-CYB-2231": (("IO",), {"CR-2026-0142", "CR-2026-0131", "CR-2026-0160", "CR-2026-0214"}),
+    "RJ-CYB-2417": (("IO",), {"CR-2026-0142", "CR-2026-0214"}),
+    "RJ-CYB-3058": (("AN",), {"CR-2026-0142", "CR-2026-0131", "CR-2026-0214"}),
     "RJ-CYB-1102": (("SV",), set()),
+    "RJ-CYB-1187": (("SV",), set()),
     "RJ-CYB-2690": (("AD",), set()),
-    "RJ-LGL-0412": (("RV",), {"CR-2026-0142"}),
+    "RJ-LGL-0412": (("RV",), {"CR-2026-0142", "CR-2026-0214"}),
     "RJ-AUD-0207": (("AU",), {"CR-2026-0142"}),
 }
 
@@ -57,8 +60,33 @@ def officer(request: Request, x_officer_id: str = Header(...), x_client_cert_fin
 
 
 @app.get("/health")
+@app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "ai": "model" if assistant.ollama_up() else "fallback", "audit_chain": verify_chain()}
+    st = assistant.model_status()
+    return {"status": "ok", "ai": st["mode"], "model": st, "audit_chain": verify_chain(), "cases": sorted(registry.REGISTRY)}
+
+
+EVAL_FILE = Path(os.environ.get("TRINETRA_EVAL_FILE", Path(__file__).resolve().parents[2] / "artifacts" / "ai_eval" / "latest.json"))
+
+
+@app.post("/api/ai/warm")
+def ai_warm(o: Officer = Depends(officer)) -> dict[str, Any]:
+    """Loads the local model before the first question. Any signed-in officer may trigger it; it reads no case data."""
+    return assistant.warm()
+
+
+@app.get("/api/ai/eval")
+def ai_eval(o: Officer = Depends(officer)) -> dict[str, Any]:
+    """Summary of the last model evaluation (tests/ai_eval/run_eval.py), for System health."""
+    if not allowed(o, "health.read"):
+        raise HTTPException(403, "System health is open to administrators and auditors.")
+    if not EVAL_FILE.exists():
+        return {}  # no evaluation run yet
+    r = json.loads(EVAL_FILE.read_text())
+    m, p, t = r["model_alone"], r["pipeline"], r["timing_ms"]
+    return {"at": r["at"], "model": r["model"], "questions": r["questions"], "tool_choice": m["tool_choice"], "tool_choice_pct": m["tool_choice_pct"], "refusals": m["refusals"],
+            "refusals_pct": m["refusals_pct"], "pipeline_tool_choice": p["tool_choice"], "pipeline_tool_choice_pct": p["tool_choice_pct"], "pipeline_refusals": p["refusals"],
+            "pipeline_refusals_pct": p["refusals_pct"], "answer_mean_ms": t["answer_mean"], "tool_choice_mean_ms": t["tool_choice_mean"], "release_rule_met": p["release_rule_met"]}
 
 
 @app.get("/api/permissions")
@@ -67,8 +95,38 @@ def permissions() -> dict[str, Any]:
 
 
 @app.get("/api/tools")
-def tools(o: Officer = Depends(officer)) -> list[dict[str, Any]]:
-    return registry.catalogue()
+def tools(case: str = registry.FIXTURE, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+    try:
+        return registry.catalogue(case)
+    except KeyError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+def _case_reader(o: Officer, case_id: str, action: str = "case.read") -> None:
+    if case_id != ps03_tools.CASE_ID:
+        raise HTTPException(404, f"Case {case_id} has no operator files on this server.")
+    if not allowed(o, action, case_id):
+        audit(o.id, "access.denied", o.device, case=case_id, action=action)
+        raise HTTPException(403, "You are not a member of this case.")
+
+
+@app.get("/api/cases/{case_id}/files")
+def case_files(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+    """Case data: the operator files as received, with rows parsed and hashes checked against the manifest."""
+    _case_reader(o, case_id)
+    t0 = time.perf_counter()
+    files = ps03_tools.case_files()
+    audit(o.id, "case.files.viewed", o.device, case=case_id, files=len(files))
+    return {"case": case_id, "files": files, "rows": sum(f["rows"] for f in files), "all_match": all(f["rows_match"] and f["hash_match"] for f in files), "ms": round((time.perf_counter() - t0) * 1000)}
+
+
+@app.get("/api/cases/{case_id}/records")
+def case_records(case_id: str, number: str | None = None, offset: int = 0, limit: int = 100, o: Officer = Depends(officer)) -> dict[str, Any]:
+    _case_reader(o, case_id, "records.read")
+    if offset < 0 or not 1 <= limit <= 1000:
+        raise HTTPException(400, "limit must be 1 to 1000.")
+    audit(o.id, "records.viewed", o.device, case=case_id, number=number, offset=offset)
+    return ps03_tools.records(number, offset, limit)
 
 
 @app.post("/api/cases/{case_id}/tools/{name}")
@@ -86,6 +144,21 @@ def run_tool(case_id: str, name: str, params: dict[str, Any], o: Officer = Depen
 
 class AskIn(BaseModel):
     question: str
+    use_model: bool | None = None  # None: the model when Ollama is up, else the router
+
+
+@app.post("/api/cases/{case_id}/route")
+def route_only(case_id: str, body: AskIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+    """Tool choice only. The web client composes the answer from its own copy of the rows and validates it."""
+    if not allowed(o, "ask", case_id):
+        raise HTTPException(403, "Asking is open to case members with IO, AN or SV roles.")
+    try:
+        registry.tools_for(case_id)
+    except KeyError as e:
+        raise HTTPException(404, str(e)) from e
+    c = assistant.choose(case_id, body.question, body.use_model)
+    audit(o.id, "assistant.route", o.device, case=case_id, choice=c["choice"], by=c["by"], mode=c["mode"])
+    return c
 
 
 @app.post("/api/cases/{case_id}/ask")
@@ -93,9 +166,11 @@ def ask(case_id: str, body: AskIn, o: Officer = Depends(officer)) -> dict[str, A
     if not allowed(o, "ask", case_id):
         raise HTTPException(403, "Asking is open to case members with IO, AN or SV roles.")
     try:
-        out = assistant.ask(o, case_id, body.question)
+        out = assistant.ask(o, case_id, body.question, body.use_model)
     except PermissionError as e:
         raise HTTPException(403, str(e)) from e
+    except (KeyError, ValueError) as e:
+        raise HTTPException(404 if isinstance(e, KeyError) else 422, str(e)) from e
     audit(o.id, "assistant.answer", o.device, case=case_id, kind=out["kind"], mode=out["mode"])
     return out
 

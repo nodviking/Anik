@@ -20,7 +20,7 @@ export default function Requisitions() {
           { key: 'kind', label: 'Records', get: (x) => x.r.kind }, { key: 'to', label: 'Recipient', get: (x) => x.r.recipient },
           { key: 'ids', label: 'Identifiers', get: (x) => x.r.identifiers.map((i) => i.value).join(', '), render: (x) => <span className="mono small">{x.r.identifiers.map((i) => i.value).join(', ')}</span> },
           { key: 'status', label: 'Status', get: (x) => x.r.status, render: (x) => <Status s={x.tag === 'overdue' ? 'Overdue' : x.r.status} quiet={x.tag !== 'overdue'} /> },
-          { key: 'due', label: 'Due, against SOP target', get: (x) => x.r.due || 9e15, render: (x) => x.r.due ? <span className="small"><span className="mono">{fmtDate(x.r.due)}</span>{x.r.status === 'Sent' && <><br /><strong>{x.days! < 0 ? `overdue by ${-x.days!} day${x.days === -1 ? '' : 's'}` : x.days === 0 ? 'due today' : `${x.days} day${x.days === 1 ? '' : 's'} left`}</strong></>}</span> : '' },
+          { key: 'due', label: 'Due, against SOP target', get: (x) => x.r.due || 9e15, render: (x) => x.r.due ? <span className="small"><span className="nowrap">{fmtDate(x.r.due)}</span>{x.r.status === 'Sent' && <><br /><strong>{x.days! < 0 ? `overdue by ${-x.days!} day${x.days === -1 ? '' : 's'}` : x.days === 0 ? 'due today' : `${x.days} day${x.days === 1 ? '' : 's'} left`}</strong></>}</span> : '' },
         ]} />
       </>
     )}</Load>

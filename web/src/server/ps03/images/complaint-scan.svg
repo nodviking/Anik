@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1060" viewBox="0 0 820 1060">
+<defs><filter id="paper"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 0.93  0 0 0 0 0.92  0 0 0 0 0.88  0 0 0 0.09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs>
+<rect width="820" height="1060" fill="#f7f5ef"/><rect width="820" height="1060" filter="url(#paper)"/>
+<rect x="0" y="0" width="820" height="44" fill="#e9e6de"/><text x="24" y="28" font-family="Helvetica, Arial" font-size="15" fill="#555">SYNTHETIC TRAINING DOCUMENT · scanned copy of complaint · page 1 of 1</text>
+<text x="80" y="120" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">To,</text>
+<text x="80" y="154" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">The Station House Officer,</text>
+<text x="80" y="188" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">Cyber Police Station, Ajmer</text>
+<text x="80" y="222" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a"></text>
+<text x="80" y="256" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">Date: 26-09-2026</text>
+<text x="80" y="290" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a"></text>
+<text x="80" y="324" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">Subject: Complaint of extortion by threat of morphed photographs</text>
+<text x="80" y="358" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a"></text>
+<text x="80" y="392" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">Sir,</text>
+<text x="80" y="426" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a"></text>
+<text x="80" y="460" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">From 4 September 2026 I have received repeated calls from mobile number 7340512998.</text>
+<text x="80" y="494" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">The caller first said he was a loan recovery agent. He then threatened to send</text>
+<text x="80" y="528" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">morphed photographs of me to my family and customers unless I paid money.</text>
+<text x="80" y="562" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a"></text>
+<text x="80" y="596" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">On 24 September 2026 I was told to bring cash. At about 15:30 I handed over</text>
+<text x="80" y="630" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">Rs 6.5 lakh to two men on a motorcycle near Panchsheel Circle, Vaishali Nagar,</text>
+<text x="80" y="664" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">Ajmer. The caller rang me again after the hand over.</text>
+<text x="80" y="698" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a"></text>
+<text x="80" y="732" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">My own mobile number is 9829563104 (Airtel). I give my call records with consent.</text>
+<text x="80" y="766" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a"></text>
+<text x="80" y="800" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">I request that action be taken.</text>
+<text x="80" y="834" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a"></text>
+<text x="80" y="868" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">Yours faithfully,</text>
+<text x="80" y="902" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">(signature)</text>
+<text x="80" y="936" font-family="Courier New, monospace" font-size="19" fill="#2a2a2a">Complainant, Ana Sagar, Ajmer</text>
+<path d="M 92 874 c 20 -18 40 10 60 -6 s 30 12 50 -4 s 24 8 40 -2" fill="none" stroke="#33415c" stroke-width="2"/>
+<text x="410" y="530" text-anchor="middle" transform="rotate(-24 410 530)" font-family="Helvetica, Arial" font-size="75" font-weight="700" fill="#b0281c" opacity="0.13">SYNTHETIC TRAINING</text>
+</svg>

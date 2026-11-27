@@ -1,20 +1,30 @@
-// Offline map: MapLibre GL with a base layer served by the unit server (public/tiles). No external map service.
+// Offline map: MapLibre GL on the Protomaps basemap served by the unit server (/maps/corridor.pmtiles). No external
+// map service. With no archive installed the map says so and draws the case data on a plain background.
 // Towers are drawn as sector wedges of approximate coverage, never as pins that imply an exact position.
 import { useEffect, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Map as MLMap, Marker, GeoJSONSource } from 'maplibre-gl';
-import { cssVar } from '../design/colors';
+import { cssVar, useAccentVersion } from '../design/colors';
+import { baseStyle, basemapStatus, registerPmtiles, type BasemapStatus } from '../design/basemap';
 
 export interface MapTower { cell_id: string; area: string; lat: number; lon: number; azimuth?: number; beamwidth?: number; radius?: number }
 export interface MapStop { n: number; lat: number; lon: number; label: string; cell: string }
 export interface MapPath { id: string; pts: [number, number][]; style: 'solid' | 'dashed' | 'dotted'; tone?: 'ink' | 'accent' }
+/** A place from the case, not a tower: a reported spot from the complaint, or a tower dump site. */
+export interface MapPlace { id: string; lat: number; lon: number; label: string; kind: 'handover' | 'dump' }
 export interface MapMover { id: string; lat: number; lon: number; label: string; tone: 'ink' | 'accent' }
 export interface MapProps {
   towers: MapTower[]; stops?: MapStop[]; compare?: MapStop[]; rings?: { lat: number; lon: number }[]; current?: number | null;
   onStop?: (n: number) => void; onTower?: (cell: string) => void; center?: [number, number]; zoom?: number; height?: number | string; highlight?: string | null;
-  paths?: MapPath[]; movers?: MapMover[]; labels?: boolean; fit?: boolean; stopLine?: 'solid' | 'dotted';
+  paths?: MapPath[]; movers?: MapMover[]; labels?: boolean; fit?: boolean; stopLine?: 'solid' | 'dotted'; places?: MapPlace[];
 }
 export const CAVEAT = 'Tower area, not exact position';
+/** MapLibre sets a marker's aria-label to "Map marker" when it is added to the map; put ours back after addTo. */
+function labelled<T extends { addTo(m: MLMap): T }>(mk: T, el: HTMLElement): T {
+  const add = mk.addTo.bind(mk);
+  mk.addTo = (m: MLMap) => { const r = add(m); if (el.dataset.label) el.setAttribute('aria-label', el.dataset.label); return r; };
+  return mk;
+}
 
 /** Sector polygon: centre, azimuth and beamwidth in degrees, radius in metres. 360 degrees or more draws a circle. */
 export function sector(lat: number, lon: number, az = 0, bw = 360, r = 600): [number, number][] {
@@ -30,33 +40,28 @@ export function sector(lat: number, lon: number, az = 0, bw = 360, r = 600): [nu
   return pts;
 }
 
-export default function MapView({ towers, stops = [], compare = [], rings = [], current, onStop, onTower, center, zoom = 11.3, height = 520, highlight, paths = [], movers = [], labels = true, fit = true, stopLine = 'solid' }: MapProps) {
+export default function MapView({ towers, stops = [], compare = [], rings = [], current, onStop, onTower, center, zoom = 11.3, height = 520, highlight, paths = [], movers = [], labels = true, fit = true, stopLine = 'solid', places = [] }: MapProps) {
   const el = useRef<HTMLDivElement>(null);
+  const accentV = useAccentVersion();
   const map = useRef<MLMap | null>(null);
   const markers = useRef<Marker[]>([]);
   const moverMk = useRef<Map<string, Marker>>(new Map());
   const [ready, setReady] = useState(false);
+  const [base, setBase] = useState<BasemapStatus | null>(null);
   const libRef = useRef<typeof import('maplibre-gl') | null>(null);
   useEffect(() => {
     let dead = false;
-    import('maplibre-gl').then((ml) => {
+    Promise.all([import('maplibre-gl'), basemapStatus()]).then(([ml, st]) => {
       if (dead || !el.current) return;
       libRef.current = ml;
-      const ink = cssVar('--ink'), border = cssVar('--border-strong'), s2 = cssVar('--surface-2'), s3 = cssVar('--surface-3'), surf = cssVar('--surface');
+      setBase(st);
+      registerPmtiles(ml);
       const m = new ml.Map({
-        container: el.current, attributionControl: false, center: center ? [center[1], center[0]] : [75.8, 26.88], zoom, maxZoom: 15.5, minZoom: 9,
-        style: { version: 8, sources: { base: { type: 'geojson', data: '/tiles/jaipur-base.geojson' } }, layers: [
-          { id: 'bg', type: 'background', paint: { 'background-color': s2 } },
-          { id: 'boundary', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'boundary'], paint: { 'line-color': border, 'line-width': 1, 'line-dasharray': [4, 3] } },
-          { id: 'water', type: 'fill', source: 'base', filter: ['==', ['get', 'kind'], 'water'], paint: { 'fill-color': s3 } },
-          { id: 'area', type: 'fill', source: 'base', filter: ['==', ['get', 'kind'], 'area'], paint: { 'fill-color': surf, 'fill-outline-color': border } },
-          { id: 'roads-case', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'road'], paint: { 'line-color': surf, 'line-width': 5 } },
-          { id: 'roads', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'road'], paint: { 'line-color': border, 'line-width': 1.5 } },
-          { id: 'sectors', type: 'fill', source: 'base', filter: ['==', ['get', 'kind'], '__none'], paint: { 'fill-color': ink, 'fill-opacity': 0.06 } },
-        ] },
+        container: el.current, attributionControl: st.tiles ? { compact: true } : false, center: center ? [center[1], center[0]] : [75.8, 26.88], zoom, maxZoom: 16, minZoom: 6,
+        style: baseStyle(st),
       });
       m.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
-      m.on('load', () => { map.current = m; setReady(true); });
+      m.on('load', () => { map.current = m; setReady(true); if (import.meta.env.DEV) (window as unknown as { __trinetraMap?: MLMap }).__trinetraMap = m; });
     });
     return () => { dead = true; map.current?.remove(); map.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -70,6 +75,7 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
     const upsert = (id: string, data: GeoJSON.FeatureCollection, add: () => void) => { const src = m.getSource(id) as GeoJSONSource | undefined; if (src) src.setData(data); else { m.addSource(id, { type: 'geojson', data }); add(); } };
     // sectors
     const sec: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: towers.map((t) => ({ type: 'Feature', properties: { cell: t.cell_id, hl: t.cell_id === highlight ? 1 : 0 }, geometry: { type: 'Polygon', coordinates: [sector(t.lat, t.lon, t.azimuth, t.beamwidth, t.radius)] } })) };
+    for (const id of ['wedges-fill', 'wedges-line']) if (m.getLayer(id)) { m.setPaintProperty(id, id === 'wedges-fill' ? 'fill-color' : 'line-color', ['case', ['==', ['get', 'hl'], 1], acc, ink]); }
     upsert('wedges', sec, () => {
       m.addLayer({ id: 'wedges-fill', type: 'fill', source: 'wedges', paint: { 'fill-color': ['case', ['==', ['get', 'hl'], 1], acc, ink], 'fill-opacity': ['case', ['==', ['get', 'hl'], 1], 0.22, 0.07] } });
       m.addLayer({ id: 'wedges-line', type: 'line', source: 'wedges', paint: { 'line-color': ['case', ['==', ['get', 'hl'], 1], acc, ink], 'line-opacity': 0.35, 'line-width': 1 } });
@@ -85,29 +91,36 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
     if (labels) for (const t of towers) {
       const d = document.createElement('div');
       d.className = 'tower-mk';
-      d.setAttribute('role', 'button'); d.setAttribute('aria-label', `Tower area ${t.area} ${t.cell_id}`); d.tabIndex = 0;
+      if (onTower) { d.setAttribute('role', 'button'); d.tabIndex = 0; } else d.setAttribute('role', 'img');
+      d.setAttribute('aria-label', `Tower area ${t.area} ${t.cell_id}`); d.dataset.label = `Tower area ${t.area} ${t.cell_id}`;
       d.innerHTML = `<span class="nm"${highlight === t.cell_id ? ' style="font-weight:700"' : ''}>${t.area}</span>`;
       d.onclick = () => onTower?.(t.cell_id);
       d.onkeydown = (e) => { if (e.key === 'Enter') onTower?.(t.cell_id); };
-      markers.current.push(new ml.Marker({ element: d, anchor: 'center' }).setLngLat([t.lon, t.lat]).addTo(m));
+      markers.current.push(labelled(new ml.Marker({ element: d, anchor: 'center' }), d).setLngLat([t.lon, t.lat]).addTo(m));
     }
-    for (const r of rings) { const d = document.createElement('div'); d.className = 'ring-mk'; markers.current.push(new ml.Marker({ element: d }).setLngLat([r.lon, r.lat]).addTo(m)); }
+    for (const r of rings) { const d = document.createElement('div'); d.className = 'ring-mk'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'Same tower within the co-location window'); d.dataset.label = 'Same tower within the co-location window'; markers.current.push(labelled(new ml.Marker({ element: d }), d).setLngLat([r.lon, r.lat]).addTo(m)); }
     const place = (s: MapStop, cmp: boolean, idx: number, arr: MapStop[]) => {
       const same = arr.slice(0, idx).filter((p) => p.cell === s.cell).length;
       const d = document.createElement('button');
       d.className = `stop-mk ${cmp ? 'cmp' : ''} ${!cmp && current === s.n ? 'cur' : ''}`;
-      d.textContent = String(s.n); d.setAttribute('aria-label', `${cmp ? 'Comparison stop' : 'Stop'} ${s.n}, ${s.label}`);
+      d.textContent = String(s.n); d.setAttribute('aria-label', `${cmp ? 'Comparison stop' : 'Stop'} ${s.n}, ${s.label}`); d.dataset.label = `${cmp ? 'Comparison stop' : 'Stop'} ${s.n}, ${s.label}`;
       d.onclick = () => !cmp && onStop?.(s.n);
-      markers.current.push(new ml.Marker({ element: d, offset: [same * 14 + (cmp ? -16 : 0), -18 - same * 4] }).setLngLat([s.lon, s.lat]).addTo(m));
+      markers.current.push(labelled(new ml.Marker({ element: d, offset: [same * 30 + (cmp ? -32 : 0), -18 - same * 4] }), d).setLngLat([s.lon, s.lat]).addTo(m));
     };
+    for (const p of places) {
+      const d = document.createElement('div');
+      d.className = `place-mk ${p.kind}`; d.setAttribute('role', 'img'); d.setAttribute('aria-label', p.label); d.dataset.label = p.label; d.title = p.label;
+      d.innerHTML = `<span class="pin"></span><span class="nm">${p.label.replace(/[<>&]/g, '')}</span>`;
+      markers.current.push(labelled(new ml.Marker({ element: d, anchor: 'bottom' }), d).setLngLat([p.lon, p.lat]).addTo(m));
+    }
     compare.forEach((s, i, a) => place(s, true, i, a));
     stops.forEach((s, i, a) => place(s, false, i, a));
-    const pts: [number, number][] = [...stops.map((p) => [p.lat, p.lon] as [number, number]), ...compare.map((p) => [p.lat, p.lon] as [number, number]), ...paths.flatMap((p) => p.pts)];
+    const pts: [number, number][] = [...places.map((p) => [p.lat, p.lon] as [number, number]), ...stops.map((p) => [p.lat, p.lon] as [number, number]), ...compare.map((p) => [p.lat, p.lon] as [number, number]), ...paths.flatMap((p) => p.pts)];
     if (fit && pts.length > 1 && current == null) {
       const b = new ml.LngLatBounds(); pts.forEach((p) => b.extend([p[1], p[0]]));
-      m.fitBounds(b, { padding: 70, maxZoom: 14, duration: 0 });
+      m.fitBounds(b, { padding: { top: 100, bottom: 60, left: 200, right: 80 }, maxZoom: 14, duration: 0 });
     }
-  }, [ready, towers, stops, compare, rings, current, highlight, paths, labels]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, towers, stops, compare, rings, current, highlight, paths, labels, accentV, places]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onTowerRef = useRef(onTower);
   onTowerRef.current = onTower;
@@ -122,9 +135,9 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
       let mk = moverMk.current.get(v.id);
       if (!mk) {
         const d = document.createElement('div');
-        d.className = 'mover'; d.style.background = v.tone === 'accent' ? 'var(--accent)' : 'var(--ink)';
-        d.setAttribute('aria-label', v.label); d.title = v.label;
-        mk = new ml.Marker({ element: d }).setLngLat([v.lon, v.lat]).addTo(m);
+        d.className = 'mover'; d.setAttribute('role', 'img'); d.style.background = v.tone === 'accent' ? 'var(--accent)' : 'var(--ink)';
+        d.setAttribute('aria-label', v.label); d.dataset.label = v.label; d.title = v.label;
+        mk = labelled(new ml.Marker({ element: d }), d).setLngLat([v.lon, v.lat]).addTo(m);
         moverMk.current.set(v.id, mk);
       } else mk.setLngLat([v.lon, v.lat]);
     }
@@ -142,6 +155,8 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
     <div className="mapbox" style={{ height }}>
       <div ref={el} style={{ position: 'absolute', inset: 0 }} aria-label="Map of tower areas" />
       <div className="map-caveat" title="The shaded wedge is the sector's approximate coverage.">{CAVEAT}.</div>
+      {base && !base.tiles && <div className="map-banner" role="status">Map tiles not installed. Run <code>make maps</code>. Case data is drawn on a plain background.</div>}
+      {base && base.tiles && !base.fonts && <div className="map-banner" role="status">Map fonts not installed, so place names are hidden. Run <code>make maps</code>.</div>}
     </div>
   );
 }

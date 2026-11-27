@@ -7,18 +7,19 @@ import { HowLocationWorks } from '../components/LocationExplainer';
 const gapText = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 import { Button, Load, PageHead, Skeleton, useApi, Banner } from '../components/ui';
 import { Cites, citesOf, TowerLink } from '../components/evidence';
-import { fmtDateTime, fmtTime, ist, toInputDateTime, fromInputDateTime } from '../lib/format';
+import { fmtDateTime, fmtTime, toInputDateTime, fromInputDateTime } from '../lib/format';
 import { downloadText, toCsv } from '../lib/download';
 const MapView = lazy(() => import('../components/MapView'));
 
 export default function Location() {
   const { caseId = '' } = useParams();
   const [sp, setSp] = useSearchParams();
-  const subject = sp.get('subject') || 'A';
-  const from = sp.get('from') ? (+sp.get('from')! || fromInputDateTime(sp.get('from')!)!) : ist(2026, 10, 14, 18);
-  const to = sp.get('to') ? (+sp.get('to')! || fromInputDateTime(sp.get('to')!)!) : from + 12 * 3600000;
+  // Subject, from and to default on the server from the case: first suspect, reported day or authority period.
+  const subject0 = sp.get('subject') || undefined;
+  const from0 = sp.get('from') ? (+sp.get('from')! || fromInputDateTime(sp.get('from')!)!) : undefined;
+  const to0 = sp.get('to') ? (+sp.get('to')! || fromInputDateTime(sp.get('to')!)!) : undefined;
   const compare = sp.get('compare') || '';
-  const q = useApi([caseId, 'location', subject, from, to, compare], () => analysis.location(caseId, { subject, from, to, compare: compare || undefined }));
+  const q = useApi([caseId, 'location', subject0, from0, to0, compare], () => analysis.location(caseId, { subject: subject0, from: from0, to: to0, compare: compare || undefined }));
   const [cur, setCur] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); setCur(null); };
@@ -31,12 +32,12 @@ export default function Location() {
   const towers = useMemo(() => q.data?.towers || [], [q.data]);
   const cov = useApi([caseId, 'coverage'], () => analyse.coverage(caseId));
   return (
-    <Load q={q}>{(d) => (
+    <Load q={q}>{(d) => { const subject = d.subject, from = d.from ?? 0, to = d.to ?? 0; return (
       <>
         <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Map" sub={`Tower areas that served subject ${subject}, in order. Tower area, not exact position.`} actions={<>
           <HowLocationWorks />
           <Button icon={<Download size={16} />} onClick={() => { analysis.locationExported(caseId, 'CSV'); downloadText(`${caseId}-location-${subject}.csv`, toCsv(['Stop', 'First', 'Last', 'Tower', 'Cell', 'Records'], stops.map((s) => [s.n, fmtDateTime(s.first), fmtDateTime(s.last), s.area, s.cell, s.count]), [`${caseId} subject ${subject}`, 'Tower shows approximate coverage area, not an exact position'])); }}>Export stops</Button>
-          <Button kind="primary" icon={<Printer size={16} />} onClick={() => { analysis.locationExported(caseId, 'PDF'); window.print(); }}>Export map</Button>
+          <Button icon={<Printer size={16} />} onClick={() => { analysis.locationExported(caseId, 'PDF'); window.print(); }}>Export map</Button>
         </>} />
         <div className="row" style={{ marginBottom: 12 }}>
           <label className="small">Subject <select className="input" style={{ width: 120 }} value={subject} onChange={(e) => set('subject', e.target.value)}>{d.subs.map((x) => <option key={x.letter}>{x.letter}</option>)}</select></label>
@@ -44,11 +45,18 @@ export default function Location() {
           <label className="small">From <input type="datetime-local" className="input" style={{ width: 220 }} value={toInputDateTime(from)} onChange={(e) => { const v = fromInputDateTime(e.target.value); if (v) set('from', String(v)); }} /></label>
           <label className="small">To <input type="datetime-local" className="input" style={{ width: 220 }} value={toInputDateTime(to)} onChange={(e) => { const v = fromInputDateTime(e.target.value); if (v) set('to', String(v)); }} /></label>
         </div>
+        {d.window && <section className="map-hero" data-level="1" aria-label="Hand over window">
+          <div className="grow"><span className="eyebrow" style={{ margin: 0 }}>Hand over window</span>
+            <p className="map-hero-t">{fmtDateTime(d.window.from).slice(0, 10)}, {fmtTime(d.window.from)} to {fmtTime(d.window.to)}. Reported hand over at {fmtTime(d.handover!.at)}.</p>
+            <div className="map-hero-subs">{d.present.map((p) => <button key={p.letter} type="button" className={`chip ${subject === p.letter && from === d.window!.from ? 'on' : ''}`} onClick={() => { const n = new URLSearchParams(sp); n.set('subject', p.letter); n.set('from', String(d.window!.from)); n.set('to', String(d.window!.to)); setSp(n, { replace: true }); setCur(null); }}><strong>{p.letter}</strong>&nbsp;{p.area.split(',')[0]} {fmtTime(p.at)}</button>)}</div>
+          </div>
+          <Button kind="primary" icon={<Play size={16} />} onClick={() => { const n = new URLSearchParams(sp); n.set('from', String(d.window!.from)); n.set('to', String(d.window!.to)); setSp(n, { replace: true }); setCur(0); setPlaying(true); }}>Replay the window</Button>
+        </section>}
         {d.main.unknown.length > 0 && <Banner link={{ label: 'Import the tower list', to: '/reference/towers/import' }}>{d.main.unknown.length} records at unknown towers are not on the map.</Banner>}
         <div className="grid">
           <div className="span-8">
             <div className="row" style={{ marginBottom: 8 }}><span className="chip plain">Range {fmtDateTime(from)} to {fmtDateTime(to)}</span>{cov.data && <span className="chip plain" title="Legal authority">Authority {cov.data.refs.join(', ')}: {fmtDateTime(cov.data.from).slice(0, 10)} to {fmtDateTime(cov.data.to).slice(0, 10)}</span>}</div>
-            <Suspense fallback={<Skeleton />}><MapView towers={towers} stops={mapStops} compare={cmpStops} rings={rings} current={cur} onStop={setCur} highlight={stops.find((s) => s.n === cur)?.cell} stopLine="dotted" height="calc(100vh - 380px)" /></Suspense>
+            <Suspense fallback={<Skeleton />}><MapView towers={towers} places={d.places} labels={false} stops={mapStops} compare={cmpStops} rings={rings} current={cur} onStop={setCur} highlight={stops.find((s) => s.n === cur)?.cell} stopLine="dotted" height="calc(100vh - 380px)" /></Suspense>
             <div className="row" style={{ marginTop: 8 }}>
               <Button icon={playing ? <Pause size={16} /> : <Play size={16} />} onClick={() => { if (!playing && (cur == null || cur >= stops.length)) setCur(0); setPlaying(!playing); }} disabled={!stops.length}>{playing ? 'Pause' : 'Play'}</Button>
               <Button small onClick={() => setCur((c) => Math.max(1, (c ?? 2) - 1))}>Previous stop</Button><Button small onClick={() => setCur((c) => Math.min(stops.length, (c ?? 0) + 1))}>Next stop</Button>
@@ -61,7 +69,7 @@ export default function Location() {
               <ol className="list-ruled" style={{ padding: '0 16px' }}>{stops.map((s, i) => <li key={s.n} className="item" style={{ cursor: 'pointer', background: cur === s.n ? 'var(--surface-2)' : undefined, flexWrap: 'wrap' }} onClick={() => setCur(s.n)}>
                 {i > 0 && <div className="small muted" style={{ width: '100%', marginTop: -6 }}>Unknown for {gapText(s.first - stops[i - 1].last)}</div>}
                 <span className="stop-mk" style={{ width: 24, height: 24, flex: 'none' }}>{s.n}</span>
-                <div className="grow"><div><span className="mono">{fmtTime(s.first)}{s.last !== s.first && ` to ${fmtTime(s.last)}`}</span> <TowerLink caseId={caseId} cell={s.cell} /></div><div className="small muted">{s.count} record{s.count > 1 ? 's' : ''} <Cites cites={citesOf(s.records)} max={1} /></div></div></li>)}
+                <div className="grow"><div><span className="nowrap">{fmtTime(s.first)}{s.last !== s.first && ` to ${fmtTime(s.last)}`}</span> <TowerLink caseId={caseId} cell={s.cell} /></div><div className="small muted">{s.count} record{s.count > 1 ? 's' : ''} <Cites cites={citesOf(s.records)} max={1} /></div></div></li>)}
                 {stops.length === 0 && <li className="item muted">No located records in this window.</li>}</ol>
             </section>
             {d.rings.length > 0 && <section className="panel"><h2 style={{ marginBottom: 6 }}>Same tower within 45 minutes</h2>{d.rings.map((o) => <p key={o.id} className="small">{o.area}: {o.a.subject} {fmtTime(o.a.start_ts)}, {o.b.subject} {fmtTime(o.b.start_ts)} <Cites cites={citesOf([o.a, o.b])} max={2} /></p>)}<Link to={`/cases/${caseId}/analysis/colocation?pair=${subject}${compare}`} className="small">Open co-location</Link></section>}
@@ -74,6 +82,6 @@ export default function Location() {
           </aside>
         </div>
       </>
-    )}</Load>
+    ); }}</Load>
   );
 }

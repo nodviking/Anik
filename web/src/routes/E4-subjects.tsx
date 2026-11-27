@@ -30,7 +30,7 @@ export default function Subjects() {
           { key: 'number', label: 'Number', get: (x) => x.s.number, render: (x) => <Num caseId={caseId} n={x.s.number} /> },
           { key: 'devices', label: 'Handsets (IMEI)', get: (x) => x.imeis.length, render: (x) => <span className="small">{x.imeis.filter(Boolean).map((i) => <div key={i}><Imei caseId={caseId} imei={i} /></div>)}</span> },
           { key: 'records', label: 'Records', num: true, get: (x) => x.records },
-          { key: 'period', label: 'Period', get: (x) => x.from, render: (x) => x.records ? <span className="mono small">{fmtDate(x.from)} to {fmtDate(x.to)}</span> : 'No data yet' },
+          { key: 'period', label: 'Period', get: (x) => x.from, render: (x) => x.records ? <span className="nowrap small">{fmtDate(x.from)} to {fmtDate(x.to)}</span> : 'No data yet' },
         ]} />
         <section className="panel" style={{ marginTop: 24 }}>
           <h2 style={{ marginBottom: 8 }}>Numbers of interest</h2>

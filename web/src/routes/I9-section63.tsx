@@ -35,6 +35,7 @@ function Pack({ caseId, d }: { caseId: string; d: D }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const chosen = d.files.filter((x) => sel.includes(x.id));
+  const st = useApi([caseId, 's63-check', sel.join(',')], () => outcome.s63Check(caseId, sel));
   const locked = (label: string, value: React.ReactNode, source: string) => <div className="field"><div className="flabel row" style={{ gap: 6 }}><Lock size={12} aria-label="Locked" />{label}</div><div className="input" style={{ background: 'var(--surface-3)', minHeight: 0 }}>{value}</div><div className="help">Source: {source}</div></div>;
   const build = async (what: 'cert' | 'hashes' | 'rows') => {
     setBusy(true); setErr(null);
@@ -65,6 +66,10 @@ function Pack({ caseId, d }: { caseId: string; d: D }) {
     <>
       <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Findings and reports" sub={d.draftLine} />
       <OutcomeTabs />
+      <div className="row" style={{ alignItems: 'center', gap: 16, margin: '8px 0 40px' }} aria-live="polite">
+        <span className="l1" data-level="1" style={{ margin: 0 }}>{!st.data ? 'Checking the originals' : !sel.length ? 'Choose the files for the pack' : st.data.ok ? 'Ready to download' : `Blocked: ${st.data.changed.length} file${st.data.changed.length === 1 ? '' : 's'} changed since receipt`}</span>
+        {st.data && sel.length > 0 && <span className={`status ${st.data.ok ? 'ok' : 'bad'}`}>{st.data.ok ? `${sel.length} originals match their recorded SHA-256` : st.data.changed.join(', ')}</span>}
+      </div>
       <div className="grid">
         <section className="panel span-12">
           <h2 style={{ marginBottom: 12 }}>Pack builder</h2>

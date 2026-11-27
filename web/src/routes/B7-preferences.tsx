@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { me } from '../lib/api';
 import { Button, Confirm, Field, PageHead, Saved } from '../components/ui';
 import { useSession, bumpSession, applyPrefs } from '../shells/session';
+import { AccentControl, accentLabAllowed } from '../shell/AccentLab';
 import { defaultPrefs } from '../server/store';
 import type { Preferences } from '../server/types';
 
@@ -31,6 +32,7 @@ export default function PreferencesPage() {
           <Opt k="startPage" label="Start page after sign-in" value={p.startPage} opts={[['/dashboard', 'Dashboard'], ['/cases', 'Case list'], ['/inbox', 'Inbox']]} onSel={(v) => save('startPage', { startPage: v as Preferences['startPage'] })} />
           <label className="check"><input type="checkbox" checked={p.rememberId} onChange={(e) => { save('rememberId', { rememberId: e.target.checked }); try { if (e.target.checked) localStorage.setItem('trinetra.officerId', s.officer.id); else localStorage.removeItem('trinetra.officerId'); } catch { /* storage blocked */ } }} /> Remember my Officer ID on this computer<Saved show={savedKey === 'rememberId'} /></label>
         </section>
+        {accentLabAllowed(s.roles) && <section className="span-12 panel" aria-label="Accent colour (testing)"><h2 style={{ marginBottom: 12 }}>Accent colour (testing)</h2><AccentControl /></section>}
         <section className="span-6 panel" aria-label="Preview">
           <h2 style={{ marginBottom: 12 }}>Live preview</h2>
           <div className="tablewrap"><table className="t"><thead><tr><th><button>Number</button></th><th className="num"><button>Count <span className="sorted">(sorted)</span></button></th></tr></thead><tbody><tr><td className="mono">+91 98293 01930</td><td className="num">110</td></tr><tr><td className="mono">+91 63761 19911</td><td className="num">51</td></tr></tbody></table></div>

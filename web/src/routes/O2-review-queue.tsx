@@ -16,8 +16,8 @@ export default function ReviewQueue() {
         <Tabs active={type} items={Object.entries(d.counts).map(([k, v]) => ({ key: k === 'all' ? 'all' : k.split(' ')[0].toLowerCase(), label: k === 'all' ? 'All' : k, count: v, to: `?type=${k === 'all' ? 'all' : k.split(' ')[0].toLowerCase()}` }))} />
         {d.items.length === 0 ? <Empty text="Nothing is waiting for your review." /> : <Table rows={d.items} rowKey={(i) => i.href + i.title} onRow={(i) => nav(i.href)} defaultSort={{ key: 'since', dir: 'asc' }} cols={[
           { key: 'type', label: 'Type', get: (i) => i.type }, { key: 'title', label: 'Item', get: (i) => i.title }, { key: 'case', label: 'Case', get: (i) => i.caseId || '', mono: true },
-          { key: 'since', label: 'Waiting since', get: (i) => i.since, render: (i) => <span className="mono small">{fmtDateTime(i.since)}</span> },
-          { key: 'due', label: 'Due', get: (i) => i.due, render: (i) => i.due < nowIst() ? <strong>Past due</strong> : <span className="mono small">{fmtDateTime(i.due)}</span> },
+          { key: 'since', label: 'Waiting since', get: (i) => i.since, render: (i) => <span className="nowrap small">{fmtDateTime(i.since)}</span> },
+          { key: 'due', label: 'Due', get: (i) => i.due, render: (i) => i.due < nowIst() ? <strong>Past due</strong> : <span className="nowrap small">{fmtDateTime(i.due)}</span> },
         ]} />}
       </>
     )}</Load>

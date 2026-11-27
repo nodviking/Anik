@@ -1,26 +1,26 @@
-// F11 Contact network: subjects, shared numbers and contacts; line thickness by volume.
+// F11 Contact network. Default view: who links the subjects (layered rows, no overlapping labels). Matrix for
+// printing. The force graph stays as a third tab, Full graph.
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Download, LayoutGrid } from 'lucide-react';
 import { analysis, boards } from '../lib/api';
-import { Banner, Button, Load, PageHead, SidePanel, useApi, KV } from '../components/ui';
+import { Banner, Button, Load, PageHead, SidePanel, Tabs, useApi, KV } from '../components/ui';
+import { LinkMatrix, LinkView } from '../components/LinkView';
 import { Cites, citesOf } from '../components/evidence';
-import { fmtMsisdn } from '../lib/format';
-import { svgToPng } from '../lib/download';
+import { NetworkGraph } from '../components/NetworkGraph';
 import { useSession } from '../shells/session';
+import { fmtMsisdn } from '../lib/format';
 import type { BoardState } from '../server/types';
 
 type N = { id: string; kind: 'subject' | 'shared' | 'other'; label: string; count: number };
-export default function ContactNetwork() {
+function FullGraph({ tabs }: { tabs: React.ReactNode }) {
   const { caseId = '' } = useParams();
   const [sp, setSp] = useSearchParams();
   const min = +(sp.get('min') || 6);
   const tod = sp.get('tod') === 'night' ? 'night' : 'all';
   const q = useApi([caseId, 'network', min, tod], () => analysis.network(caseId, { min, tod }));
   const [sel, setSel] = useState<string | null>(null);
-  const [moved, setMoved] = useState<Record<string, [number, number]>>({});
-  const drag = useRef<string | null>(null);
-  const svg = useRef<SVGSVGElement>(null);
+  const cyRef = useRef<import('cytoscape').Core | null>(null);
   const nav = useNavigate();
   const s = useSession();
   const layout = useMemo(() => {
@@ -39,47 +39,89 @@ export default function ContactNetwork() {
     }
     return pos;
   }, [q.data]);
-  const P = (id: string) => moved[id] || layout[id] || [0, 0];
+  const P = (id: string): [number, number] => { const p = cyRef.current?.getElementById(id).position(); return p ? [p.x, p.y] : layout[id] || [0, 0]; };
   return (
     <Load q={q}>{(d) => {
       const tooMany = d.nodes.length > 150;
       const cur = d.nodes.find((n) => n.id === sel) as N | undefined;
-      const maxE = Math.max(1, ...d.edges.map((e) => e.count));
       const toBoard = async () => {
         const st: BoardState = { cards: d.nodes.map((n) => ({ id: `n-${n.id}`, kind: n.kind === 'subject' ? 'subject' : n.kind === 'shared' ? 'shared' : 'number', x: Math.round(P(n.id)[0] / 24) * 24, y: Math.round(P(n.id)[1] / 24) * 24, w: 180, h: 72, title: n.kind === 'subject' ? `Subject ${n.label}` : n.label, lines: [`${n.count || ''} records`.trim()], citations: citesOf(d.edges.filter((e) => e.to === n.id).flatMap((e) => e.records)).slice(0, 100), ref: n.kind === 'subject' ? n.label : n.id })), lines: d.edges.map((e, i) => ({ id: `e${i}`, from: `n-${e.from}`, to: `n-${e.to}`, label: String(e.count), citations: citesOf(e.records).slice(0, 50) })) };
         const b = await boards.create(caseId, false, `Network, minimum ${min}`, st);
         nav(`/cases/${caseId}/boards/${b.id}`);
       };
+      const curEdges = d.edges.filter((e) => e.to === sel || e.from === sel);
       return (
-        <>
-          <PageHead title="Contact network" sub={`Who is connected to whom across all subjects. Lines with at least ${min} records; thickness by volume. ${d.hidden} numbers hidden below the threshold.`} actions={<>
-            <Button icon={<Download size={16} />} onClick={() => svg.current && svgToPng(svg.current, `${caseId}-network.png`)}>Export image</Button>
-            {s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit' && <Button kind="primary" icon={<LayoutGrid size={16} />} onClick={toBoard} disabled={tooMany}>Open as board</Button>}
+        <div className={cur ? 'with-panel' : ''}>
+          <PageHead eyebrow="Analyse" title="Contact network" sub={`Lines with at least ${min} records; width by volume. ${d.hidden} numbers below the threshold.`} children={tabs} actions={<>
+            <Button icon={<Download size={16} />} onClick={() => { const png = cyRef.current?.png({ full: true, scale: 2, bg: 'white' }); if (png) { const a = document.createElement('a'); a.href = png; a.download = `${caseId}-network.png`; a.click(); } }}>Export image</Button>
+            {s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit' && <Button kind="primary" icon={<LayoutGrid size={16} />} onClick={toBoard} disabled={tooMany}>Open on board</Button>}
           </>} />
-          <div className="row" style={{ marginBottom: 12 }}>
-            <label className="small">Minimum records per line <input type="range" min={1} max={40} value={min} onChange={(e) => setSp({ min: e.target.value, ...(tod === 'night' ? { tod } : {}) }, { replace: true })} aria-label="Minimum contacts" /> <span className="mono">{min}</span></label>
-            <label className="check"><input type="checkbox" checked={tod === 'night'} onChange={(e) => setSp({ min: String(min), ...(e.target.checked ? { tod: 'night' } : {}) })} />Night only</label>
+          <div className="parambar">
+            <label className="field" style={{ minWidth: 260 }}><span className="flabel">Minimum records per line: <span className="mono">{min}</span></span><input type="range" min={1} max={40} value={min} onChange={(e) => setSp({ min: e.target.value, ...(tod === 'night' ? { tod } : {}) }, { replace: true })} aria-valuetext={`${min} records`} /></label>
+            <label className="switch"><input type="checkbox" checked={tod === 'night'} onChange={(e) => setSp({ min: String(min), ...(e.target.checked ? { tod: 'night' } : {}) }, { replace: true })} />Night only</label>
           </div>
-          {tooMany ? <Banner>{d.nodes.length} numbers exceed the 150 that can be read on screen. Raise the threshold.</Banner> : (
-            <div className={cur ? 'with-panel' : ''}>
-              <div className="boardcanvas">
-                <svg ref={svg} viewBox="0 0 1000 640" width="100%" role="img" aria-label="Contact network" style={{ background: 'var(--surface)' }}
-                  onMouseMove={(e) => { if (!drag.current) return; const r = svg.current!.getBoundingClientRect(); setMoved((m) => ({ ...m, [drag.current!]: [((e.clientX - r.left) / r.width) * 1000, ((e.clientY - r.top) / r.height) * 640] })); }} onMouseUp={() => (drag.current = null)} onMouseLeave={() => (drag.current = null)}>
-                  {d.edges.map((e, i) => { const [x1, y1] = P(e.from), [x2, y2] = P(e.to); return <g key={i}><line x1={x1} y1={y1} x2={x2} y2={y2} stroke={sel && (e.to === sel || e.from === sel) ? 'var(--accent)' : 'var(--ink-3)'} strokeWidth={0.8 + (e.count / maxE) * 6} /><text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 3} fontSize="10" fontFamily="JetBrains Mono" fill="var(--ink-2)">{e.count}</text></g>; })}
-                  {d.nodes.map((n) => { const [x, y] = P(n.id); return <g key={n.id} onMouseDown={() => (drag.current = n.id)} onClick={() => setSel(n.id)} style={{ cursor: 'pointer' }} tabIndex={0} role="button" aria-label={n.kind === 'subject' ? `Subject ${n.label}` : n.label} onKeyDown={(e) => { if (e.key === 'Enter') setSel(n.id); }}>
-                    {n.kind === 'subject' ? <><circle cx={x} cy={y} r={22} fill="var(--ink)" /><text x={x} y={y + 6} textAnchor="middle" fill="var(--surface)" fontSize="18" fontWeight="600" fontFamily="Inter">{n.label}</text></>
-                      : n.kind === 'shared' ? <><circle cx={x} cy={y} r={11} fill="var(--surface)" stroke="var(--accent)" strokeWidth={3} /><text x={x} y={y + 24} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono">{n.label}</text></>
-                      : <><circle cx={x} cy={y} r={5} fill="var(--ink-3)" />{sel === n.id && <text x={x} y={y - 9} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono">{n.label}</text>}</>}
-                  </g>; })}
-                </svg>
+          {tooMany ? <Banner>{d.nodes.length} numbers at this threshold. Raise the minimum to draw the network.</Banner> : (
+            <div style={{ position: 'relative' }}>
+              <NetworkGraph nodes={d.nodes as N[]} edges={d.edges} onSelect={setSel} height="calc(100vh - 380px)" onReady={(cy) => { cyRef.current = cy; }} />
+              <div className="map-legend" style={{ top: 12, right: 12 }}>
+                <span className="row"><span className="subj" style={{ width: 18, height: 18, fontSize: 10 }}>A</span>Subject</span>
+                <span className="row"><span style={{ width: 14, height: 14, borderRadius: '50%', border: '3px solid var(--accent)', display: 'inline-block' }} />Shared by two or more</span>
+                <span className="row"><span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--ink-3)', display: 'inline-block', margin: '0 3px' }} />Other number, label on hover</span>
+                <span className="row"><span style={{ width: 22, height: 4, background: 'var(--border-strong)', display: 'inline-block' }} />Width: records</span>
               </div>
-              <p className="small muted" style={{ marginTop: 8 }}>Dark circles: subjects. Accent rings: numbers shared by two or more subjects. Grey dots: other numbers. Drag a node to move it for this session.</p>
             </div>
           )}
-          {cur && <SidePanel title={cur.kind === 'subject' ? `Subject ${cur.label}` : fmtMsisdn(cur.id)} onClose={() => setSel(null)} footer={cur.kind !== 'subject' ? <Button onClick={() => nav(`/cases/${caseId}/numbers/${cur.id.replace('+', '')}`)}>Open number in case</Button> : <Button onClick={() => nav(`/cases/${caseId}/subjects/${cur.label}`)}>Open subject</Button>}>
-            <KV rows={[['Kind', cur.kind === 'shared' ? 'Shared number' : cur.kind === 'subject' ? 'Subject' : 'Other number'], ['Lines', d.edges.filter((e) => e.to === cur.id || e.from === cur.id).map((e) => `${e.subject}: ${e.count}`).join(', ')]]} />
-            <div style={{ marginTop: 12 }}><Cites cites={citesOf(d.edges.filter((e) => e.to === cur.id).flatMap((e) => e.records))} max={4} /></div>
+          {cur && <SidePanel title={cur.kind === 'subject' ? `Subject ${cur.label}` : cur.label} onClose={() => setSel(null)}>
+            <KV rows={[['Kind', cur.kind === 'subject' ? 'Subject' : cur.kind === 'shared' ? 'Shared number' : 'Number'], ['Lines', String(curEdges.length)], ['Records on lines', String(curEdges.reduce((a, e) => a + e.count, 0))]]} />
+            <div style={{ marginTop: 12 }}><Cites cites={citesOf(curEdges.flatMap((e) => e.records))} title={`Records of ${cur.label}`} /></div>
           </SidePanel>}
+        </div>
+      );
+    }}</Load>
+  );
+}
+
+export default function ContactNetwork() {
+  const { caseId = '' } = useParams();
+  const [sp, setSp] = useSearchParams();
+  const view = sp.get('view') || 'links';
+  const tabs = <Tabs items={[{ key: 'links', label: 'Who links the subjects' }, { key: 'matrix', label: 'Matrix' }, { key: 'graph', label: 'Full graph' }]} active={view} onChange={(k) => setSp(k === 'links' ? {} : { view: k }, { replace: true })} />;
+  if (view === 'graph') return <FullGraph tabs={tabs} />;
+  return <Layered caseId={caseId} view={view} tabs={tabs} />;
+}
+
+function Layered({ caseId, view, tabs }: { caseId: string; view: string; tabs: React.ReactNode }) {
+  const [sp, setSp] = useSearchParams();
+  const min = +(sp.get('min') || 1);
+  const tod = sp.get('tod') === 'night' ? 'night' : 'all';
+  const service = sp.get('service') === '1';
+  const q = useApi([caseId, 'links', min, tod, service], () => analysis.links(caseId, { min, tod, service }));
+  const s = useSession();
+  const nav = useNavigate();
+  const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); };
+  return (
+    <Load q={q}>{(d) => {
+      const toBoard = async () => {
+        const W = 240, gap = 48, x0 = 48;
+        const cards: BoardState['cards'] = d.subjects.map((x, i) => ({ id: `subj-${x.letter}`, kind: 'subject', x: x0 + i * (W + gap), y: 24, w: W, h: 120, title: `Subject ${x.letter}`, lines: [fmtMsisdn(x.number)], citations: [], ref: x.letter }));
+        const mid = x0 + ((d.subjects.length - 1) * (W + gap)) / 2;
+        d.rows.slice(0, 12).forEach((r, i) => cards.push({ id: `sh-${r.number}`, kind: 'shared', x: Math.round(mid / 24) * 24, y: 216 + i * 120, w: W, h: 96, title: /^\+/.test(r.number) ? fmtMsisdn(r.number) : r.number, lines: [`Shared by ${r.subjects.join(', ')}`, `${r.total} records`], citations: r.cites.slice(0, 300), ref: r.number }));
+        d.others.forEach((o, i) => { if (o.n) cards.push({ id: `oth-${o.letter}`, kind: 'note', x: x0 + i * (W + gap), y: 216 + Math.min(12, d.rows.length) * 120 + 48, w: W, h: 72, title: `+${o.n} other contacts`, lines: [`${o.letter}, ${o.records} records`], citations: [] }); });
+        const lines: BoardState['lines'] = d.rows.slice(0, 12).flatMap((r) => r.subjects.map((l) => ({ id: `l-${l}-${r.number}`, from: `subj-${l}`, to: `sh-${r.number}`, label: String(r.per[l]), citations: r.cites.slice(0, 50), style: 'call' as const })));
+        for (const x of d.direct) lines.push({ id: `d-${x.a}-${x.b}`, from: `subj-${x.a}`, to: `subj-${x.b}`, label: `${x.n} direct`, citations: x.cites.slice(0, 100), style: 'call' });
+        const b = await boards.create(caseId, false, 'Who links the subjects', { cards, lines });
+        nav(`/cases/${caseId}/boards/${b.id}`);
+      };
+      const top = d.rows[0];
+      return (
+        <>
+          <PageHead eyebrow="Analyse" title="Contact network" sub={top ? <>{d.rows.length} numbers are shared by two or more subjects. The most shared is <span className="mono">{/^\+/.test(top.number) ? fmtMsisdn(top.number) : top.number}</span>, with {top.subjects.length} subjects and {top.total} records.</> : 'No number is shared by two or more subjects.'} actions={s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit' && <Button kind="primary" icon={<LayoutGrid size={16} />} onClick={toBoard}>Open on board</Button>}>{tabs}</PageHead>
+          <div className="parambar">
+            <label className="field" style={{ minWidth: 240 }}><span className="flabel">Minimum records per number: <span className="mono">{min}</span></span><input type="range" min={1} max={60} value={min} onChange={(e) => set('min', e.target.value === '1' ? null : e.target.value)} /></label>
+            <label className="switch"><input type="checkbox" checked={tod === 'night'} onChange={(e) => set('tod', e.target.checked ? 'night' : null)} />Night only ({d.night})</label>
+            <label className="switch"><input type="checkbox" checked={service} onChange={(e) => set('service', e.target.checked ? '1' : null)} />Include service numbers</label>
+          </div>
+          {view === 'matrix' ? <LinkMatrix d={d} /> : <LinkView d={d} caseId={caseId} />}
         </>
       );
     }}</Load>

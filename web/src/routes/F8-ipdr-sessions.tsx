@@ -57,7 +57,7 @@ export default function Ipdr() {
             <div className="grid">
               <section className="span-4 panel"><h2 style={{ marginBottom: 8 }}>Destinations (indicative)</h2><Bars rows={d.dest.map((x) => ({ key: x.label, label: x.label, value: x.sessions.length }))} /><p className="small muted" style={{ marginTop: 8 }}>Labels come from the reference list of IP ranges and are indicative only.</p></section>
               <section className="span-8"><Table rows={d.match.length && (ip || t) ? d.match : d.all} rowKey={(x) => x.session_id} onRow={(x) => nav(`/cases/${caseId}/records/${x.session_id}`)} defaultSort={{ key: 'start', dir: 'asc' }} cols={[
-                { key: 'start', label: 'Start (IST)', get: (x) => x.start_ts, render: (x) => <span className="mono small">{fmtDateTime(x.start_ts, true)}</span> },
+                { key: 'start', label: 'Start (IST)', get: (x) => x.start_ts, render: (x) => <span className="nowrap small">{fmtDateTime(x.start_ts, true)}</span> },
                 { key: 'dur', label: 'Length', num: true, get: (x) => x.end_ts - x.start_ts, render: (x) => fmtDuration(Math.round((x.end_ts - x.start_ts) / 1000)) },
                 { key: 'msisdn', label: 'Subscriber', get: (x) => x.msisdn, render: (x) => <Num caseId={caseId} n={x.msisdn} /> },
                 { key: 'pub', label: 'Public IP:port', get: (x) => x.public_ip + x.public_port, render: (x) => <span className="mono small">{x.public_ip}:{x.public_port}</span> },

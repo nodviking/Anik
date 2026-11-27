@@ -33,7 +33,7 @@ export default function Colocation() {
           </div>
           <div className="grid">
             <div className="span-7"><Table rows={d.rows} rowKey={(o) => o.id} selected={sel} onRow={(o) => setSel(o.id)} defaultSort={{ key: 'time', dir: 'asc' }} cols={[
-              { key: 'time', label: 'Time (IST)', get: (o) => o.a.start_ts, render: (o) => <span className="mono">{fmtDateTime(o.a.start_ts)}</span> },
+              { key: 'time', label: 'Time (IST)', get: (o) => o.a.start_ts, render: (o) => <span className="nowrap">{fmtDateTime(o.a.start_ts)}</span> },
               { key: 'pair', label: 'Pair', get: (o) => o.pair, render: (o) => `${o.pair[0]} and ${o.pair[1]}` },
               { key: 'tower', label: 'Tower', get: (o) => o.area, render: (o) => <TowerLink caseId={caseId} cell={o.cell} /> },
               { key: 'gap', label: 'Gap', num: true, get: (o) => o.gapMin, render: (o) => `${o.gapMin} min` },

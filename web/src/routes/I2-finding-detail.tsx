@@ -35,7 +35,7 @@ function Detail({ caseId, findingId }: { caseId: string; findingId: string }) {
       const verifyMode = sp.get('mode') === 'verify' || (f.status === 'Unverified' && f.requestedVerifier === d.me);
       return (
         <>
-          <PageHead title={`Finding ${f.id}`} sub={<><Status s={f.status} quiet={f.status !== 'Verified'} /> · written by {officerName(f.author)}, {fmtDateTime(f.createdAt)}{f.verifier && ` · ${f.status === 'Verified' ? 'verified' : 'decided'} by ${officerName(f.verifier)}, ${fmtDateTime(f.verifiedAt)}`}</>} actions={<>
+          <PageHead back={{ to: `/cases/${caseId}/findings`, label: 'Findings and reports' }} title={`Finding ${f.id}`} sub={<><Status s={f.status} quiet={f.status !== 'Verified'} /> · written by {officerName(f.author)}, {fmtDateTime(f.createdAt)}{f.verifier && ` · ${f.status === 'Verified' ? 'verified' : 'decided'} by ${officerName(f.verifier)}, ${fmtDateTime(f.verifiedAt)}`}</>} actions={<>
             {d.isAuthor && f.status === 'Unverified' && <Button onClick={() => setReqV(true)}>Request verification</Button>}
             {(d.isAuthor || s?.roles.includes('IO')) && f.status === 'Verified' && <Button onClick={() => setSup(true)}>Supersede with a new finding</Button>}
             {f.status === 'Unverified' && d.canVerify && <Button onClick={() => setRej(true)}>Reject finding</Button>}
@@ -68,7 +68,7 @@ function Detail({ caseId, findingId }: { caseId: string; findingId: string }) {
             <section className="span-12"><h2 style={{ fontSize: 20, margin: '8px 0 12px' }}>Cited rows ({f.citations.length})</h2>
               <Table rows={d.rows} rowKey={(x) => x.ct.fileId + x.ct.row} onRow={(x) => nav(`/cases/${caseId}/evidence/${x.ct.fileId}/preview?row=${x.ct.row}`)} defaultSort={{ key: 't', dir: 'asc' }} cols={[
                 { key: 'c', label: 'Citation', get: (x) => x.ct.row, render: (x) => <span className="cite" title={citeName(x.ct.fileId)}>{x.ct.fileId} : {x.ct.row}</span> },
-                { key: 't', label: 'Time (IST)', get: (x) => x.r?.start_ts || x.s?.start_ts || 0, render: (x) => <span className="mono small">{fmtDateTime(x.r?.start_ts || x.s?.start_ts, true)}</span> },
+                { key: 't', label: 'Time (IST)', get: (x) => x.r?.start_ts || x.s?.start_ts || 0, render: (x) => <span className="nowrap small">{fmtDateTime(x.r?.start_ts || x.s?.start_ts, true)}</span> },
                 { key: 'w', label: 'Record', get: (x) => x.r?.subject || '', render: (x) => x.r ? `${x.r.subject} ${x.r.call_type} ${fmtMsisdn(x.r.b_party)} ${fmtDuration(x.r.duration_s)}` : `${x.s?.public_ip}:${x.s?.public_port}` },
                 { key: 'o', label: 'Original row', get: (x) => (x.r || x.s)?.row_text || '', render: (x) => <span className="mono small">{(x.r || x.s)?.row_text}</span> },
               ]} />

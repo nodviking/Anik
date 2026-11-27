@@ -1,0 +1,41 @@
+# Production proxy: TLS 1.3 only, every request needs a device certificate from the unit CA; revoked ones are refused.
+# The certificate fingerprint and subject go to FastAPI, which trusts them only from this proxy's address.
+{
+	auto_https off
+	servers {
+		protocols h1 h2
+	}
+}
+
+trinetra.unit.local:443 {
+	tls /etc/trinetra/pki/server.crt /etc/trinetra/pki/server.key {
+		protocols tls1.3
+		client_auth {
+			mode require_and_verify
+			trust_pool file /etc/trinetra/pki/ca.crt
+			verifier leaf {
+				file /etc/trinetra/pki/ca.crl
+			}
+		}
+	}
+	header -Server
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+	header Strict-Transport-Security "max-age=63072000"
+	handle /maps/* {
+		root * /srv/trinetra
+		file_server
+	}
+	handle /api/* {
+		request_header -X-Client-Cert-Fingerprint
+		request_header -X-Client-Cert-Subject
+		reverse_proxy api:8000 {
+			header_up X-Client-Cert-Fingerprint {http.request.tls.client.fingerprint}
+			header_up X-Client-Cert-Subject {http.request.tls.client.subject}
+		}
+	}
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}

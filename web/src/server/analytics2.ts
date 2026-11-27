@@ -1,9 +1,10 @@
 // New named analyses: CGNAT resolver, co-travel matcher, silent handover, dark calls and Lead Hunter.
 // Pure functions over the case data. Every result keeps its source rows. Python computes in the unit server build;
 // these mirror the same rules so the training server answers identically.
-import { db } from './store';
+import { cached, db } from './store';
 import * as A from './analytics';
 import { LOGINS } from './seedFiles';
+import * as X3 from './analytics3';
 import type { CallRecord, IpdrSession, Citation } from './types';
 import { fmtDateTime, fmtMsisdn, fmtTime } from '../lib/format';
 
@@ -164,14 +165,20 @@ export function placeRel(c1: string, c2: string, nearKm: number): 'same' | 'near
   return towerDistanceKm(c1, c2) <= nearKm ? 'near' : 'far';
 }
 export interface SeqEv { t: number; cell: string; src: Citation; kind: 'CDR' | 'IPDR' }
-/** Daily tower sequence of a subject from CDR and IPDR events, consecutive repeats collapsed. */
+/** Every located event of the case by subject letter and by number, bucketed by day: built once per data epoch. */
+function seqIndex(caseId: string): Map<string, Map<number, SeqEv[]>> {
+  return cached(caseId, 'seqIndex', () => {
+    const idx = new Map<string, Map<number, SeqEv[]>>();
+    const put = (key: string, e: SeqEv) => { if (!key) return; const d = Math.floor(e.t / 86400000) * 86400000; let m = idx.get(key); if (!m) idx.set(key, (m = new Map())); let a = m.get(d); if (!a) m.set(d, (a = [])); a.push(e); };
+    for (const list of [A.caseRecords(caseId), A.dumpRecords(caseId)]) for (const r of list) if (r.cell_first) { const e: SeqEv = { t: r.start_ts, cell: r.cell_first, src: cite(r), kind: 'CDR' }; put(r.subject, e); if (r.a_party !== r.subject) put(r.a_party, e); }
+    for (const x of A.caseSessions(caseId)) if (x.cell && !x.port_start) put(x.subject || '', { t: x.start_ts, cell: x.cell, src: cite(x), kind: 'IPDR' });
+    for (const m of idx.values()) for (const [d, a] of m) { a.sort((x, y) => x.t - y.t); m.set(d, a.filter((e, i) => i === 0 || e.cell !== a[i - 1].cell)); }
+    return idx;
+  });
+}
+/** Daily tower sequence of a subject (by letter) or a number (with +), from CDR, tower dump and IPDR events, consecutive repeats collapsed. */
 export function dailySequence(caseId: string, letter: string, day: number): SeqEv[] {
-  const from = day, to = day + 86400000;
-  const ev: SeqEv[] = [];
-  for (const r of A.caseRecords(caseId)) if (r.subject === letter && r.start_ts >= from && r.start_ts < to && r.cell_first) ev.push({ t: r.start_ts, cell: r.cell_first, src: cite(r), kind: 'CDR' });
-  for (const s of A.caseSessions(caseId)) if (s.subject === letter && s.start_ts >= from && s.start_ts < to && s.cell && !s.port_start) ev.push({ t: s.start_ts, cell: s.cell, src: cite(s), kind: 'IPDR' });
-  ev.sort((a, b) => a.t - b.t);
-  return ev.filter((e, i) => i === 0 || e.cell !== ev[i - 1].cell);
+  return seqIndex(caseId).get(letter)?.get(Math.floor(day / 86400000) * 86400000) || [];
 }
 export interface Run { a: SeqEv; b: SeqEv; rel: 'same' | 'near' }
 /** Time-aware longest common subsequence; returns the longest run of consecutive matches and the total matches. */
@@ -192,8 +199,11 @@ export function lcsRun(x: SeqEv[], y: SeqEv[], windowMin: number, nearKm: number
 export interface CoTravelPair { a: string; b: string; day: number; run: Run[]; total: number; sites: number; direct: number; score: number; sentence: string }
 /** co_travel: pairs of numbers whose daily tower sequences move together. */
 export function coTravel(caseId: string, p: { subjects?: string[]; from?: number; to?: number; windowMin?: number; minRun?: number; nearKm?: number } = {}): CoTravelPair[] {
+  return cached(caseId, `coTravel:${JSON.stringify(p)}`, () => coTravelRun(caseId, p));
+}
+function coTravelRun(caseId: string, p: { subjects?: string[]; from?: number; to?: number; windowMin?: number; minRun?: number; nearKm?: number }): CoTravelPair[] {
   const windowMin = p.windowMin ?? 10, minRun = p.minRun ?? 4, nearKm = p.nearKm ?? 1.5;
-  const letters = (p.subjects?.length ? p.subjects : A.subjectsOf(caseId).map((s) => s.letter)).sort();
+  const letters = (p.subjects?.length ? p.subjects : A.suspects(caseId).map((s) => s.letter)).sort();
   const recs = A.caseRecords(caseId);
   const days = new Set<number>();
   for (const r of recs) if ((!p.from || r.start_ts >= p.from) && (!p.to || r.start_ts <= p.to)) days.add(Math.floor(r.start_ts / 86400000) * 86400000);
@@ -213,6 +223,16 @@ export function coTravel(caseId: string, p: { subjects?: string[]; from?: number
       const f = run[0].a.t, l = run[run.length - 1].a.t;
       out.push({ a, b, day, run, total, sites, direct, score, sentence: `${a} and ${b} moved together through ${run.length} tower areas on ${fmtDateTime(day).slice(0, 10)}, ${fmtTime(f)} to ${fmtTime(l)}, with ${direct === 0 ? 'no direct calls' : `${direct} direct calls`}.` });
     }
+  }
+  // Numbers seen only in tower dumps, on a subject's route (no CDR of their own)
+  for (const sub of A.suspects(caseId)) for (const r of X3.dumpRoute(caseId, sub.number).filter((x) => !x.code && x.close >= 2)) {
+    const day = Math.floor(r.pairs[0].them / 86400000) * 86400000;
+    const x = dailySequence(caseId, sub.letter, day), y = dailySequence(caseId, r.number, day);
+    const { run, total } = lcsRun(x, y, Math.max(windowMin, 15), nearKm);
+    if (run.length < 2 || out.some((o) => o.b === r.number)) continue;
+    const f = run[0].a.t, l = run[run.length - 1].a.t;
+    out.push({ a: sub.letter, b: r.number, day, run, total, sites: new Set(run.map((q) => q.a.cell.slice(0, 7))).size, direct: 0, score: Math.round((run.length * 10 + total * 2) * 1.5) + 5,
+      sentence: `${sub.letter} and ${r.number.slice(3)} followed the same route through ${run.length} tower areas on ${fmtDateTime(day).slice(0, 10)}, ${fmtTime(f)} to ${fmtTime(l)}, with no calls between them in the received data.` });
   }
   return out.sort((x, y) => y.score - x.score);
 }
@@ -241,9 +261,12 @@ const hourProfile = (rs: CallRecord[]) => { const h = new Array(24).fill(0); for
 const cosine = (a: number[], b: number[]) => { let d = 0, x = 0, y = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; x += a[i] ** 2; y += b[i] ** 2; } return x && y ? d / Math.sqrt(x * y) : 0; };
 /** silent_handover: a number goes quiet at a tower and another becomes active nearby soon after, sharing contacts. A pattern to check, never "same person". */
 export function silentHandover(caseId: string, p: { gapMin?: number; radiusKm?: number; silenceH?: number } = {}): Handover[] {
+  return cached(caseId, `handover:${JSON.stringify(p)}`, () => silentHandoverRun(caseId, p));
+}
+function silentHandoverRun(caseId: string, p: { gapMin?: number; radiusKm?: number; silenceH?: number }): Handover[] {
   const gapMin = p.gapMin ?? 15, radiusKm = p.radiusKm ?? 2, silenceH = p.silenceH ?? 6;
   const recs = A.caseRecords(caseId);
-  const subs = A.subjectsOf(caseId);
+  const subs = A.suspects(caseId);
   const by = new Map(subs.map((s) => [s.letter, recs.filter((r) => r.subject === s.letter).sort((a, b) => a.start_ts - b.start_ts)]));
   const out: Handover[] = [];
   for (const s of subs) {
@@ -304,8 +327,11 @@ export function darkCalls(caseId: string, p: { port?: number; minBytes?: number;
 
 // ---------------------------------------------------------------- Lead Hunter
 export interface Lead { id: string; check: string; title: string; reason: string; weight: number; rows: number; score: number; cites: Citation[]; href: string; ask: string }
-export const LEAD_FORMULA = 'score = check weight x (1 + log2(1 + source rows)). Weights: convoy 9, handover 9, night shared 7, in other cases 6, swap near login 6, offence window only 5, many SIMs 4.';
+export const LEAD_FORMULA = 'score = check weight x (1 + log2(1 + source rows)). Weights: shared by all 10, new SIM 9, SIM switch 9, convoy 9, handover 9, route to hand over 8, night shared 7, calls near hand over 7, in other cases 6, swap near login 6, offence window only 5, caller after hand over 5, many SIMs 4.';
 export const LEAD_CHECKS: { key: string; label: string; weight: number }[] = [
+  { key: 'shared-all', label: 'Number shared by all subjects', weight: 10 }, { key: 'new-sim', label: 'Handset moved to a new SIM', weight: 9 },
+  { key: 'sim-swap', label: 'Number stops, new number starts on the same handset', weight: 9 }, { key: 'route', label: 'On the route to the hand over spot in tower dumps', weight: 8 },
+  { key: 'handover-calls', label: 'Calls among subjects within 30 minutes of the hand over', weight: 7 }, { key: 'caller-after', label: 'Caller to complainant contact after the hand over', weight: 5 },
   { key: 'convoy', label: 'Convoy movement', weight: 9 }, { key: 'handover', label: 'Silent handover', weight: 9 }, { key: 'night-shared', label: 'Night only contact with a shared number', weight: 7 },
   { key: 'cross-case', label: 'Also in other unit cases', weight: 6 }, { key: 'swap', label: 'Handset swap within 48 hours of a login or complaint', weight: 6 },
   { key: 'window-only', label: 'Active only in the offence window', weight: 5 }, { key: 'many-sims', label: 'Many SIMs on one handset', weight: 4 },
@@ -315,7 +341,25 @@ export function leadHunter(caseId: string, order?: string[]): Lead[] {
   const w = (k: string) => LEAD_CHECKS.find((c) => c.key === k)!.weight;
   const score = (k: string, rows: number) => Math.round(w(k) * (1 + Math.log2(1 + rows)) * 10) / 10;
   const leads: Lead[] = [];
-  const add = (l: Omit<Lead, 'score' | 'weight'>) => leads.push({ ...l, weight: w(l.check), score: score(l.check, l.rows) });
+  const add = (l: Omit<Lead, 'score' | 'weight'>) => leads.some((x) => x.id === l.id) ? 0 : leads.push({ ...l, weight: w(l.check), score: score(l.check, l.rows) });
+  // Checks for extortion with a cash hand over, on operator exports and tower dumps
+  const susp = A.suspects(caseId);
+  if (susp.length >= 3) {
+    for (const c of A.common(caseId, { subjects: susp.map((s) => s.letter) }).filter((x) => x.subjects.length === susp.length)) add({ id: `all-${c.number}`, check: 'shared-all', title: `${fmtMsisdn(c.number)} is in contact with all ${susp.length} subjects`, reason: `Records: ${c.subjects.map((x) => `${x} ${c.per[x]}`).join(', ')}.`, rows: c.total, cites: c.records.map(cite), href: `${base}/common`, ask: `Who talked most with ${c.number.slice(3)}?` });
+    for (const sc of X3.simChanges(caseId)) add({ id: `sim-${sc.to.sim}`, check: sc.kind === 'new SIM in a known handset' ? 'new-sim' : 'sim-swap', title: `${fmtMsisdn(sc.to.sim)}: ${sc.kind}`, reason: sc.sentence, rows: sc.to.rows, cites: sc.cites, href: `${base}/devices`, ask: `What did ${sc.to.sim.slice(3)} do after ${fmtDateTime(sc.to.first).slice(0, 10)}?` });
+    const s1 = susp.find((x) => x.letter === 'S1');
+    const simNums = new Set(X3.simChanges(caseId).map((x) => x.to.sim));
+    if (s1) for (const r of X3.dumpRoute(caseId, s1.number).filter((x) => !x.code && !simNums.has(x.number)).slice(0, 2)) add({ id: `route-${r.number}`, check: 'route', title: `${fmtMsisdn(r.number)} travelled the same route as S1`, reason: `${r.pairs.map((p) => `${p.site} ${fmtTime(p.them)} (S1 ${fmtTime(p.ref)})`).join(', ')}. No calls with any subject in the received data. Request its CDR.`, rows: r.cites.length, cites: r.cites, href: `${base}/dumps`, ask: 'Which numbers travelled the same route as S1 on 24 Sep?' });
+    const k = db.cases.find((x) => x.id === caseId);
+    if (k?.handover) {
+      const nums = new Set(susp.map((s) => s.number));
+      const near = A.caseRecords(caseId).filter((r) => nums.has(r.a_party) && nums.has(r.b_party) && Math.abs(r.start_ts - k.handover!.at) <= 30 * 60000);
+      const keys = new Set(near.map((r) => r.event_key));
+      if (near.length) add({ id: 'handover-calls', check: 'handover-calls', title: `${keys.size} calls among subjects within 30 minutes of the hand over`, reason: near.slice(0, 6).map((r) => `${r.subject} ${r.dir === 'OUT' ? 'to' : 'from'} ${db.subjects.find((x) => x.caseId === caseId && x.number === r.b_party)?.letter} ${fmtTime(r.start_ts)}`).join(', ') + '.', rows: near.length, cites: near.map(cite), href: `/cases/${caseId}/records?view=records&from=${k.handover.at - 1800000}&to=${k.handover.at + 1800000}`, ask: 'Who called whom around the hand over on 24 Sep?' });
+      const v = db.subjects.find((x) => x.caseId === caseId && x.role === 'complainant');
+      if (v) { const after = A.caseRecords(caseId).filter((r) => r.b_party === v.number && nums.has(r.a_party) && r.start_ts > k.handover!.at && r.start_ts < k.handover!.at + 86400000); if (after.length) add({ id: 'caller-after', check: 'caller-after', title: `Caller rang the complainant ${new Set(after.map((r) => r.event_key)).size} times after the hand over`, reason: after.slice(0, 5).map((r) => `${r.subject} ${fmtTime(r.start_ts)}`).join(', ') + '. Matches the complaint.', rows: after.length, cites: after.map(cite), href: `/cases/${caseId}/records?view=records&number=${encodeURIComponent(v.number)}`, ask: 'Did the caller contact the complainant after the hand over?' }); }
+    }
+  }
   for (const p of coTravel(caseId).filter((x) => x.run.length >= 5)) add({ id: `convoy-${p.a}${p.b}-${p.day}`, check: 'convoy', title: `${p.a} and ${p.b} moved together`, reason: p.sentence, rows: p.run.length * 2, cites: p.run.flatMap((r) => [r.a.src, r.b.src]), href: `${base}/cotravel?a=${p.a}&b=${p.b}&day=${p.day}`, ask: `Did ${p.a} and ${p.b} travel together on ${fmtDateTime(p.day).slice(0, 10)}?` });
   for (const h of silentHandover(caseId).slice(0, 3)) add({ id: `handover-${h.from}${h.to}-${h.silentAt}`, check: 'handover', title: `Handover pattern ${h.from} to ${h.to}`, reason: h.reasons.slice(0, 3).join(' '), rows: h.cites.length, cites: h.cites, href: `${base}/handover`, ask: `What did ${h.to} do after ${h.from} went silent on ${fmtDateTime(h.silentAt).slice(0, 10)}?` });
   const night = A.nightOf(caseId);

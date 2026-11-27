@@ -1,9 +1,10 @@
 // Evidence wall: warm cork surface, pinned prints for subjects, tags for numbers, sector tiles for places,
 // ruled slips for findings, sticky notes, a newsprint summary, and yarn strings with a gentle sag.
-// No photos or faces: people are letters in a circle. Prints in ink plus greys.
+// People are letters in a circle; a photo shows only when one is attached from case evidence. Images are polaroids of
+// evidence files (scans, screenshots, stills), drawn from the stored bytes. Prints in ink plus greys.
 import type { BoardCard, BoardLine, BoardState } from '../server/types';
+import { evidenceImage } from '../lib/evidenceImage';
 
-const center = (c: BoardCard) => [c.x + c.w / 2, c.y + c.h / 2] as const;
 const pin = (c: BoardCard) => [c.x + c.w / 2, c.y + 6] as const;
 /** Deterministic tilt between -2 and +2 degrees from the card id. */
 export const tilt = (id: string) => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0; return ((Math.abs(h) % 41) - 20) / 10; };
@@ -26,15 +27,33 @@ function Clip({ x, y }: { x: number; y: number }) {
 function Card({ c, on }: { c: BoardCard; on: boolean }) {
   const sources = c.officerNote ? 'officer note' : c.citations.length ? `${c.citations.length} source${c.citations.length > 1 ? 's' : ''}` : c.kind === 'person' ? 'context only' : '';
   const ring = on && <rect x={-7} y={-7} width={c.w + 14} height={c.h + 14} rx={6} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeDasharray="5 4" />;
+  if (c.kind === 'image') {
+    const src = evidenceImage(c.image);
+    const ih = c.h - 62;
+    return (
+      <g>
+        {ring}
+        <rect x={3} y={5} width={c.w} height={c.h} fill="var(--ink-a20)" />
+        <rect width={c.w} height={c.h} fill="var(--white)" stroke="var(--border)" />
+        <clipPath id={`clip-${c.id}`}><rect x={10} y={10} width={c.w - 20} height={ih} /></clipPath>
+        <rect x={10} y={10} width={c.w - 20} height={ih} fill="var(--surface-2)" />
+        {src ? <image href={src} x={10} y={10} width={c.w - 20} height={ih} preserveAspectRatio="xMidYMin slice" clipPath={`url(#clip-${c.id})`} /> : <text x={c.w / 2} y={10 + ih / 2} textAnchor="middle" fontSize="12" fontFamily="Inter" fill="var(--ink-3)">Image not available</text>}
+        <text x={12} y={c.h - 32} fontSize="14" fontWeight="600" fontFamily="Inter" fill="var(--ink)">{trunc(c.title, (c.w - 24) / 7.4)}</text>
+        <text x={12} y={c.h - 13} fontSize="12" fontFamily="JetBrains Mono" fill="var(--ink-2)">{trunc(c.lines[0] || c.image || '', (c.w - 24) / 7.2)}</text>
+        <Pushpin x={c.w / 2} y={4} />
+      </g>
+    );
+  }
   if (c.kind === 'subject') {
     const letter = c.title.replace(/^Subject\s+/, '').slice(0, 2);
+    const photo = evidenceImage(c.image);
     return (
       <g>
         {ring}
         <rect x={2} y={4} width={c.w} height={c.h} fill="var(--ink-a10)" rx={2} />
         <rect width={c.w} height={c.h} fill="var(--surface)" rx={2} />
         <rect x={6} y={6} width={c.w - 12} height={c.h - 12} fill="var(--surface)" stroke="var(--border)" />
-        <circle cx={40} cy={50} r={24} fill="var(--ink)" /><text x={40} y={58} textAnchor="middle" fontSize="24" fontWeight="700" fontFamily="Inter" fill="var(--ink-inv)">{letter}</text>
+        {photo ? <><clipPath id={`ph-${c.id}`}><circle cx={40} cy={50} r={24} /></clipPath><image href={photo} x={16} y={26} width={48} height={48} preserveAspectRatio="xMidYMid slice" clipPath={`url(#ph-${c.id})`} /></> : <><circle cx={40} cy={50} r={24} fill="var(--ink)" /><text x={40} y={58} textAnchor="middle" fontSize="24" fontWeight="700" fontFamily="Inter" fill="var(--ink-inv)">{letter}</text></>}
         <text x={74} y={44} fontSize="15" fontFamily="JetBrains Mono" fontWeight="600" fill="var(--ink)">{c.lines[0]}</text>
         <text x={74} y={62} fontSize="12" fontFamily="Inter" fill="var(--ink-2)">{trunc(`Subject ${letter}`, 30)}</text>
         <text x={16} y={96} fontSize="12" fontFamily="Inter" fill="var(--ink-2)">{trunc(c.lines[1] || '', (c.w - 24) / 6.2)}</text>
@@ -93,7 +112,7 @@ function Card({ c, on }: { c: BoardCard; on: boolean }) {
         {ring}
         <rect x={2} y={4} width={c.w} height={c.h} fill="var(--ink-a10)" />
         <rect width={c.w} height={c.h} fill="var(--newsprint)" />
-        <text x={14} y={22} fontSize="11" fontFamily="Inter" letterSpacing="1.5" fill="var(--ink-2)">JAIPUR, CASE DESK</text>
+        <text x={14} y={22} fontSize="11" fontFamily="Inter" letterSpacing="1.5" fill="var(--ink-2)">CASE DESK</text>
         <line x1={14} x2={c.w - 14} y1={30} y2={30} stroke="var(--ink)" />
         <text x={14} y={54} fontSize="20" fontFamily="'Source Serif 4', Georgia, serif" fontWeight="700" fill="var(--ink)">{trunc(c.title, (c.w - 28) / 10)}</text>
         {c.lines.slice(0, 4).map((ln, i) => <text key={i} x={14} y={76 + i * 17} fontSize="13" fontFamily="'Source Serif 4', Georgia, serif" fill="var(--ink)">{trunc(ln, (c.w - 28) / 6.6)}</text>)}
@@ -130,7 +149,7 @@ function Card({ c, on }: { c: BoardCard; on: boolean }) {
   );
 }
 
-export function BoardScene({ st, sel, onCard, onLine, onCardDown, numbered, draw, pending, ghost, hypo }: { st: BoardState; sel?: string | null; onCard?: (id: string) => void; onLine?: (id: string) => void; onCardDown?: (id: string, e: React.PointerEvent) => void; numbered?: Map<string, number>; draw?: boolean; pending?: string | null; ghost?: BoardState | null; hypo?: boolean }) {
+export function BoardScene({ st, sel, onCard, onLine, onCardDown, numbered, draw, pending, ghost, hypo, focus }: { focus?: Set<string> | null; st: BoardState; sel?: string | null; onCard?: (id: string) => void; onLine?: (id: string) => void; onCardDown?: (id: string, e: React.PointerEvent) => void; numbered?: Map<string, number>; draw?: boolean; pending?: string | null; ghost?: BoardState | null; hypo?: boolean }) {
   const cards = hypo ? st.cards.filter((c) => c.hypo) : st.cards;
   const ids = new Set(cards.map((c) => c.id));
   const lines = st.lines.filter((l) => ids.has(l.from) && ids.has(l.to));
@@ -144,12 +163,15 @@ export function BoardScene({ st, sel, onCard, onLine, onCardDown, numbered, draw
     const mx = (ax + bx) / 2, my = (ay + by) / 2 + sag;
     const d = `M${ax} ${ay} Q${mx} ${my} ${bx} ${by}`;
     const kind = lineStyle(l);
+    // A string to an unverified finding is dashed; to a verified one, solid.
+    const unverified = [a, b].some((c) => c.kind === 'finding' && !c.lines.includes('Verified'));
+    const faded = focus && !(focus.has(a.id) && focus.has(b.id));
     const on = sel === l.id;
     const tx = (ax + 2 * mx + bx) / 4, ty = (ay + 2 * my + by) / 4;
     return (
-      <g key={(ghostLine ? 'g-' : '') + l.id} onClick={(e) => { e.stopPropagation(); if (!ghostLine) onLine?.(l.id); }} style={{ cursor: onLine && !ghostLine ? 'pointer' : undefined }} aria-label={`String ${a.title} to ${b.title}${l.label ? `, ${l.label}` : ''}`}>
+      <g key={(ghostLine ? 'g-' : '') + l.id} opacity={faded ? 0.12 : 1} onClick={(e) => { e.stopPropagation(); if (!ghostLine) onLine?.(l.id); }} style={{ cursor: onLine && !ghostLine ? 'pointer' : undefined }} role="img" aria-label={`String ${a.title} to ${b.title}${l.label ? `, ${l.label}` : ''}`}>
         <path d={d} stroke="transparent" strokeWidth={16} fill="none" />
-        <path d={d} className={`line ${draw && !ghostLine ? 'draw' : ''}`} stroke={ghostLine ? 'var(--ok)' : 'var(--yarn)'} strokeWidth={on ? 3.5 : 2} fill="none" strokeDasharray={ghostLine ? '6 4' : kind === 'coloc' ? '9 6' : kind === 'device' ? '1.5 5' : undefined} strokeLinecap="round" opacity={ghostLine ? 0.9 : 1} />
+        <path d={d} className={`line ${draw && !ghostLine ? 'draw' : ''}`} stroke={ghostLine ? 'var(--ok)' : 'var(--yarn)'} strokeWidth={on ? 3.5 : 2} fill="none" strokeDasharray={ghostLine ? '6 4' : unverified ? '5 5' : kind === 'coloc' ? '9 6' : kind === 'device' ? '1.5 5' : undefined} strokeLinecap="round" opacity={ghostLine ? 0.9 : 1} />
         {l.label && <g><rect x={tx - l.label.length * 3.8 - 7} y={ty - 11} width={l.label.length * 7.6 + 14} height={22} rx={11} fill="var(--surface)" stroke="var(--yarn)" /><text x={tx} y={ty + 4} textAnchor="middle" fontSize="13" fontFamily="JetBrains Mono" fill="var(--ink)">{l.label}</text></g>}
       </g>
     );
@@ -158,7 +180,7 @@ export function BoardScene({ st, sel, onCard, onLine, onCardDown, numbered, draw
     <g>
       {lines.map((l) => { const a = byId.get(l.from), b = byId.get(l.to); return a && b ? yarn(l, a, b) : null; })}
       {cards.map((c) => (
-        <g key={c.id} transform={`translate(${c.x} ${c.y}) rotate(${tilt(c.id)} ${c.w / 2} ${c.h / 2})`} onPointerDown={(e) => onCardDown?.(c.id, e)} onClick={(e) => { e.stopPropagation(); onCard?.(c.id); }} style={{ cursor: onCard ? 'pointer' : undefined }} role="button" aria-label={`${c.title}. ${c.lines.join('. ')}`}>
+        <g key={c.id} opacity={focus && !focus.has(c.id) ? 0.15 : 1} transform={`translate(${c.x} ${c.y}) rotate(${tilt(c.id)} ${c.w / 2} ${c.h / 2})`} onPointerDown={(e) => onCardDown?.(c.id, e)} onClick={(e) => { e.stopPropagation(); onCard?.(c.id); }} style={{ cursor: onCard ? 'pointer' : undefined }} role="button" aria-label={`${c.title}. ${c.lines.join('. ')}`}>
           <Card c={c} on={sel === c.id || pending === c.id} />
           {numbered?.get(c.id) && <text x={c.w - 8} y={-8} textAnchor="end" fontSize="12" fontFamily="JetBrains Mono" fill="var(--ink)">[{numbered.get(c.id)}]</text>}
           {c.marker && <g><rect x={8} y={c.h - 4} width={c.marker.length * 7.4 + 14} height={22} rx={11} fill="var(--ink)" /><text x={15} y={c.h + 11} fontSize="12" fontWeight="600" fontFamily="Inter" fill="var(--ink-inv)">{c.marker}</text></g>}

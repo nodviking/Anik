@@ -1,5 +1,7 @@
 // F12 CGNAT resolver: paste a line from a bank or platform reply; get the subscriber, the tower area at that second, and calls around it.
 import { lazy, Suspense, useMemo, useState } from 'react';
+import { NeedsIpdr } from '../components/NeedsIpdr';
+import { ps03 } from '../lib/api';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { analyse, towerArea } from '../lib/api';
 import { Button, Empty, Field, KV, Load, PageHead, Skeleton, useApi } from '../components/ui';
@@ -20,6 +22,10 @@ function Highlight({ p }: { p: ParsedLine }) {
 }
 
 export default function CgnatResolver() {
+  const { caseId = '' } = useParams();
+  return ps03.hasIpdr(caseId) ? <CgnatResolverInner /> : <NeedsIpdr caseId={caseId} title="CGNAT resolver" />;
+}
+function CgnatResolverInner() {
   const { caseId = '' } = useParams();
   const [sp, setSp] = useSearchParams();
   const line = sp.get('line') || '';
@@ -96,10 +102,10 @@ function Result({ caseId, d, onPick, onWiden }: { caseId: string; d: Data; onPic
         <KV rows={[
           ['Subscriber', <span className="row"><Num caseId={caseId} n={s.msisdn} />{subj && <Subj caseId={caseId} l={subj} />}<Cites cites={[cite(s)]} max={1} /></span>],
           ['Device', s.imei ? <Imei caseId={caseId} imei={s.imei} /> : <span className="muted">not in the IPDR</span>],
-          ['Session', <span className="mono">{fmtDateTime(s.start_ts, true)} to {fmtTime(s.end_ts, true)} IST{s.port_start ? `, port block ${s.port_start} to ${s.port_end}` : ''}</span>],
+          ['Session', <span className="nowrap">{fmtDateTime(s.start_ts, true)} to {fmtTime(s.end_ts, true)} IST{s.port_start ? `, port block ${s.port_start} to ${s.port_end}` : ''}</span>],
           ['At login', c.towerBefore || c.towerAfter ? <span>{r.istText?.slice(11)} IST, tower area <TowerLink caseId={caseId} cell={c.towerBefore || c.towerAfter!} /> <span className="small muted">(from CDR {c.before ? fmtTime(c.before.start_ts) : ''}{c.before && c.after ? ', ' : ''}{c.after ? fmtTime(c.after.start_ts) : ''})</span></span> : <span className="muted">No CDR event nearby</span>],
-          ['Before', c.before ? <span className="row"><span className="mono">{fmtTime(c.before.start_ts)}</span>{c.before.call_type}<Num caseId={caseId} n={c.before.b_party} />{fmtDuration(c.before.duration_s)}<Cites cites={[cite(c.before)]} max={1} /></span> : <span className="muted">none in the window</span>],
-          ['After', c.after ? <span className="row"><span className="mono">{fmtTime(c.after.start_ts)}</span>{c.after.call_type}<Num caseId={caseId} n={c.after.b_party} />{fmtDuration(c.after.duration_s)}<Cites cites={[cite(c.after)]} max={1} /></span> : <span className="muted">none in the window</span>],
+          ['Before', c.before ? <span className="row"><span className="nowrap">{fmtTime(c.before.start_ts)}</span>{c.before.call_type}<Num caseId={caseId} n={c.before.b_party} />{fmtDuration(c.before.duration_s)}<Cites cites={[cite(c.before)]} max={1} /></span> : <span className="muted">none in the window</span>],
+          ['After', c.after ? <span className="row"><span className="nowrap">{fmtTime(c.after.start_ts)}</span>{c.after.call_type}<Num caseId={caseId} n={c.after.b_party} />{fmtDuration(c.after.duration_s)}<Cites cites={[cite(c.after)]} max={1} /></span> : <span className="muted">none in the window</span>],
         ]} />
         <p className="small muted" style={{ marginTop: 8 }}>{m.reason} Tower area is approximate. The subscriber name is not in the case data.</p>
         <ResultActions caseId={caseId} title={`Login ${r.parsed.ip}:${r.parsed.port}`} lines={[sentence, c.towerBefore ? `Tower area ${towerArea(c.towerBefore)}` : '']} cites={cites} ask={`What did ${subj || s.msisdn} do around ${r.istText}?`} statement={`${sentence} Session ${fmtDateTime(s.start_ts, true)} to ${fmtTime(s.end_ts, true)} IST.`} />

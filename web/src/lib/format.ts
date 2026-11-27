@@ -137,3 +137,12 @@ export function luhnOk(imei: string): boolean {
 export function plural(n: number, one: string, many = one + 's'): string {
   return `${fmtInt(n)} ${n === 1 ? one : many}`;
 }
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** Dates for prose and labels: "12 Oct 2026, 21:14". Mono tables keep fmtDateTime. */
+export function fmtWhen(ts: number | undefined | null, time = true): string {
+  if (ts == null || !Number.isFinite(ts)) return '';
+  const d = new Date(ts);
+  const day = `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  return time ? `${day}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}` : day;
+}

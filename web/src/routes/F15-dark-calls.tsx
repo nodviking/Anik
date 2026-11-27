@@ -1,4 +1,6 @@
 // F15 Dark calls: UDP bursts to a VoIP port inside gaps of the voice CDR, cross matched between subjects.
+import { NeedsIpdr } from '../components/NeedsIpdr';
+import { ps03 } from '../lib/api';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { analyse } from '../lib/api';
 import { Empty, Field, Load, PageHead, Table, useApi } from '../components/ui';
@@ -7,6 +9,10 @@ import { ResultActions } from '../components/AnalyseFrame';
 import { fmtBytes, fmtDateTime, fmtTime } from '../lib/format';
 
 export default function DarkCalls() {
+  const { caseId = '' } = useParams();
+  return ps03.hasIpdr(caseId) ? <DarkCallsInner /> : <NeedsIpdr caseId={caseId} title="Dark calls" />;
+}
+function DarkCallsInner() {
   const { caseId = '' } = useParams();
   const [sp, setSp] = useSearchParams();
   const port = +(sp.get('port') || 3478), minBytes = +(sp.get('min') || 20000);
@@ -24,7 +30,7 @@ export default function DarkCalls() {
           <p className="answerline">{d.rows.length} possible internet call{d.rows.length === 1 ? '' : 's'}; {d.rows.filter((x) => x.partner).length} matched in another subject within 5 seconds.</p>
           <Lanes rows={d.rows} voice={d.voice} />
           <Table rows={d.rows} rowKey={(r) => `${r.subject}${r.start}`} defaultSort={{ key: 'start', dir: 'asc' }} pageSize={15} cols={[
-            { key: 'start', label: 'Start (IST)', get: (r) => r.start, render: (r) => <span className="mono">{fmtDateTime(r.start, true)}</span> },
+            { key: 'start', label: 'Start (IST)', get: (r) => r.start, render: (r) => <span className="nowrap">{fmtDateTime(r.start, true)}</span> },
             { key: 'len', label: 'Length', num: true, get: (r) => r.end - r.start, render: (r) => `${Math.round((r.end - r.start) / 60000)} min` },
             { key: 'subject', label: 'Subject', get: (r) => r.subject },
             { key: 'partner', label: 'Matched in', get: (r) => r.partner?.subject || '', render: (r) => r.partner ? `${r.partner.subject}, ${Math.abs(Math.round((r.partner.start - r.start) / 1000))} s apart` : <span className="muted">none</span> },

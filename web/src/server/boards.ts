@@ -1,6 +1,7 @@
 // Board drafting rules (PDF Chapter 16.2) and typed instructions (16.3).
 import { db } from './store';
 import * as A from './analytics';
+import * as X3 from './analytics3';
 import type { BoardCard, BoardLine, BoardState, Citation } from './types';
 import { fmtMsisdn, fmtDateTime, fmtShortDM, fmtInt } from '../lib/format';
 
@@ -11,10 +12,12 @@ const cites = (rs: { file_id: string; row_no: number; record_id?: string }[]): C
 export function draftBoard(caseId: string): BoardState {
   const cards: BoardCard[] = [];
   const lines: BoardLine[] = [];
-  const subs = A.subjectsOf(caseId);
+  const all = A.subjectsOf(caseId);
+  const subs = A.suspects(caseId);
+  const complainant = all.find((x) => x.role === 'complainant');
   const recs = A.caseRecords(caseId);
   const colW = 312;
-  const x0 = 48;
+  const x0 = complainant ? 360 : 48;
   // 1. subjects in a row at the top
   subs.forEach((s, i) => {
     const rs = recs.filter((r) => r.subject === s.letter);
@@ -29,6 +32,26 @@ export function draftBoard(caseId: string): BoardState {
     for (const s of c.subjects) lines.push({ id: `l-${s}-${c.number}`, from: `subj-${s}`, to: id, label: String(c.per[s]), citations: cites(c.records.filter((r) => r.subject === s)) });
   });
   // 3. direct links between subjects
+  if (complainant) {
+    const rs = recs.filter((r) => r.subject === complainant.letter);
+    cards.push({ id: `subj-${complainant.letter}`, kind: 'person', x: 48, y: 24, w: 240, h: 168, title: 'Complainant', lines: [fmtMsisdn(complainant.number), 'Witness, records given with consent', `${fmtInt(rs.length)} records`], citations: cites(rs.slice(0, 3)), ref: complainant.letter });
+  }
+  // operator exports: new SIMs by their handsets, numbers on a subject's route, dump sites
+  const sims = X3.simChanges(caseId);
+  sims.forEach((sc, i) => {
+    const id = `sim-${sc.to.sim}`; const owner = sc.from.code && cards.find((c) => c.id === `subj-${sc.from.code}`);
+    if (cards.some((c) => c.id === id)) return;
+    cards.push({ id, kind: 'number', x: snap((owner ? owner.x : x0 + i * 240) + 12), y: 504 + (i % 2) * 120, w: W, h: H, title: fmtMsisdn(sc.to.sim), lines: [sc.kind, `from ${fmtDateTime(sc.to.first)}`], citations: sc.cites, ref: sc.to.sim });
+    if (owner) lines.push({ id: `l-sim-${sc.to.sim}`, from: owner.id, to: id, label: 'same handset', citations: sc.cites, style: 'device' });
+  });
+  const s1 = subs.find((x) => x.letter === 'S1');
+  const simNums = new Set(sims.map((x) => x.to.sim));
+  if (s1) X3.dumpRoute(caseId, s1.number).filter((r) => !r.code && !simNums.has(r.number)).slice(0, 1).forEach((r) => {
+    const owner = cards.find((c) => c.id === 'subj-S1')!;
+    cards.push({ id: `route-${r.number}`, kind: 'number', x: snap(owner.x - 24), y: 744, w: W + 24, h: H, title: fmtMsisdn(r.number), lines: ['Same route as S1 on 24 Sep', 'No calls with any subject'], citations: r.cites, ref: r.number });
+    lines.push({ id: `l-route-${r.number}`, from: owner.id, to: `route-${r.number}`, label: 'same route', citations: r.cites, style: 'coloc' });
+  });
+  X3.dumpSites(caseId).forEach((site, i) => cards.push({ id: `dump-${site.key}`, kind: 'place', x: snap(x0 + 3 * 240 + i * 264), y: 744, w: 240, h: H, title: site.label, lines: [`Tower dump, ${site.rows} rows`, site.operators.join(', ')], citations: [], ref: site.key }));
   for (const d of A.directLinks(caseId)) lines.push({ id: `l-direct-${d.a}${d.b}`, from: `subj-${d.a}`, to: `subj-${d.b}`, label: `${d.count} direct`, citations: cites(d.records) });
   // 4. co-location, usual night towers, device changes, patterns near the subject
   let yRow = 480;
@@ -128,4 +151,91 @@ export function autoArrange(state: BoardState): BoardState {
   for (const c of state.cards) rows[order[c.kind] ?? 3].push({ ...c });
   rows.forEach((r, i) => r.forEach((c, j) => { c.x = snap(48 + j * 240); c.y = snap(48 + i * 192); }));
   return { cards: rows.flat(), lines: state.lines };
+}
+
+// ---------------------------------------------------------------- tidy layouts (each one undo step)
+const neighbours = (st: BoardState, id: string) => st.lines.flatMap((l) => (l.from === id ? [l.to] : l.to === id ? [l.from] : []));
+const firstTime = (c: BoardCard): number | null => {
+  const ts = c.citations.map((x) => (x.recordId ? db.records.find((r) => r.record_id === x.recordId)?.start_ts : undefined)).filter((t): t is number => t != null);
+  return ts.length ? Math.min(...ts) : null;
+};
+
+/** By subject: subjects in a top row; each card goes in the column of the subject it is most strongly tied to;
+ * cards tied to no subject go in a last column. */
+export function tidyBySubject(st: BoardState): BoardState {
+  const subs = st.cards.filter((c) => c.kind === 'subject');
+  const colW = 288, x0 = 48;
+  const col = new Map<string, number>();
+  subs.forEach((s, i) => col.set(s.id, i));
+  const placed = new Map<string, BoardCard>();
+  subs.forEach((s, i) => placed.set(s.id, { ...s, x: snap(x0 + i * colW), y: 48 }));
+  const heights = subs.map(() => 48 + 168 + 48);
+  const rest = st.cards.filter((c) => c.kind !== 'subject').sort((a, b) => (a.kind === 'shared' ? -1 : 0) - (b.kind === 'shared' ? -1 : 0));
+  const extra = subs.length;
+  heights[extra] = 48 + 168 + 48;
+  for (const c of rest) {
+    const ties = neighbours(st, c.id).filter((n) => col.has(n));
+    const i = ties.length ? Math.round(ties.reduce((t, n) => t + col.get(n)!, 0) / ties.length) : extra;
+    placed.set(c.id, { ...c, x: snap(x0 + i * colW), y: snap(heights[i]) });
+    heights[i] += c.h + 48;
+  }
+  return { cards: st.cards.map((c) => placed.get(c.id)!), lines: st.lines };
+}
+
+/** By time: left to right by the earliest cited record; one lane per kind of card. Cards with no dated source sit
+ * at the left in their lane. */
+export function tidyByTime(st: BoardState): BoardState {
+  const lanes = ['subject', 'shared', 'number', 'place', 'device', 'image', 'finding', 'note'];
+  const laneOf = (c: BoardCard) => { const i = lanes.indexOf(c.kind); return i < 0 ? lanes.length : i; };
+  const timed = st.cards.map((c) => ({ c, t: firstTime(c) }));
+  const ts = timed.map((x) => x.t).filter((t): t is number => t != null);
+  const t0 = ts.length ? Math.min(...ts) : 0, t1 = ts.length ? Math.max(...ts) : 1;
+  const span = Math.max(1, t1 - t0), width = Math.max(1200, st.cards.length * 120);
+  const used = new Map<string, number[]>();
+  const cards = timed.map(({ c, t }) => {
+    const lane = laneOf(c);
+    let x = snap(288 + (t == null ? -240 : ((t - t0) / span) * width));
+    const taken = used.get(String(lane)) || [];
+    while (taken.some((v) => Math.abs(v - x) < c.w + 24)) x += GRID;
+    taken.push(x); used.set(String(lane), taken);
+    return { ...c, x, y: snap(48 + lane * 216) };
+  });
+  return { cards, lines: st.lines };
+}
+
+/** By place: each place card is the centre of a cluster; cards strung to it sit around it. Others go in a row below. */
+export function tidyByPlace(st: BoardState): BoardState {
+  const places = st.cards.filter((c) => c.kind === 'place');
+  const placed = new Map<string, BoardCard>();
+  const R = 300, cx0 = 480, gap = 2 * R + 288;
+  places.forEach((p, i) => placed.set(p.id, { ...p, x: snap(cx0 + i * gap - p.w / 2), y: snap(R + 48 - p.h / 2) }));
+  for (const p of places) {
+    const around = neighbours(st, p.id).filter((n) => !placed.has(n));
+    const centre = placed.get(p.id)!;
+    around.forEach((n, k) => {
+      const c = st.cards.find((x) => x.id === n); if (!c) return;
+      const a = (k / Math.max(1, around.length)) * Math.PI * 2 - Math.PI / 2;
+      placed.set(n, { ...c, x: snap(centre.x + centre.w / 2 + Math.cos(a) * R - c.w / 2), y: snap(centre.y + centre.h / 2 + Math.sin(a) * (R * 0.75) - c.h / 2) });
+    });
+  }
+  const left = st.cards.filter((c) => !placed.has(c.id));
+  const y = (places.length ? 2 * R + 216 : 48);
+  left.forEach((c, i) => placed.set(c.id, { ...c, x: snap(48 + (i % 6) * 264), y: snap(y + Math.floor(i / 6) * 216) }));
+  return { cards: st.cards.map((c) => placed.get(c.id)!), lines: st.lines };
+}
+
+/** The cards strung to a card, and the card itself: what focus mode keeps at full strength. */
+export function focusSet(st: BoardState, id: string): Set<string> {
+  return new Set([id, ...neighbours(st, id)]);
+}
+
+/** Calls between the numbers behind two cards (subject letter or number in `ref`), counted once per event. */
+export function callsBetween(caseId: string, a: BoardCard, b: BoardCard): { n: number; cites: Citation[] } {
+  const num = (c: BoardCard) => { const r = c.ref || ''; if (/^\+?\d{10,}$/.test(r)) return r.startsWith('+') ? r : `+91${r.slice(-10)}`; return A.subjectsOf(caseId).find((s) => s.letter === r)?.number; };
+  const na = num(a), nb = num(b);
+  if (!na || !nb) return { n: 0, cites: [] };
+  const rs = db.records.filter((r) => r.case_id === caseId && r.req !== 'cell' && !r.flags.includes('damaged') && ((r.a_party === na && r.b_party === nb) || (r.a_party === nb && r.b_party === na)));
+  const seen = new Set<string>();
+  const uniq = rs.filter((r) => { const k = r.event_key || r.record_id; if (seen.has(k)) return false; seen.add(k); return true; });
+  return { n: uniq.length, cites: uniq.map((r) => ({ fileId: r.file_id, row: r.row_no, recordId: r.record_id })) };
 }

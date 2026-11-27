@@ -2,11 +2,29 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
-import { cases } from '../lib/api';
-import { Banner, Button, LinkButton, Load, MoreMenu, PageHead, Stats, useApi, Empty } from '../components/ui';
+import { analyseBoard, cases } from '../lib/api';
+import { Banner, Button, LinkButton, Load, MoreMenu, PageHead, useApi, Empty } from '../components/ui';
 import { Cites, citesOf, Num } from '../components/evidence';
 import { fmtDate, fmtInt, fmtMsisdn } from '../lib/format';
 import { useSession } from '../shells/session';
+
+/** Hero: what the data shows, as the three strongest statements with their figure and whether a finding covers them. */
+function OverviewHero({ caseId }: { caseId: string }) {
+  const q = useApi([caseId, 'shows'], () => analyseBoard.shows(caseId));
+  if (!q.data || !q.data.leads.length) return null;
+  return (
+    <section className="ov-shows" data-level="1" aria-labelledby="shows">
+      <h2 id="shows" className="sechead" style={{ fontSize: 28, lineHeight: '34px', marginBottom: 16 }}>What the data shows</h2>
+      <div className="ov-shows-grid">{q.data.leads.map((l) => (
+        <Link key={l.kind} to={l.href} className="plain ov-stmt">
+          <span className={`tag ${l.status === 'Verified' ? 'ok' : ''}`}>{l.status}</span>
+          <span className="ov-stmt-s">{l.sentence}.</span>
+          <span className="kl-fig"><span className="n">{l.figure}</span><span className="u">{l.figLabel}</span></span>
+        </Link>
+      ))}</div>
+    </section>
+  );
+}
 
 export default function CaseOverview() {
   const { caseId = '' } = useParams();
@@ -34,15 +52,22 @@ export default function CaseOverview() {
           </>} />
           {d.cross.length > 0 && <Banner link={{ label: 'Review', to: `${base}/linked` }}>{fmtMsisdn(d.cross[0].identifier)} also appears {d.cross[0].count} times in {d.cross[0].otherCase}.</Banner>}
           {d.alerts.map((a) => <Banner key={a.id} link={{ label: 'Check', to: `${base}/analysis/cotravel?alert=${a.id}` }}>{a.text}</Banner>)}
-          <Stats items={[
-            { v: d.counts.files, l: 'Evidence files', to: `${base}/evidence` },
-            { v: fmtInt(d.counts.records), l: 'Usable records', to: `${base}/records`, tone: 'dark' },
-            { v: d.counts.subjects, l: 'Subjects', to: `${base}/subjects` },
-            { v: d.counts.unverified, l: 'Unverified findings', to: `${base}/findings?status=unverified` },
-          ]} />
+          <OverviewHero caseId={caseId} />
+          {d.steps[0] && <section className="ov-next" aria-label="Next step">
+            <span className="eyebrow" style={{ margin: 0 }}>Next step</span>
+            <div className="row" style={{ justifyContent: 'space-between', gap: 24, flexWrap: 'nowrap' }}>
+              <p className="ov-next-t2">{d.steps[0].text}.</p>
+              <LinkButton to={d.steps[0].href}>Open</LinkButton>
+            </div>
+          </section>}
+          <nav className="afigs ov-figs" aria-label="Case figures">
+            {[[d.counts.files, 'evidence files', `${base}/evidence`], [fmtInt(d.counts.records), 'usable records', `${base}/records`], [d.counts.subjects, 'subjects', `${base}/subjects`], [d.counts.unverified, 'unverified findings', `${base}/findings?status=unverified`]].map(([v, l, to]) => (
+              <Link key={String(l)} to={String(to)} className="plain"><span className="n">{v}</span><span className="l">{l}</span></Link>
+            ))}
+          </nav>
           <div className="grid" style={{ marginTop: 16 }}>
             <section className="span-6 panel" aria-labelledby="ns">
-              <div className="panel-head"><h2 id="ns">Next steps</h2></div>
+              <div className="panel-head"><h2 id="ns">All next steps</h2></div>
               {d.counts.files === 0 ? <Empty text="No evidence yet." action={edit ? <LinkButton kind="primary" to={`${base}/evidence/upload`}>Add evidence</LinkButton> : undefined} /> : (
                 <ul className="list-ruled">{d.steps.slice(0, 5).map((st) => (
                   <li key={st.id} className="item">

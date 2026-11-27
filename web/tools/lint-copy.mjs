@@ -18,7 +18,7 @@ const checks = [
   { name: 'emoji', re: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u },
   { name: 'exclamation mark in interface text', re: /[A-Za-z]!(?=\s+[A-Z]|['"`<]|$)/, only: /\.tsx$/ },
   { name: 'marketing voice', re: /\b(unlock (your|the power|insights)|supercharge|seamless|revolutioni[sz]e|ai-powered|let's get started|welcome back)\b/i, skip: /lint-copy/ },
-  { name: 'hex colour outside tokens.css', re: /(?<![&\w])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/, only: /\.(tsx?|css)$/, skip: /tokens\.css$|lint-copy|\.test\.ts$/, test: (l) => [...l.matchAll(/(?<![&\w])#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/g)].some((m) => /[a-fA-F]/.test(m[1]) || m[1].length !== 3 || m[1] === '000') },
+  { name: 'hex colour outside tokens.css', re: /(?<![&\w])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/, only: /\.(tsx?|css)$/, skip: /tokens\.css$|lint-copy|\.test\.ts$|design\/accent\.ts$/, test: (l) => [...l.matchAll(/(?<![&\w])#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/g)].some((m) => /[a-fA-F]/.test(m[1]) || m[1].length !== 3 || m[1] === '000') },
   { name: 'raw rgb colour outside tokens.css', re: /rgba?\(\s*\d/, only: /\.(tsx?|css)$/, skip: /tokens\.css$|lint-copy/ },
   { name: 'old maroon accent', re: /7a1630|6b1426|5c0f23|maroon/i, skip: /lint-copy|visual-notes/ },
   { name: 'guilt language in UI', re: /['"`>][^'"`<]*\b(prime suspect|kingpin|mastermind|culprit|guilty|criminal)\b[^'"`<]*['"`<]/i, only: /routes\/|components\//, allow: /not|never|cannot|no ranking|calls a person|Who is the mastermind|culprit\|/i },

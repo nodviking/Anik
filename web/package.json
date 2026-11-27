@@ -13,7 +13,9 @@
     "check:flows": "node tools/flows.mjs ./.e2e-out",
     "check:offline": "node tools/offline-check.mjs",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
-    "verify": "npm run typecheck && npm run test && npm run check:copy"
+    "verify": "npm run typecheck && npm run test && npm run check:copy",
+    "shots:accents": "node tools/shots-accents.mjs",
+    "squint": "node tools/squint.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.1.0",

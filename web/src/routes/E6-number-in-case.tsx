@@ -34,7 +34,7 @@ export default function NumberInCase() {
               <Table rows={d.per} rowKey={(p) => p.s.letter} onRow={(p) => nav(`/cases/${caseId}/records?view=records&s=${p.s.letter}&number=${encodeURIComponent(d.n)}`)} defaultSort={{ key: 'count', dir: 'desc' }} cols={[
                 { key: 's', label: 'Subject', get: (p) => p.s.letter, render: (p) => <Subj caseId={caseId} l={p.s.letter} /> }, { key: 'count', label: 'Records', num: true, bar: true, get: (p) => p.count },
                 { key: 'out', label: 'Outgoing', num: true, get: (p) => p.out }, { key: 'night', label: 'Night', num: true, get: (p) => p.night }, { key: 'dur', label: 'Talk time', num: true, get: (p) => p.duration, render: (p) => fmtDuration(p.duration) },
-                { key: 'first', label: 'First', get: (p) => p.first || 0, render: (p) => <span className="mono small">{fmtDateTime(p.first)}</span> }, { key: 'last', label: 'Last', get: (p) => p.last || 0, render: (p) => <span className="mono small">{fmtDateTime(p.last)}</span> },
+                { key: 'first', label: 'First', get: (p) => p.first || 0, render: (p) => <span className="nowrap small">{fmtDateTime(p.first)}</span> }, { key: 'last', label: 'Last', get: (p) => p.last || 0, render: (p) => <span className="nowrap small">{fmtDateTime(p.last)}</span> },
                 { key: 'src', label: 'Source', get: () => 0, render: (p) => <Cites cites={citesOf(p.records)} max={1} /> },
               ]} />
             </section>

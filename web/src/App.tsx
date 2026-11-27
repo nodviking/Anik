@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, type ComponentType, type Re
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ROUTES, roleOk, type RouteDef } from './routeTable';
-import { AccessLayout, AccountShell, AdminShell, CaseShell, GlobalShell, SystemLayout, helpFor } from './shells/Shells';
+import { AccountShell, AdminShell, CaseShell, GlobalShell, SystemLayout, helpFor } from './shells/Shells';
 import { applyPrefs, bumpSession, useSession } from './shells/session';
 import { ToastProvider, Skeleton, NoAccess } from './components/ui';
 import { EvidenceProvider } from './components/evidence';
@@ -15,6 +15,7 @@ export const queryClient = new QueryClient({ defaultOptions: { queries: { staleT
 const modules = import.meta.glob<{ default: ComponentType }>('./routes/*.tsx');
 const lazyFor = (file: string) => lazy(modules[`./routes/${file}.tsx`] as () => Promise<{ default: ComponentType }>);
 const DevComponents = lazy(() => import('./dev/Components'));
+const DevPerf = lazy(() => import('./dev/Perf'));
 
 function Guard({ r, children }: { r: RouteDef; children: ReactNode }) {
   const s = useSession();
@@ -122,6 +123,7 @@ export default function App() {
         { path: '/', element: <Navigate to="/dashboard" replace /> },
         ...other.map((r) => ({ path: r.path, element: wrap(r) })),
         { path: '/cases/:caseId', element: <CaseGate />, children: caseRoutes.map((r) => ({ path: r.path, element: wrap(r) })) },
+        { path: '/dev/perf', element: <Suspense fallback={<Skeleton />}><GlobalShell><DevPerf /></GlobalShell></Suspense> },
         { path: '/dev/components', element: <Suspense fallback={<Skeleton />}><GlobalShell><DevComponents /></GlobalShell></Suspense> },
         { path: '*', element: wrap(ROUTES.find((r) => r.id === 'Q2')!) },
       ],

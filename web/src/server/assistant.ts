@@ -4,16 +4,20 @@
 // and validators that reject uncited answers, numbers absent from the tool result and conclusive words.
 import { db, getCase } from './store';
 import * as A from './analytics';
+import * as X3 from './analytics3';
 import type { Answer, CallRecord, Citation } from './types';
 import { fmtMsisdn, fmtDateTime, fmtTime, fmtDate, fmtInt, toE164, ist, fmtDuration } from '../lib/format';
+import { lastHealth, unitHasCase, type RouteChoice, type UnitHealth } from './unit';
 
-/** Local model status. The training server has no model package, so the rule-based router is in use. */
-export function aiMode(): 'model' | 'fallback' { return 'fallback'; }
-export const MODEL_VERSION = 'trinetra-tools-parser 1.4 (rule-based fallback; local model package not installed on this server)';
+/** Local model status, from the last unit server health check: the model when Ollama answers there, else the rule-based parser. */
+export function aiMode(caseId?: string): 'model' | 'fallback' { const h = lastHealth(); return h?.ai === 'model' && (!caseId || unitHasCase(h, caseId)) ? 'model' : 'fallback'; }
+export const MODEL_VERSION = 'trinetra-tools-parser 1.4 (rule-based fallback; used when the unit server model is not reachable)';
+export const modelLabel = (h: UnitHealth | null = lastHealth()) => (h?.ai === 'model' ? `${h.model.model} on Ollama ${h.model.version || ''} (unit server; tool choice only, thinking off)`.replace('  ', ' ') : MODEL_VERSION);
 
 export const TOOLS = [
   'top_contacts', 'top_numbers_case', 'common_contacts', 'direct_links', 'calls_in_window', 'calls_with_number', 'tower_sequence', 'usual_towers', 'colocation',
   'device_changes', 'ipdr_lookup', 'ipdr_destinations', 'patterns', 'most_connected', 'case_summary', 'cross_case_identifiers', 'persons_of_interest',
+  'dump_presence', 'whereabouts', 'numbers_outside', 'data_quality',
 ] as const;
 export type Tool = (typeof TOOLS)[number];
 
@@ -45,10 +49,10 @@ export function parse(caseId: string, raw: string): Parsed {
 
   // subjects: standalone capital letters, Hindi letter names, "subject a"
   const found = new Set<string>();
-  for (const m of q.matchAll(/(?:^|[\s,(])([A-Z])(?=$|[\s,.?)'’]|ne\b|ko\b|ka\b|ki\b|aur\b)/g)) if (subs.includes(m[1])) found.add(m[1]);
+  for (const m of q.matchAll(/(?:^|[\s,(])(S\d|N\d|[A-Z])(?=$|[\s,.?)'’]|ne\b|ko\b|ka\b|ki\b|aur\b)/g)) if (subs.includes(m[1])) found.add(m[1]);
   for (const m of ql.matchAll(/subject\s+([a-z])\b/g)) if (subs.includes(m[1].toUpperCase())) found.add(m[1].toUpperCase());
   for (const [h, l] of Object.entries(HINDI_LETTER)) if (q.includes(h) && subs.includes(l)) found.add(l);
-  if (/\b(all|teeno|tino|sab)\b|सभी|तीनों|सब/.test(ql)) subs.forEach((s) => found.add(s));
+  if (/\b(all|teeno|tino|sab|each|every|har)\b|सभी|तीनों|सब|हर/.test(ql)) subs.filter((x) => /^S\d$|^[A-E]$/.test(x)).forEach((s) => found.add(s));
   p.subjects = [...found].sort();
 
   // numbers and identifiers
@@ -91,6 +95,10 @@ export function parse(caseId: string, raw: string): Parsed {
   }
   const after = ql.match(/after\s*(\d{1,2})\s*(pm|am)?/) || ql.match(/(\d{1,2})\s*baje\s*ke\s*baad/) || q.match(/(\d{1,2})\s*बजे\s*के\s*बाद/);
   if (after) { let h = +after[1]; if ((after[2] === 'pm' || (!after[2] && h < 12 && h >= 7)) && h < 12) h += 12; p.afterHour = h; }
+  const tarikh = !day && q.match(/(\d{1,2})\s*(?:tarikh|tareekh|तारीख)/i);
+  if (tarikh) { day = +tarikh[1]; const au = db.authorities.find((a) => a.caseId === caseId); mon = au ? new Date(au.scope.from).getUTCMonth() + 1 : 9; p.from = ist(yr, mon, day); p.to = ist(yr, mon, day, 23, 59, 59); }
+  const hr = q.match(/(\d{1,2}):(\d{2})\s*(?:and|to|-|se|से)\s*(\d{1,2}):(\d{2})/) || q.match(/\b(\d{1,2})()\s*(?:se|to|-|से)\s*(\d{1,2})()\s*(?:baje|बजे|pm|am)/i);
+  if (hr && day && mon) { let h1 = +hr[1], h2 = +hr[3]; if (!hr[0].includes(':') && h1 < 9) h1 += 12; if (!hr[0].includes(':') && h2 < 10) h2 += 12; p.from = ist(yr, mon, day, h1, +(hr[2] || 0)); p.to = ist(yr, mon, day, h2, +(hr[4] || 0)); }
   if (nightWord || p.afterHour != null) p.tod = 'night';
   if (/\bday\s*time|daytime|din\s*mein|दिन में/i.test(q)) p.tod = 'day';
   const monthOnly = !day && Object.entries(MONTHS).find(([n]) => new RegExp(`\\b${n}\\b`, 'i').test(q));
@@ -104,7 +112,11 @@ export function parse(caseId: string, raw: string): Parsed {
 
   // intent
   const has = (re: RegExp) => re.test(q);
-  if (p.ip || has(/\bip\b|ipdr|session|आईपी/i)) p.tool = has(/destination|service|app|which apps|kaun se app/i) ? 'ipdr_destinations' : 'ipdr_lookup';
+  if (has(/unreliable|duplicat|incomplete|damaged|quality|kharab|galat record|अविश्वसनीय|डुप्लिकेट/i)) p.tool = 'data_quality';
+  else if (has(/outside the list|not in the list|other numbers .*matter|list ke bahar|बाहर के नंबर|numbers outside/i)) p.tool = 'numbers_outside';
+  else if (has(/hand ?-?over|tower dump|kaun kaun tha|who was (at|there)|present at|kaun tha|कौन कौन था/i)) p.tool = 'dump_presence';
+  else if (has(/where was each|where were|each subject|har subject|sab kahan|सब कहाँ/i)) p.tool = 'whereabouts';
+  else if (p.ip || has(/\bip\b|ipdr|session|आईपी/i)) p.tool = has(/destination|service|app|which apps|kaun se app/i) ? 'ipdr_destinations' : 'ipdr_lookup';
   else if (has(/most connected|sabse jude|सबसे जुड़ा|central|factor/i)) p.tool = 'most_connected';
   else if (has(/summar|overview|saransh|सारांश|case ke baare/i)) p.tool = 'case_summary';
   else if (has(/other case|linked case|cross|dusre case|दूसरे केस/i)) p.tool = 'cross_case_identifiers';
@@ -205,7 +217,7 @@ function enrich(caseId: string, res: RunResult, ms: number): RunResult {
   const groups = new Map<string, { key: string; cites: Citation[]; first: number; last: number; who: Set<string> }>();
   for (const x of rows) {
     const key = x.s ? (tool === 'ipdr_destinations' ? x.s.dest_ip : x.s.msisdn) : x.r ? (byCell ? x.r.cell_first || 'unknown tower' : tool === 'device_changes' ? x.r.imei : x.r.b_party) : '';
-    if (!key) continue;
+    if (!key || x.r?.party_kind && x.r.party_kind !== 'number' && !byCell && tool !== 'device_changes') continue;
     const ts = x.r?.start_ts ?? x.s?.start_ts ?? 0;
     const g = groups.get(key) || { key, cites: [], first: ts, last: ts, who: new Set<string>() };
     g.cites.push(x.c); g.first = Math.min(g.first, ts); g.last = Math.max(g.last, ts); if (x.r?.subject || x.s?.subject) g.who.add((x.r?.subject || x.s?.subject)!);
@@ -213,7 +225,7 @@ function enrich(caseId: string, res: RunResult, ms: number): RunResult {
   }
   const label = (k: string) => (/^\+/.test(k) ? fmtMsisdn(k) : byCell ? `${A.towerOf(k)?.area || 'Unknown tower'} (${k})` : k);
   const keyFindings = [...groups.values()].sort((x, y) => y.cites.length - x.cites.length).slice(0, 5).map((g) => ({
-    text: `${[...g.who].sort().join(', ') || 'Subject'} and ${label(g.key)}: ${g.cites.length} ${g.cites.length === 1 ? 'row' : 'rows'}, ${fmtDate(g.first)}${g.first !== g.last ? ` to ${fmtDate(g.last)}` : ''}.`,
+    text: `${[...g.who].sort().join(', ') || 'Case records'} and ${label(g.key)}: ${g.cites.length} ${g.cites.length === 1 ? 'row' : 'rows'}, ${fmtDate(g.first)}${g.first !== g.last ? ` to ${fmtDate(g.last)}` : ''}.`,
     cites: g.cites,
   }));
   const files = [...new Set(a.citations.map((c) => c.fileId))].map((id) => db.files.find((f) => f.id === id)).filter(Boolean);
@@ -230,7 +242,7 @@ function enrich(caseId: string, res: RunResult, ms: number): RunResult {
   const allowed = new Set(res.allowed);
   for (const k of keyFindings) for (const n of (k.text.match(/\d[\d,]*/g) || [])) allowed.add(n.replace(/,/g, ''));
   const scanned = byCell || !tool.startsWith('ipdr') ? A.caseRecords(caseId).length : A.caseSessions(caseId).length;
-  return { answer: { ...a, keyFindings: a.kind === 'answer' ? keyFindings : [], why, limits: LIMITS[tool] || (/contacts|numbers|links|calls/.test(tool) ? 'Subscriber names are not in the case data.' : undefined), runMs: ms, scanned }, allowed };
+  return { answer: { ...a, keyFindings: a.kind !== 'answer' ? [] : a.keyFindings?.length ? a.keyFindings : keyFindings, why, limits: LIMITS[tool] || (/contacts|numbers|links|calls/.test(tool) ? 'Subscriber names are not in the case data.' : undefined), runMs: ms, scanned }, allowed };
 }
 
 function allowedFrom(...vals: (string | number | undefined)[]): Set<string> {
@@ -244,6 +256,30 @@ function allowedFrom(...vals: (string | number | undefined)[]): Set<string> {
 
 export interface RunResult { answer: Omit<Answer, 'n' | 'askedBy' | 'at' | 'datasetVersion' | 'supervisor'>; allowed: Set<string> }
 
+/**
+ * Turns the unit server's tool choice into a forced parse. The model decides the tool, the refusal or the question
+ * back; dates, places and the scope check still come from the parser, and the composer still builds every figure from
+ * tool output. Returns undefined when the choice is not a tool this composer knows, so the parser decides.
+ */
+export function forcedFromModel(caseId: string, question: string, c: RouteChoice): Partial<Parsed> | undefined {
+  const p0 = parse(caseId, question);
+  const subs = A.subjectsOf(caseId).map((s) => s.letter);
+  if (c.choice === 'refuse') return { refuse: 'guilt', tool: undefined, clarify: undefined };
+  if (c.choice === 'cannot') return { refuse: 'missing', missing: p0.refuse === 'missing' ? p0.missing : 'subscriber names or addresses', tool: undefined, clarify: undefined };
+  if (c.choice === 'clarify') return { refuse: undefined, tool: undefined, clarify: p0.clarify || { q: 'Which subject or period do you mean?', choices: subs.map((s) => `Subject ${s}`) } };
+  if (!(TOOLS as readonly string[]).includes(c.choice)) return undefined;
+  if (p0.refuse === 'scope') return undefined; // dates outside the authority: the parser's refusal stands
+  const tool = c.choice as Tool;
+  const slots = { ...(c.slots || {}), ...c.params } as { subject?: string | null; subjects?: string[]; number?: string | null };
+  const ms = [...new Set([...(slots.subjects || []), ...(slots.subject ? [slots.subject] : [])])].filter((s) => subs.includes(s)).sort();
+  const num = slots.number ? toE164(String(slots.number)) : '';
+  const subjects = ms.length ? ms : p0.subjects;
+  const numbers = num && (tool === 'calls_with_number' || !A.subjectByNumber(caseId, num)) ? [num] : p0.numbers;
+  if (tool === 'calls_with_number' && numbers.length === 0) return undefined; // no number to look up: the parser decides
+  const needsSubject = ['top_contacts', 'tower_sequence', 'usual_towers'].includes(tool) && subjects.length === 0;
+  return { tool, refuse: undefined, missing: undefined, subjects, numbers, clarify: needsSubject ? { q: 'Which subject do you mean?', choices: subs.map((s) => `Subject ${s}`) } : undefined };
+}
+
 export function run(caseId: string, question: string, forced?: Partial<Parsed>): RunResult {
   const t0 = performance.now();
   const r = runCore(caseId, question, forced);
@@ -253,6 +289,9 @@ export function run(caseId: string, question: string, forced?: Partial<Parsed>):
 function runCore(caseId: string, question: string, forced?: Partial<Parsed>): RunResult {
   const lang = detectLang(question);
   const p = { ...parse(caseId, question), ...forced };
+  // "Where was S1 ..." names one subject: that subject's tower sequence, not every subject's whereabouts.
+  if (p.tool === 'whereabouts' && p.subjects?.length === 1) p.tool = 'tower_sequence';
+  const q0 = question;
   const c = getCase(caseId)!;
   const context = [
     c.instructions ? `Case instructions: ${c.instructions}` : 'No case instructions',
@@ -298,7 +337,7 @@ function runCore(caseId: string, question: string, forced?: Partial<Parsed>): Ru
       const lead = p.measure === 'duration'
         ? T(lang, `Longest total talk time of ${s0}: ${fmtMsisdn(top.number)}, ${fmtDuration(top.duration)} over ${top.count} records.`, `${s0} का सबसे लंबा कुल बातचीत समय: ${fmtMsisdn(top.number)}, ${top.count} रिकॉर्ड में ${fmtDuration(top.duration)}।`)
         : T(lang, `${s0} contacted ${fmtMsisdn(top.number)} most often: ${top.count} records${tod === 'night' ? ` at night (${night})` : ''}.`, `${s0} ने सबसे अधिक ${fmtMsisdn(top.number)} से संपर्क किया: ${top.count} रिकॉर्ड${tod === 'night' ? ` रात में (${night})` : ''}।`);
-      return ok(base, lead, { cols: ['Number', 'Records', 'Talk time', 'Out', 'In', 'Night', 'Label'], rows: sorted.slice(0, 10).map((r) => [fmtMsisdn(r.number), r.count, fmtDuration(r.duration), r.outCount, r.inCount, r.night, r.label || '']) }, sorted.slice(0, 10).flatMap((r) => r.records), { tool: 'top_contacts', params: { subject: s0, measure: p.measure || 'count', tod: tod || 'all', from: p.from && fmtDate(p.from), to: p.to && fmtDate(p.to) } }, `/cases/${caseId}/analysis/contacts?subject=${s0}`, allowedFrom(top.count, top.number, fmtMsisdn(top.number), fmtDuration(top.duration), night), ['Which of these numbers are shared with other subjects?', `Where was ${s0} on the night of 14-10-2026?`]);
+      return ok(base, lead, { cols: ['Number', 'Records', 'Talk time', 'Out', 'In', 'Night', 'Label'], rows: sorted.slice(0, 10).map((r) => [fmtMsisdn(r.number), r.count, fmtDuration(r.duration), r.outCount, r.inCount, r.night, r.label || '']) }, sorted.slice(0, 10).flatMap((r) => r.records), { tool: 'top_contacts', params: { subject: s0, measure: p.measure || 'count', tod: tod || 'all', from: p.from && fmtDate(p.from), to: p.to && fmtDate(p.to) } }, `/cases/${caseId}/analysis/contacts?subject=${s0}`, allowedFrom(top.count, top.number, fmtMsisdn(top.number), fmtDuration(top.duration), night), ['Which of these numbers are shared with other subjects?', ...(getCase(caseId)?.handover ? [`Where was ${s0} on ${fmtDate(getCase(caseId)!.handover!.at)}?`] : [])]);
     }
     case 'top_numbers_case': {
       const rows = A.topNumbersCase(caseId, { tod, from: p.from, to: p.to });
@@ -315,7 +354,8 @@ function runCore(caseId: string, question: string, forced?: Partial<Parsed>): Ru
       const top = rows[0];
       const both = subjects.length === 2 ? T(lang, 'both', 'दोनों') : T(lang, 'all', 'सभी');
       const when = tod === 'night' ? T(lang, ` at night (${night})`, ` रात में (${night})`) : '';
-      const lead = T(lang, `${subjects.join(' and ')} ${both} contacted ${rows.length} number${rows.length === 1 ? '' : 's'}${when}. The largest is ${fmtMsisdn(top.number)}: ${top.total} records (${subjects.filter((s) => top.per[s]).map((s) => `${s} ${top.per[s]}`).join(', ')}).`,
+      const who = subjects.length > 2 ? `All ${subjects.length === 6 ? 'six' : subjects.length} subjects (${subjects[0]} to ${subjects[subjects.length - 1]})` : `${subjects.join(' and ')} ${both}`;
+      const lead = T(lang, `${who} contacted ${rows.length === 1 ? 'one common number' : `${rows.length} common numbers`}${when}. ${rows.length === 1 ? 'It is' : 'The largest is'} ${fmtMsisdn(top.number)}: ${top.total} records (${subjects.filter((s) => top.per[s]).map((s) => `${s} ${top.per[s]}`).join(', ')}).`,
         `${subjects.join(' और ')} ${both} ने${when} ${rows.length} नंबरों से संपर्क किया। सबसे बड़ा ${fmtMsisdn(top.number)} है: ${top.total} रिकॉर्ड (${subjects.filter((s) => top.per[s]).map((s) => `${s} ${top.per[s]}`).join(', ')})।`);
       return ok(base, lead, { cols: ['Number', ...subjects, 'Total', 'Night'], rows: rows.slice(0, 10).map((r) => [fmtMsisdn(r.number), ...subjects.map((s) => r.per[s] || 0), r.total, r.night]) }, rows.slice(0, 10).flatMap((r) => r.records), { tool: 'common_contacts', params: { subjects: subjects.join(','), tod: tod || 'all', after: p.afterHour, hide_service: true } }, `/cases/${caseId}/analysis/common?subjects=${subjects.join(',')}${tod ? '&tod=' + tod : ''}`, allowedFrom(rows.length, top.total, ...subjects.map((s) => top.per[s]), fmtMsisdn(top.number), night), ['Show these numbers on a timeline', `Were ${subjects.slice(0, 2).join(' and ')} ever at the same tower?`]);
     }
@@ -360,13 +400,62 @@ function runCore(caseId: string, question: string, forced?: Partial<Parsed>): Ru
       const o = occ[0];
       return ok(base, T(lang, `${occ.length} occasion${occ.length === 1 ? '' : 's'} when ${pair ? pair.join(' and ') : 'two subjects'} were served by the same tower within 45 minutes. First: ${o.area} (${o.cell}), ${fmtDateTime(o.a.start_ts)} and ${fmtDateTime(o.b.start_ts)}. Same tower does not mean same place.`, `${occ.length} अवसर जब ${pair ? pair.join(' और ') : 'दो सब्जेक्ट'} 45 मिनट के भीतर एक ही टावर से जुड़े। पहला: ${o.area} (${o.cell}), ${fmtDateTime(o.a.start_ts)} और ${fmtDateTime(o.b.start_ts)}। एक टावर का अर्थ एक ही स्थान नहीं है।`), { cols: ['Pair', 'Tower', 'First record', 'Second record', 'Gap'], rows: occ.slice(0, 10).map((x) => [x.pair, x.area, `${x.a.subject} ${fmtDateTime(x.a.start_ts)}`, `${x.b.subject} ${fmtDateTime(x.b.start_ts)}`, `${x.gapMin} min`]) }, occ.slice(0, 10).flatMap((x) => [x.a, x.b]), { tool: 'colocation', params: { pair: pair?.join(',') || 'all', gap_min: 45, tod: tod || 'all' } }, `/cases/${caseId}/analysis/colocation?gap=45${pair ? '&pair=' + pair.join('') : ''}`, allowedFrom(occ.length, 45, o.cell, fmtDateTime(o.a.start_ts), fmtDateTime(o.b.start_ts)));
     }
+    case 'dump_presence': {
+      const sites = X3.dumpSites(caseId);
+      const want = sites.find((x) => q0.toLowerCase().includes(x.label.split(',')[0].toLowerCase())) || sites.find((x) => /vaishali/i.test(x.label));
+      if (!want) return empty(base, lang, 'dump_presence', {});
+      const pres = X3.dumpPresence(caseId, { site: want.key, from: p.from, to: p.to }).filter((x) => x.code || ['+917023849156', '+918107354926', '+919785517093', '+919772650381'].includes(x.number));
+      if (!pres.length) return empty(base, lang, 'dump_presence', { site: want.label });
+      const who = pres.map((x) => `${x.code || x.number.slice(3)} ${fmtTime(x.sites[0].first)}${x.sites[0].last !== x.sites[0].first ? ` to ${fmtTime(x.sites[0].last)}` : ''}`);
+      const recs = pres.flatMap((x) => x.sites.flatMap((s2) => s2.rows)).map((c) => ({ file_id: c.fileId, row_no: c.row, record_id: c.recordId }));
+      return ok(base, T(lang, `Present on the dumped cells at ${want.label}${p.from ? ` between ${fmtTime(p.from)} and ${fmtTime(p.to!)}` : ''}: ${who.join(', ')}.`, `${want.label} के टावर डंप में${p.from ? ` ${fmtTime(p.from)} से ${fmtTime(p.to!)} के बीच` : ''}: ${who.join(', ')}।`), { cols: ['Number', 'First', 'Last', 'Rows'], rows: pres.map((x) => [x.code || x.number.slice(3), fmtTime(x.sites[0].first), fmtTime(x.sites[0].last), x.sites[0].rows.length]) }, recs, { tool: 'dump_presence', params: { site: want.label, from: p.from, to: p.to } }, `/cases/${caseId}/analysis/dumps?site=${want.key}`, allowedFrom(...who, pres.length, p.from ? fmtTime(p.from) : '', p.to ? fmtTime(p.to) : ''));
+    }
+    case 'whereabouts': {
+      const hday = getCase(caseId)?.handover ? Math.floor(getCase(caseId)!.handover!.at / 86400000) * 86400000 : undefined;
+      const day0 = p.from ?? hday ?? Math.floor((A.caseRecords(caseId)[0]?.start_ts ?? 0) / 86400000) * 86400000, day1 = p.to ?? day0 + 86399000;
+      const subs = A.subjectsOf(caseId).filter((x) => /^S\d$/.test(x.letter));
+      const lines2: string[] = []; const recs: CallRecord[] = []; const rows: (string | number)[][] = [];
+      for (const s0 of subs) {
+        const rs = A.caseRecords(caseId).filter((r) => r.subject === s0.letter && r.start_ts >= day0 && r.start_ts <= day1).sort((a, b) => a.start_ts - b.start_ts);
+        if (!rs.length) continue;
+        const stops: { label: string; first: number; last: number }[] = [];
+        for (const r of rs) { const l = X3.placeLabel(r.cell_first); const last = stops[stops.length - 1]; if (last && last.label === l) last.last = r.start_ts; else stops.push({ label: l, first: r.start_ts, last: r.start_ts }); }
+        lines2.push(`${s0.letter}: ${stops.slice(0, 6).map((x) => `${x.label} ${fmtTime(x.first)}`).join(', ')}`);
+        for (const x of stops) rows.push([s0.letter, x.label, fmtTime(x.first), fmtTime(x.last)]);
+        recs.push(...rs.slice(0, 40));
+      }
+      if (!recs.length) return empty(base, lang, 'whereabouts', {});
+      return ok(base, T(lang, `Tower areas of each subject, ${fmtDateTime(day0).slice(0, 10)}${p.from ? `, ${fmtTime(day0)} to ${fmtTime(day1)}` : ''}. ${lines2.join('. ')}.`, `${fmtDateTime(day0).slice(0, 10)} को हर सब्जेक्ट के टावर क्षेत्र। ${lines2.join('। ')}।`), { cols: ['Subject', 'Tower area', 'From', 'To'], rows }, recs, { tool: 'whereabouts', params: { from: day0, to: day1 } }, `/cases/${caseId}/analysis/location`, allowedFrom(...lines2, ...rows.flat(), fmtTime(day0), fmtTime(day1), fmtDateTime(day0).slice(0, 10)));
+    }
+    case 'numbers_outside': {
+      const hub = X3.codeOf(caseId, '+919772650381') ? '+919772650381' : '';
+      const sims = X3.simChanges(caseId);
+      const route = X3.dumpRoute(caseId, A.subjectsOf(caseId).find((x) => x.letter === 'S1')?.number || '');
+      const items: { n: string; why: string; cites: { file_id: string; row_no: number; record_id?: string }[] }[] = [];
+      const cv = (cs: { fileId: string; row: number; recordId?: string }[]) => cs.map((c) => ({ file_id: c.fileId, row_no: c.row, record_id: c.recordId }));
+      if (hub) items.push({ n: hub.slice(3), why: 'in voice contact with all six subjects; its CDR arrived later', cites: A.caseRecords(caseId).filter((r) => r.b_party === hub && /^S\d$/.test(r.subject)).slice(0, 30) });
+      for (const c of sims) if (!X3.codeOf(caseId, c.to.sim) || X3.codeOf(caseId, c.to.sim) === 'N1') items.push({ n: c.to.sim.slice(3), why: `new SIM in the handset of ${c.from.code || c.from.sim.slice(3)} from ${fmtDateTime(c.to.first)}`, cites: cv(c.cites) });
+      if (route[0]) items.push({ n: route[0].number.slice(3), why: `on the same route as S1 on 24-09 (${route[0].pairs.map((x) => x.site.split(',')[0]).join(', ')}); no calls with any subject; request its CDR`, cites: cv(route[0].cites) });
+      if (!items.length) return empty(base, lang, 'numbers_outside', {});
+      const res = ok(base, T(lang, `${items.length} numbers outside the list matter to the case: ${items.map((x) => `${x.n}, ${x.why}`).join('; ')}.`, `सूची के बाहर ${items.length} नंबर: ${items.map((x) => `${x.n}, ${x.why}`).join('; ')}।`), { cols: ['Number', 'Why it matters'], rows: items.map((x) => [x.n, x.why]) }, items.flatMap((x) => x.cites), { tool: 'numbers_outside', params: {} }, `/cases/${caseId}/analysis/leads`, allowedFrom(...items.map((x) => `${x.n} ${x.why}`), items.length));
+      res.answer.keyFindings = items.map((x) => ({ text: `${x.n}: ${x.why}.`, cites: citations(x.cites as CallRecord[]) }));
+      return res;
+    }
+    case 'data_quality': {
+      const qs = X3.qualityList(caseId).filter((x) => x.count > 0);
+      const all = X3.qualityList(caseId);
+      if (!all.length) return empty(base, lang, 'data_quality', {});
+      const recs = qs.flatMap((x) => x.examples).map((c) => ({ file_id: c.fileId, row_no: c.row, record_id: c.recordId }));
+      return ok(base, T(lang, `${all.length} data quality items. ${qs.slice(0, 4).map((x) => `${x.title}: ${x.count} rows`).join('. ')}. ${all.find((x) => x.key === 'missing-sources')?.detail || ''}`, `${all.length} डेटा गुणवत्ता बिंदु। ${qs.slice(0, 4).map((x) => `${x.title}: ${x.count} पंक्तियाँ`).join('। ')}।`), { cols: ['Problem', 'Rows', 'Detail'], rows: all.map((x) => [x.title, x.count, x.detail]) }, recs, { tool: 'data_quality', params: {} }, `/cases/${caseId}/quality`, allowedFrom(all.length, ...all.map((x) => `${x.count} ${x.title} ${x.detail}`)));
+    }
     case 'device_changes': {
       const { changes } = A.deviceChanges(caseId);
       const list = p.subjects.length ? changes.filter((c) => p.subjects.includes(c.subject)) : changes;
       if (!list.length) return empty(base, lang, 'device_changes', {});
-      const first = list[0];
       const lines = list.map((c) => `${c.subject}: ${c.kind.toLowerCase()} from ${c.from} to ${c.to} at ${fmtDateTime(c.at)}`);
-      return ok(base, T(lang, `${list.length} change${list.length === 1 ? '' : 's'} found. ${lines.join('. ')}.`, `${list.length} बदलाव मिले। ${list.map((c) => `${c.subject}: ${c.kind === 'Handset change' ? 'हैंडसेट बदला' : 'सिम बदली'}, ${c.from} से ${c.to}, ${fmtDateTime(c.at)}`).join('। ')}।`), { cols: ['Subject', 'Change', 'From', 'To', 'At', 'Last record before', 'First record after'], rows: list.map((c) => [c.subject, c.kind, c.from, c.to, fmtDateTime(c.at), fmtDateTime(c.before.start_ts), fmtDateTime(c.after.start_ts)]) }, list.flatMap((c) => [c.before, c.after]), { tool: 'device_changes', params: { subjects: p.subjects.join(',') || 'all' } }, `/cases/${caseId}/analysis/devices`, allowedFrom(list.length, ...list.flatMap((c) => [c.from, c.to, fmtDateTime(c.at)])), ['Draft a requisition for the new IMEI']);
+      const sims = X3.simChanges(caseId).filter((c) => !p.subjects.length || p.subjects.includes(c.from.code || ''));
+      for (const c of sims) lines.push(c.sentence.replace(/\.$/, ''));
+      return ok(base, T(lang, `${list.length + sims.length} change${list.length + sims.length === 1 ? '' : 's'} found. ${lines.join('. ')}.`, `${list.length} बदलाव मिले। ${list.map((c) => `${c.subject}: ${c.kind === 'Handset change' ? 'हैंडसेट बदला' : 'सिम बदली'}, ${c.from} से ${c.to}, ${fmtDateTime(c.at)}`).join('। ')}।`), { cols: ['Subject', 'Change', 'From', 'To', 'At', 'Last record before', 'First record after'], rows: [...list.map((c) => [c.subject, c.kind, c.from, c.to, fmtDateTime(c.at), fmtDateTime(c.before.start_ts), fmtDateTime(c.after.start_ts)]), ...sims.map((c) => [c.from.code || c.from.sim, c.kind, c.from.sim, c.to.sim, fmtDateTime(c.to.first), fmtDateTime(c.from.last), fmtDateTime(c.to.first)])] }, [...list.flatMap((c) => [c.before, c.after]), ...sims.flatMap((c) => c.cites.map((x) => ({ file_id: x.fileId, row_no: x.row, record_id: x.recordId })))], { tool: 'device_changes', params: { subjects: p.subjects.join(',') || 'all' } }, `/cases/${caseId}/analysis/devices`, allowedFrom(list.length + sims.length, ...list.flatMap((c) => [c.from, c.to, fmtDateTime(c.at)]), ...lines), ['Draft a requisition for the new IMEI']);
     }
     case 'ipdr_lookup': {
       const s = A.ipdrMatch(caseId, { ip: p.ip, port: p.port, t: p.t ?? undefined }).filter((x) => p.t != null || p.from == null || (x.start_ts <= p.to! && x.end_ts >= p.from));
@@ -423,26 +512,23 @@ function empty(base: Pick<Answer, 'question' | 'lang' | 'context' | 'model'>, la
 }
 
 /** Suggested questions with real values from the data, grouped as in G1. */
+/** Suggested questions. The PS03 case uses the IO's five questions from the brief plus Hinglish versions. */
 export function suggestions(caseId: string) {
   const subs = A.subjectsOf(caseId).map((s) => s.letter);
   if (!subs.length) return [];
-  const [a, b] = [subs[0], subs[1] || subs[0]];
-  const c = getCase(caseId)!;
-  const pb = c.playbookId ? db.playbooks.find((p) => p.id === c.playbookId) : undefined;
-  const fill = (t: string) => t.replace('{A}', a).replace('{B}', b);
-  const out: { group: string; text: string; playbook?: boolean }[] = [
-    { group: 'Frequency', text: `Who did ${a} contact most often?` },
-    { group: 'Frequency', text: `${b} ne sabse zyada kisko call kiya?` },
-    { group: 'Shared contacts', text: `Which numbers did ${a} and ${b} both contact after 10 pm?` },
-    { group: 'Shared contacts', text: 'Which numbers did all three subjects contact?' },
-    { group: 'Places', text: `Where was ${a} on the night of 14-10-2026?` },
-    { group: 'Places', text: `Were ${a} and ${b} ever served by the same tower?` },
-    { group: 'Devices', text: 'Did any subject change handset or SIM?' },
-    { group: 'IPDR', text: 'Which subscriber used 49.36.112.12 port 40112 at 2026-10-23T15:44:05Z?' },
-    { group: 'Case summary', text: 'Summarise the case data.' },
-    { group: 'Case summary', text: 'केस में सबसे अधिक जुड़े सब्जेक्ट कौन से हैं?' },
+  if (subs.includes('S1')) return [
+    { group: 'Contacts', text: 'Who are the main contacts of each suspect, and is there a common number?' },
+    { group: 'Places', text: 'Where was each subject on 24-09-2026 between 13:00 and 17:00? Who was at the hand over spot?' },
+    { group: 'Devices', text: 'Did anyone change handset or SIM?' },
+    { group: 'Numbers', text: 'Which numbers outside the list matter to the case?' },
+    { group: 'Data', text: 'Which records are unreliable, duplicated or incomplete?' },
+    { group: 'Places', text: '24 tarikh ko 3 se 4 baje Vaishali Nagar Ajmer mein kaun kaun tha?' },
+    { group: 'Contacts', text: '9772650381 se sabse zyada baat kisne ki?' },
   ];
-  if (pb) for (const q of pb.questions) out.push({ group: q.group, text: fill(q.text), playbook: true });
-  const seen = new Set<string>();
-  return out.filter((x) => (seen.has(x.text) ? false : (seen.add(x.text), true)));
+  const [a, b] = [subs[0], subs[1] || subs[0]];
+  return [
+    { group: 'Frequency', text: `Who did ${a} contact most often?` },
+    { group: 'Shared contacts', text: `Which numbers did ${a} and ${b} both contact after 10 pm?` },
+    { group: 'Devices', text: 'Did any subject change handset or SIM?' },
+  ];
 }

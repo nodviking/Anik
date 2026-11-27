@@ -31,7 +31,7 @@ export default function CaseActivity() {
         </div>
         <Chips items={Object.entries(f).filter(([, v]) => v).map(([k, v]) => ({ key: k, label: `${k === 'type' ? 'Type' : k === 'officer' ? 'Officer' : k === 'from' ? 'From' : 'To'}: ${k === 'officer' ? d.officers.find((o) => o.id === v)?.name : v}` }))} onRemove={(k) => set(k, '')} onClear={() => setSp({})} />
         <Table rows={d.list} rowKey={(e) => String(e.seq)} defaultSort={{ key: 'at', dir: 'desc' }} cols={[
-          { key: 'at', label: 'Time (IST)', get: (e) => e.at, render: (e) => <span className="mono">{fmtDateTime(e.at, true)}</span> },
+          { key: 'at', label: 'Time (IST)', get: (e) => e.at, render: (e) => <span className="nowrap">{fmtDateTime(e.at, true)}</span> },
           { key: 'who', label: 'Officer', get: (e) => e.who },
           { key: 'text', label: 'Event', get: (e) => e.text, render: (e) => <>{e.text}{e.object && /^(F-\d|BD-|RP-|T-\d)/.test(e.object) && <> · <Link to={linkFor(caseId, e.object)}>open</Link></>}<div className="small muted mono">{e.event}</div></> },
           { key: 'hash', label: 'Chain', get: (e) => e.hash, render: (e) => <span className="mono small" title={e.hash}>{e.ok ? 'Intact ' : 'Break '}{fmtHash(e.hash)}</span> },

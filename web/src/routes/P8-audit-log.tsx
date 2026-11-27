@@ -24,7 +24,7 @@ export default function AuditLog() {
         </div>
         <Chips items={Object.entries(f).filter(([, v]) => v).map(([k, v]) => ({ key: k === 'caseId' ? 'case' : k, label: `${k}: ${v}` }))} onRemove={(k) => set(k, '')} onClear={() => setSp({})} />
         <Table rows={d.list} rowKey={(e) => String(e.seq)} defaultSort={{ key: 'seq', dir: 'desc' }} cols={[
-          { key: 'seq', label: 'Seq', num: true, get: (e) => e.seq }, { key: 'at', label: 'Time (IST)', get: (e) => e.at, render: (e) => <span className="mono small">{fmtDateTime(e.at, true)}</span> },
+          { key: 'seq', label: 'Seq', num: true, get: (e) => e.seq }, { key: 'at', label: 'Time (IST)', get: (e) => e.at, render: (e) => <span className="nowrap small">{fmtDateTime(e.at, true)}</span> },
           { key: 'who', label: 'Officer', get: (e) => e.who }, { key: 'case', label: 'Case', get: (e) => e.caseId || '', mono: true },
           { key: 'event', label: 'Event', get: (e) => e.event, render: (e) => <><span className="mono small">{e.event}</span><div className="small">{e.text.slice(0, 120)}</div></> },
           { key: 'route', label: 'Route', get: (e) => e.route, mono: true }, { key: 'hash', label: 'Chain hash', get: (e) => e.hash, render: (e) => <span className="mono small" title={e.hash}>{fmtHash(e.hash)}</span> },

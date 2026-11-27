@@ -53,6 +53,12 @@ export const outcome = {
     return { ...a, files, reports, versions, fields: s63[caseId] || {}, system: { server: 'TRN-JPR-01, unit server', software: 'TRINETRA 1.0.0', device: 'STN-JPR-DESK-04 (registered station computer)', algorithm: 'SHA-256' }, officer: `${c.officer.name}, ${c.officer.designation}`, draftLine: DRAFT_LINE };
   }, 60),
   s63Save: (caseId: string, fields: Record<string, string>) => rt(() => { const c = ctx(); caseAccess(c, caseId); s63[caseId] = { ...fields }; audit({ officer: c.officer.id, caseId, route: 'I9', event: 'section63.saved', detail: `${Object.keys(fields).length} fields` }); }),
+  /** Pack status shown on the page: every chosen original rehashed now. */
+  s63Check: (caseId: string, fileIds: string[]) => rt(() => {
+    const c = ctx(); caseAccess(c, caseId);
+    const changed = fileIds.map((id) => db.files.find((x) => x.id === id && x.caseId === caseId)).filter((f) => f && sha256Bytes(f.bytes) !== f.sha256).map((f) => f!.id);
+    return { ok: changed.length === 0, changed };
+  }, 60),
   /** Rehashes every chosen original at download time. A mismatch blocks the pack and alerts the supervisor. */
   s63Build: (caseId: string, fileIds: string[], reportId?: string) => rt(() => {
     const c = ctx(); caseAccess(c, caseId);

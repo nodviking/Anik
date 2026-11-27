@@ -1,6 +1,7 @@
 // G1 Assistant: new conversation. Suggested questions use real values from the data.
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { fmtWhen } from '../lib/format';
 import { ArrowUp } from 'lucide-react';
 import { assistant } from '../lib/api';
 import { Button, Load, PageHead, useApi, Empty, LinkButton } from '../components/ui';
@@ -8,12 +9,13 @@ import { Button, Load, PageHead, useApi, Empty, LinkButton } from '../components
 export const STATEMENT = 'The assistant answers from case records only, through read-only analysis tools. Every figure has citations and is Unverified until an officer verifies it. It does not decide guilt and does not use the internet.';
 export function AskBox({ onAsk, busy, initial = '' }: { onAsk: (q: string) => void; busy: boolean; initial?: string }) {
   const [q, setQ] = useState(initial);
+  const [focus, setFocus] = useState(false);
   useEffect(() => setQ(initial), [initial]);
   return (
     <form className="askbox" onSubmit={(e) => { e.preventDefault(); if (q.trim()) { onAsk(q.trim()); setQ(''); } }}>
       <label htmlFor="askq" className="sr-only">Question</label>
-      <textarea id="askq" value={q} onChange={(e) => setQ(e.target.value)} placeholder='For example: "Which numbers did A and B both contact after 10 pm?" or "A ne sabse zyada kisko call kiya?"' onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (q.trim()) { onAsk(q.trim()); setQ(''); } } if (e.key === 'Escape') setQ(''); }} autoFocus />
-      <div className="row-between"><span className="mono small muted">esc clear · enter ask · shift+enter new line</span><Button kind="primary" className="main" type="submit" disabled={busy || !q.trim()} icon={<ArrowUp size={16} />} onClick={() => { if (q.trim()) { onAsk(q.trim()); setQ(''); } }}>{busy ? 'Running the analysis tool' : 'Ask'}</Button></div>
+      <textarea id="askq" onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} value={q} onChange={(e) => setQ(e.target.value)} placeholder='For example: "Which numbers did S1 and S2 both contact after 10 pm?" or "S1 ne sabse zyada kisko call kiya?"' onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (q.trim()) { onAsk(q.trim()); setQ(''); } } if (e.key === 'Escape') setQ(''); }} autoFocus />
+      <div className="row-between"><span className="askhint" aria-hidden={!focus}>{focus ? 'Esc clears · Enter asks · Shift Enter adds a line' : ''}</span><Button kind="primary" className="main" type="submit" disabled={busy || !q.trim()} icon={<ArrowUp size={16} />} onClick={() => { if (q.trim()) { onAsk(q.trim()); setQ(''); } }}>{busy ? 'Running the analysis tool' : 'Ask'}</Button></div>
     </form>
   );
 }
@@ -31,9 +33,12 @@ export default function AssistantNew() {
         <PageHead eyebrow={<><span className="mono">{caseId}</span>&nbsp;· {d.aiMode === 'fallback' ? 'AI service in fallback mode' : 'Local model'}</>} title="Ask" sub="Ask in English, Hindi or Hinglish. Every figure comes from an analysis tool." />
         {!d.hasData ? <Empty text="Add evidence files first. Ask answers from case records only." action={<LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`}>Add evidence files</LinkButton>} /> : <>
           <AskBox onAsk={ask} busy={busy} initial={sp.get('q') || ''} />
-          <div className="chips" style={{ marginTop: 16 }}>{d.suggestions.slice(0, 3).map((s) => <button key={s.text} className="chip" disabled={busy} onClick={() => ask(s.text)}>{s.text}</button>)}</div>
-          <p className="small muted" style={{ marginTop: 24 }}>{ASK_FOOTER}</p>
-          {d.threads.length > 0 && <p className="small muted">Earlier conversations are in the section panel.</p>}
+          <section className="asksugg" aria-label="Suggested questions">{d.suggestions.slice(0, 6).map((s, i) => <button key={s.text} type="button" className={`chip ${i === 0 ? 'lg' : ''}`} disabled={busy} onClick={() => ask(s.text)}>{s.text}</button>)}</section>
+          <p className="small muted" style={{ marginTop: 16 }}>{ASK_FOOTER}</p>
+          {d.threads.length > 0 && <section className="askrecent" aria-labelledby="rq">
+            <h2 id="rq" className="l2">Recent questions</h2>
+            <ul className="list-ruled">{d.threads.slice(0, 8).map((t) => <li key={t.id} className="item"><Link to={`/cases/${caseId}/assistant/${t.id}`} className="plain grow"><span className="trunc" style={{ display: 'block' }}>{t.title}</span><span className="small muted">{t.answers.length} answer{t.answers.length === 1 ? '' : 's'} · {fmtWhen(t.createdAt)}</span></Link></li>)}</ul>
+          </section>}
         </>}
       </div>
     )}</Load>

@@ -144,3 +144,11 @@ describe('board and audit', () => {
     expect(verifyChain().ok).toBe(true);
   });
 });
+
+describe('file ids', () => {
+  it('the next upload gets a new file id after the seeded files', () => {
+    const ids = db.files.map((f) => f.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(db.counters['F']).toBe(Math.max(...ids.map((x) => parseInt(x.slice(2), 10))));
+  });
+});

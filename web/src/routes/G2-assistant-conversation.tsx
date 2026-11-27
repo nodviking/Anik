@@ -26,12 +26,12 @@ export default function AssistantConversation() {
       const last = d.t.answers[d.t.answers.length - 1];
       return (
         <>
-          <PageHead eyebrow={<><span className="mono">{d.t.id}</span>&nbsp;· {officerName(d.t.createdBy)}, {fmtDateTime(d.t.createdAt)}</>} title="Ask" sub={d.t.title.length > 88 ? d.t.title.slice(0, 87) + '…' : d.t.title} actions={d.t.createdBy === s?.officer.id && <Button onClick={() => setRename(true)}>Rename</Button>} />
+          <PageHead back={{ to: `/cases/${caseId}/assistant`, label: 'All conversations' }} eyebrow={<><span className="mono">{d.t.id}</span>&nbsp;· {officerName(d.t.createdBy)}, {fmtDateTime(d.t.createdAt)}</>} title="Ask." actions={d.t.createdBy === s?.officer.id && <Button onClick={() => setRename(true)}>Rename</Button>} />
           <div className="grid">
             <div className="span-12" style={{ maxWidth: 1000 }}>
-              {d.t.answers.map((a) => <AnswerView key={a.n} caseId={caseId} threadId={threadId} a={a} canAct={canAct} onChoice={canAsk ? (c) => ask(c.startsWith('Subject ') ? a.question.replace(/\b(he|she|they|it)\b/i, c) + ` (${c})` : c) : undefined} />)}
+              {d.t.answers.map((a) => <AnswerView key={a.n} showQuestion caseId={caseId} threadId={threadId} a={a} canAct={canAct} onChoice={canAsk ? (c) => ask(c.startsWith('Subject ') ? a.question.replace(/\b(he|she|they|it)\b/i, c) + ` (${c})` : c) : undefined} />)}
               <div ref={end} />
-              {canAsk && <div style={{ marginTop: 16, position: 'sticky', bottom: 12 }}><AskBox onAsk={ask} busy={busy} /></div>}
+              {canAsk && <div className="askdock"><AskBox onAsk={ask} busy={busy} /></div>}
               <p className="small muted" style={{ marginTop: 8 }}>{ASK_FOOTER}</p>
               <details className="method"><summary>Case context given to the model</summary><ul className="small" style={{ paddingLeft: 18 }}>{(last?.context || []).map((c) => <li key={c}>{c}</li>)}</ul><p className="small muted">The model receives tool results only, capped at 200 rows. Model: <span className="mono">{last?.model}</span></p></details>
             </div>

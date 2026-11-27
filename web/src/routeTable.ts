@@ -17,7 +17,8 @@ export const ROUTES: RouteDef[] = [
   { id: 'A5', title: 'Access help', path: '/access-help', roles: PUB, layout: 'access', file: 'A5-access-help' },
   { id: 'A6', title: 'Signed out', path: '/logout', roles: PUB, layout: 'access', file: 'A6-signed-out' },
 
-  { id: 'B1', title: 'Dashboard', path: '/dashboard', roles: ALL, layout: 'global', nav: 'dashboard', file: 'B1-dashboard' },
+  { id: 'B1', title: 'Home', path: '/home', roles: ALL, layout: 'global', nav: 'dashboard', file: 'B1-dashboard' },
+  { id: 'B1d', title: 'Home', path: '/dashboard', roles: ALL, layout: 'global', nav: 'dashboard', file: 'B1-dashboard' },
   { id: 'B2', title: 'Inbox', path: '/inbox', roles: ALL, layout: 'global', nav: 'inbox', file: 'B2-inbox' },
   { id: 'B3', title: 'My tasks', path: '/tasks', roles: ALL, layout: 'global', nav: 'tasks', file: 'B3-my-tasks' },
   { id: 'B4', title: 'Global search', path: '/search', roles: ALL, layout: 'global', nav: 'search', file: 'B4-global-search' },
@@ -67,6 +68,8 @@ export const ROUTES: RouteDef[] = [
   { id: 'F9', title: 'Patterns and anomalies', path: '/cases/:caseId/analysis/patterns', roles: IAS_R, layout: 'case', nav: 'patterns', file: 'F9-patterns' },
   { id: 'F10', title: 'Tower in case', path: '/cases/:caseId/analysis/towers/:cellId', roles: IAS_R, layout: 'case', nav: 'location', file: 'F10-tower-in-case' },
   { id: 'F11', title: 'Contact network', path: '/cases/:caseId/network', roles: IAS_R, layout: 'case', nav: 'network', file: 'F11-contact-network' },
+  { id: 'F19', title: 'Tower dumps', path: '/cases/:caseId/analysis/dumps', roles: IAS_R, layout: 'case', file: 'F19-tower-dumps' },
+  { id: 'D8', title: 'Data quality', path: '/cases/:caseId/quality', roles: IAS_R, layout: 'case', file: 'D8-case-quality' },
   { id: 'F12', title: 'CGNAT resolver', path: '/cases/:caseId/analysis/cgnat', roles: IAS_R, layout: 'case', file: 'F12-cgnat-resolver' },
   { id: 'F13', title: 'Co-travel and convoy', path: '/cases/:caseId/analysis/cotravel', roles: IAS_R, layout: 'case', file: 'F13-co-travel' },
   { id: 'F14', title: 'Silent handover', path: '/cases/:caseId/analysis/handover', roles: IAS_R, layout: 'case', file: 'F14-silent-handover' },
@@ -130,6 +133,7 @@ export const ROUTES: RouteDef[] = [
   { id: 'P8', title: 'Audit log', path: '/admin/audit', roles: ['AD', 'AU'], layout: 'admin', nav: 'audit', file: 'P8-audit-log' },
   { id: 'P9', title: 'Audit chain verification', path: '/admin/audit/verify', roles: ['AD', 'AU'], layout: 'admin', nav: 'verify', file: 'P9-audit-verify' },
   { id: 'P10', title: 'System health and jobs', path: '/admin/system', roles: ['AD'], layout: 'admin', nav: 'system', file: 'P10-system-health' },
+  { id: 'P12', title: 'Devices', path: '/admin/devices', roles: ['AD'], layout: 'admin', file: 'P12-devices' },
   { id: 'P11', title: 'Backups', path: '/admin/backups', roles: ['AD'], layout: 'admin', nav: 'backups', file: 'P11-backups' },
 
   { id: 'Q1', title: 'Not permitted', path: '/403', roles: ALL, layout: 'system', file: 'Q1-not-permitted' },

@@ -19,7 +19,7 @@ export default function Users() {
         <Table rows={d.list} rowKey={(x) => x.o.id} onRow={(x) => nav(`/admin/users/${x.o.id}`)} defaultSort={{ key: 'name', dir: 'asc' }} cols={[
           { key: 'id', label: 'Officer ID', get: (x) => x.o.id, mono: true }, { key: 'name', label: 'Name', get: (x) => x.o.name, render: (x) => <>{x.o.name}<div className="small muted">{x.o.designation}</div></> },
           { key: 'roles', label: 'Roles', get: (x) => x.o.postings.map((p) => p.roles.join(',')).join(';'), render: (x) => <span className="small">{x.o.postings.map((p) => `${unitName(p.unitId)}: ${p.roles.join(', ')}`).join('; ')}</span> },
-          { key: 'last', label: 'Last sign-in', get: (x) => x.o.lastSignIn || 0, render: (x) => x.o.lastSignIn ? <span className="mono small">{fmtDateTime(x.o.lastSignIn)}</span> : 'Never' },
+          { key: 'last', label: 'Last sign-in', get: (x) => x.o.lastSignIn || 0, render: (x) => x.o.lastSignIn ? <span className="nowrap small">{fmtDateTime(x.o.lastSignIn)}</span> : 'Never' },
           { key: 'status', label: 'Status', get: (x) => (x.o.disabled ? 'Disabled' : x.review ? 'Review' : 'Active'), render: (x) => <Status s={x.o.disabled ? 'Disabled' : x.review ? 'Review' : 'Active'} quiet /> },
         ]} />
       </>

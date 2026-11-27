@@ -3,21 +3,24 @@
   /* surfaces */
   --bg: #efefed;
   --surface: #ffffff;
-  --surface-2: #f6f6f4;
+  --surface-2: #f4f4f3;
   --surface-3: #ecece9;
-  --border: #e4e4e1;
+  --border: #e6e5e2;
   --border-strong: #d6d6d2;
 
   /* ink */
-  --ink: #0e0e0e;
-  --ink-2: #55554f;
-  --ink-3: #8e8e88;
+  --ink: #0a0a0a;
+  --ink-2: #3a3a3a;
+  --ink-3: #66665f;
   --ink-inv: #ffffff;
 
   /* accent: StoreEnv orange */
-  --accent: #f2622e;
-  --accent-ink: #c8481a;
-  --accent-soft: #fdebe3;
+  --accent: #ff5a1f;   /* StoreEnv --accent, copied from storeenv.app */
+  --accent-ink: #db3500;
+  --accent-soft: #ffe8e0;
+  --accent-deep: #cc2300;
+  --accent-btn: #db3500;   /* primary button fill: a white label passes 4.5:1 */
+  --accent-line: #fe591e;  /* board strings and chart marks */  /* accent text on accent-soft, passes AA */
 
   /* status, used sparingly, always with a text label */
   --ok: #2e8b57;
@@ -26,12 +29,29 @@
   --warn-soft: #fbf1de;
   --danger: #c73a2b;
   --danger-soft: #fbe6e3;
+  --ok-ink: #1d6a40;
+  --warn-ink: #85560f;
+  --danger-ink: #a12d20;
+
+  /* offline basemap: light flavour tinted to the theme; the accent is kept for case data */
+  --map-bg: #efefed;
+  --map-earth: #f4f4f2;
+  --map-park: #e4e8df;
+  --map-water: #d5dee6;
+  --map-road: #ffffff;
+  --map-road-case: #d6d6d2;
+  --map-highway: #fbfbf9;
+  --map-boundary: #b9b9b4;
+  --map-building: #e7e7e4;
 
   /* board surfaces (evidence wall) */
   --cork: #e9e2d6;
-  --yarn: #d9482b;
+  --yarn: var(--accent-line);
   --sticky: #f6e7a6;
   --newsprint: #f4f1ea;
+
+  /* card lift on hover (StoreEnv): no shadow at rest */
+  --shadow-hover: 0 1px 2px rgba(14, 14, 14, 0.04), 0 8px 24px rgba(14, 14, 14, 0.06);
 
   /* overlays */
   --scrim: rgba(14, 14, 14, 0.36);

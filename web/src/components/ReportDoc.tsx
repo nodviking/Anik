@@ -1,4 +1,5 @@
 // Report document rendering: identical in editor, review and preview. Inserted material keeps its sources.
+import { Fragment } from 'react';
 import type { Board, EvidenceFile, Finding, Report, ReportBlock } from '../server/types';
 import { BoardScene, bounds } from './BoardCanvas';
 import { Cites } from './evidence';
@@ -16,7 +17,7 @@ export function BlockView({ b, findings, boards, files, live, quoteHl }: { b: Re
     const text = live ? f.statement : b.snapshot || f.statement;
     return <div className="live">{live && <span className="tag">Live until issue</span>}<p style={{ margin: 0 }}>{hl(text)}</p><div className="small" style={{ marginTop: 4 }}>Finding {f.id}, {f.status.toLowerCase()}{f.verifier ? ` by ${officerName(f.verifier)} on ${fmtDate(f.verifiedAt)}` : ''}. Sources: <Cites cites={f.citations} max={3} /></div></div>;
   }
-  if (b.kind === 'hashes') return <div className="live">{live && <span className="tag">Live until issue</span>}<table className="t" style={{ fontSize: 12 }}><thead><tr><th><button>File</button></th><th><button>Size</button></th><th><button>SHA-256</button></th><th><button>Received</button></th></tr></thead><tbody>{files.filter((f) => f.status !== 'Excluded').map((f) => <tr key={f.id}><td>{f.id} {f.name}</td><td>{fmtBytes(f.size)}</td><td className="mono" style={{ fontSize: 10.5, wordBreak: 'break-all' }}>{f.sha256}</td><td>{fmtDate(f.provenance.receivedOn)}</td></tr>)}</tbody></table></div>;
+  if (b.kind === 'hashes') return <div className="live">{live && <span className="tag">Live until issue</span>}<table className="t hashtab"><thead><tr><th>File</th><th>Size</th><th>Received</th></tr></thead><tbody>{files.filter((f) => f.status !== 'Excluded').map((f) => <Fragment key={f.id}><tr className="hrow"><td>{f.id} {f.name}</td><td className="nowrap">{fmtBytes(f.size)}</td><td className="nowrap">{fmtDate(f.provenance.receivedOn)}</td></tr><tr className="hsha"><td colSpan={3}><span className="small muted">SHA-256 </span><span className="mono wrap">{f.sha256}</span></td></tr></Fragment>)}</tbody></table></div>;
   if (b.kind === 'board') {
     const bd = boards.find((x) => x.id === b.ref);
     if (!bd) return null;
@@ -28,7 +29,7 @@ export function BlockView({ b, findings, boards, files, live, quoteHl }: { b: Re
 export function ReportDoc({ r, findings, boards, files, live, issued, quoteHl }: { r: Report; findings: Finding[]; boards: Board[]; files: F[]; live: boolean; issued?: boolean; quoteHl?: string[] }) {
   return (
     <div className="doc" style={{ position: 'relative' }}>
-      {!issued && <div className="watermark" aria-hidden>DRAFT</div>}
+      {!issued && <div className="watermark" aria-hidden data-text="DRAFT" />}
       <div style={{ textAlign: 'center', borderBottom: '2px solid var(--ink)', paddingBottom: 8, marginBottom: 16 }}><div style={{ fontWeight: 600 }}>CYBER POLICE STATION, JAIPUR COMMISSIONERATE</div><div>{r.title}</div><div className="small">{r.caseId} · {r.issueNo ? `Issue ${r.issueNo}` : `Report ${r.id}, ${r.status}`}</div></div>
       {r.blocks.map((b) => <BlockView key={b.id} b={b} findings={findings} boards={boards} files={files} live={live} quoteHl={quoteHl} />)}
       <div style={{ marginTop: 40 }}><p>Prepared by: {officerName(r.author)}</p>{r.approvedBy && <p>Approved by: {officerName(r.approvedBy)} on {fmtDate(r.approvedAt)}</p>}{r.hash && <p className="mono small">SHA-256 of issued report: {r.hash}</p>}</div>

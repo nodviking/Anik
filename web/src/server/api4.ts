@@ -6,10 +6,13 @@ import { now, rt } from './core';
 import * as A from './analytics';
 import * as X from './analytics2';
 import { LOGINS } from './seedFiles';
+import * as X3 from './analytics3';
+import * as V from '../viz/data';
+import { fmtDateTime } from '../lib/format';
 import { findings } from './api2';
 import { suggestSeverity, SEVERITY_NAMES } from './severity';
 import { notify } from './core';
-import type { Severity, SeverityInputs } from './types';
+import type { Severity, SeverityInputs, WidgetSlot } from './types';
 
 const READERS = ['IO', 'AN', 'SV', 'RV'] as const;
 function reader(caseId: string, route: string, event: string, detail?: string) {
@@ -51,6 +54,119 @@ export const severity = {
     audit({ officer: c.officer.id, caseId, route: 'C11', event: approve ? 'severity.approved' : 'severity.declined', detail: note || p.reason });
   }),
   names: SEVERITY_NAMES,
+};
+
+export const ps03 = {
+  dumps: (caseId: string, p: { site?: string; from?: number; to?: number; known?: boolean } = {}) => rt(() => {
+    const { a } = reader(caseId, 'F19', 'analysis.dumps.run', JSON.stringify(p));
+    const sites = X3.dumpSites(caseId);
+    const presence = X3.dumpPresence(caseId, p);
+    return { ...a, sites, common: X3.dumpCommon(caseId, 2), presence: p.known ? presence.filter((x) => !x.bystander || ['+917023849156', '+918107354926', '+919785517093'].includes(x.number)) : presence, route: X3.dumpRoute(caseId, db.subjects.find((x) => x.caseId === caseId && x.letter === 'S1')?.number || '') };
+  }, 60),
+  sims: (caseId: string) => rt(() => { const { a } = reader(caseId, 'F7', 'analysis.sims.run'); return { ...a, handsets: X3.handsets(caseId).filter((h) => h.sims.some((s) => s.code)), changes: X3.simChanges(caseId) }; }, 40),
+  quality: (caseId: string) => rt(() => { const { a } = reader(caseId, 'D5', 'quality.case.view'); return { ...a, items: X3.qualityList(caseId) }; }, 40),
+  hasIpdr: (caseId: string) => A.caseSessions(caseId).length > 0,
+};
+
+const EXTORTION_ORDER = ['dumps', 'devices', 'common', 'cotravel', 'day', 'contacts', 'direct', 'leads', 'quality', 'night', 'colocation', 'network', 'handover', 'timeline', 'patterns', 'ipdr', 'darkcalls', 'cgnat'];
+const FRAUD_ORDER = ['leads', 'contacts', 'common', 'direct', 'timeline', 'night', 'devices', 'colocation', 'cotravel', 'handover', 'darkcalls', 'ipdr', 'cgnat', 'network', 'patterns', 'dumps', 'day', 'quality'];
+const HALF = new Set(['dumps', 'devices', 'leads', 'contacts', 'cotravel']);
+export function defaultLayout(crimeHead: string) { return (/extortion/i.test(crimeHead) ? EXTORTION_ORDER : FRAUD_ORDER).map((id) => ({ id, size: (HALF.has(id) ? 'M' : 'S') as 'M' | 'S' })); }
+
+export type KeyLead = { kind: 'hub' | 'sim' | 'route'; sentence: string; figure: string; figLabel: string; href: string; status: 'Verified' | 'Pending verification' | 'Lead, not yet a finding'; number: string; mini: number[] | { from: number; to: number; spans: { from: number; to: number; isNew: boolean }[] } | { sites: string[]; a: { t: number; site: number }[]; b: { t: number; site: number }[] } };
+/** The strongest patterns in the case, computed by the oracle-checked tools; each says whether a finding covers it. */
+export function keyLeads(caseId: string): KeyLead[] {
+  const susp = A.suspects(caseId);
+  const ho = db.cases.find((k) => k.id === caseId)?.handover?.at;
+  const day = ho != null ? V.dayOf(ho) : V.dayOf(A.caseRecords(caseId)[0]?.start_ts ?? 0);
+  const status = (num: string): KeyLead['status'] => { const f = db.findings.find((x) => x.caseId === caseId && x.statement.includes(num.slice(-10))); return f ? (f.status === 'Verified' ? 'Verified' : 'Pending verification') : 'Lead, not yet a finding'; };
+  const leads: KeyLead[] = [];
+  const hub = A.common(caseId, {}).find((r) => r.subjects.length === susp.length && susp.length >= 2);
+  if (hub) leads.push({ kind: 'hub', number: hub.number, status: status(hub.number), sentence: `${hub.number.slice(3)} links all ${susp.length === 6 ? 'six' : susp.length} subjects`, figure: String(hub.total), figLabel: 'records', href: `/cases/${caseId}/network`, mini: susp.map((s) => hub.per[s.letter] || 0) });
+  const sim = X3.simChanges(caseId).find((x) => x.kind === 'new SIM in a known handset');
+  if (sim) leads.push({ kind: 'sim', number: sim.to.sim, status: status(sim.to.sim), sentence: `${sim.from.code || sim.from.sim.slice(3)}'s old handset carries a new SIM, ${sim.to.sim.slice(3)}, from ${fmtDateTime(sim.to.first).slice(0, 5).replace('-', ' ').replace(/^(\d+) 09/, '$1 Sep').replace(/^(\d+) 10/, '$1 Oct')}`, figure: String(sim.to.rows), figLabel: 'records with the new SIM', href: `/cases/${caseId}/analysis/devices`,
+    mini: { from: sim.from.first, to: Math.max(sim.from.last, sim.to.last), spans: [{ from: sim.from.first, to: sim.from.last, isNew: false }, { from: sim.to.first, to: sim.to.last, isNew: true }] } });
+  const s1 = susp[0];
+  const route = s1 ? X3.dumpRoute(caseId, s1.number).find((r) => !r.code) : undefined;
+  if (s1 && route) {
+    const rc = V.routeChart(caseId, [s1.letter, route.number], day + 10 * 3600000, day + 17 * 3600000);
+    leads.push({ kind: 'route', number: route.number, status: status(route.number), sentence: `${route.number.slice(3)} followed ${s1.letter}'s route on ${fmtDateTime(day).slice(0, 2)} Sep`, figure: String(route.pairs.length), figLabel: 'dump sites in step', href: `/cases/${caseId}/analysis/cotravel`,
+      mini: { sites: rc.sites, a: rc.series[0].points.map((p) => ({ t: p.t, site: p.site })), b: rc.series[1].points.map((p) => ({ t: p.t, site: p.site })) } });
+  }
+  return leads;
+}
+
+export const board = {
+  /** Live mini results for every Analyse widget, and this officer's layout. */
+  widgets: (caseId: string) => rt(() => {
+    const { c, a } = reader(caseId, 'F1', 'analysis.board.view');
+    const key = `${c.officer.id}|${caseId}`;
+    const layout = db.analyseLayouts[key] || defaultLayout(a.c.crimeHead);
+    const susp = A.suspects(caseId);
+    const recs = A.caseRecords(caseId);
+    const sims = X3.simChanges(caseId), dev = A.deviceChanges(caseId).changes;
+    const com = A.common(caseId, {});
+    const sites = X3.dumpSites(caseId);
+    const ct = X.coTravel(caseId);
+    const leads = X.leadHunter(caseId, /extortion/i.test(a.c.crimeHead) ? ['shared-all', 'new-sim', 'route', 'sim-swap', 'handover-calls', 'caller-after'] : undefined).slice(0, 3);
+    const q = X3.qualityList(caseId).filter((x) => x.count > 0);
+    const night = A.nightOf(caseId);
+    const hours = new Array(24).fill(0); for (const r of recs) hours[new Date(r.start_ts).getUTCHours()]++;
+    const days = new Map<number, number>(); for (const r of recs) { const d = Math.floor(r.start_ts / 86400000); days.set(d, (days.get(d) || 0) + 1); }
+    const dayKeys = [...days.keys()].sort((x, y) => x - y);
+    const ho = a.c.handover?.at;
+    const hd = ho ? Math.floor(ho / 86400000) * 86400000 : undefined;
+    const dayHours = new Array(24).fill(0); if (hd != null) for (const r of recs) if (r.start_ts >= hd && r.start_ts < hd + 86400000 && susp.some((s) => s.letter === r.subject)) dayHours[new Date(r.start_ts).getUTCHours()]++;
+    const firstS = susp[0]?.letter;
+    const top5 = firstS ? A.contacts(caseId, { subjects: [firstS] }).filter((x) => /^\+91\d{10}$/.test(x.number)).sort((x, y) => y.count - x.count).slice(0, 5).map((x) => ({ n: x.number, v: x.count })) : [];
+    const dl = A.directLinks(caseId).filter((d) => susp.some((s) => s.letter === d.a) && susp.some((s) => s.letter === d.b)).map((d) => ({ a: d.a, b: d.b, n: new Set(d.records.map((r) => r.event_key || r.record_id)).size }));
+    const coloc = susp.length >= 2 ? A.colocation(caseId, {}) : [];
+    const ho2 = X.silentHandover(caseId);
+    const ipdr = A.caseSessions(caseId);
+    const pt = A.patterns(caseId);
+    return {
+      ...a, layout, subjectCount: susp.length, firstSubject: firstS,
+      data: {
+        dumps: { sites: sites.length, all: X3.dumpCommon(caseId, Math.max(2, sites.length)).map((x) => x.code || x.number.slice(3)), rows: sites.reduce((t, x) => t + x.rows, 0) },
+        devices: { n: dev.length + sims.length, items: [...dev.map((d) => `${d.subject} handset ${new Date(d.at).toISOString().slice(5, 10).split('-').reverse().join('-')}`), ...sims.map((x) => `${x.to.sim.slice(3)} in ${x.from.code || 'a'} handset`)] },
+        common: { n: com.filter((x) => x.subjects.length >= 2).length, top: com[0] ? { n: com[0].number, subjects: com[0].subjects.length, total: com[0].total } : null },
+        cotravel: { n: ct.length, top: ct[0]?.sentence },
+        day: { hours: dayHours, at: ho },
+        contacts: { subject: firstS, top: top5 },
+        direct: { pairs: dl.slice(0, 8) },
+        leads: leads.map((l) => ({ title: l.title, score: l.score })),
+        quality: { n: q.length, top: q[0] ? { title: q[0].title, count: q[0].count } : null },
+        night: { hours, night: hours.map((_, h) => night(Date.UTC(2026, 0, 1, h))) },
+        colocation: { n: coloc.length, latest: coloc[coloc.length - 1] ? `${coloc[coloc.length - 1].pair.split('').join(' and ')}, ${coloc[coloc.length - 1].area}` : null },
+        network: { shared: com.filter((x) => x.subjects.length >= 2).length, subjects: susp.length },
+        handover: { n: ho2.length + sims.filter((x) => x.kind !== 'new SIM in a known handset').length, top: sims.find((x) => x.kind !== 'new SIM in a known handset')?.sentence || ho2[0]?.reasons[0] },
+        timeline: { days: dayKeys.map((d) => days.get(d) || 0) },
+        patterns: { n: pt.length, top: pt[0]?.sentence },
+        ipdr: { n: ipdr.length, ips: new Set(ipdr.map((x) => x.public_ip)).size },
+        darkcalls: { n: ipdr.length ? X.darkCalls(caseId).length : null },
+        cgnat: { ready: ipdr.length > 0 },
+      },
+    };
+  }, 80),
+  /** What the data shows: the key leads with whether a finding covers each (case overview hero). */
+  shows: (caseId: string) => rt(() => { const { a } = reader(caseId, 'C3', 'case.overview.shows'); return { ...a, leads: keyLeads(caseId) }; }, 30),
+  /** The Analyse hero (key leads) and the four Start here charts, computed from the records. */
+  tiers: (caseId: string) => rt(() => {
+    const { a } = reader(caseId, 'F1', 'analysis.board.tiers');
+    const susp = A.suspects(caseId);
+    const ho = a.c.handover?.at;
+    const day = ho != null ? V.dayOf(ho) : V.dayOf(A.caseRecords(caseId)[0]?.start_ts ?? 0);
+    const leads = keyLeads(caseId);
+    const hub = A.common(caseId, {}).find((r) => r.subjects.length === susp.length && susp.length >= 2);
+    const hubNum = hub?.number;
+    const common = A.common(caseId, {}).filter((r) => r.subjects.length >= 2).slice(0, 6).map((r) => ({ key: r.number, label: r.number, value: r.total, out: r.records.filter((x) => x.call_type === 'MO' || x.call_type === 'SMS-O').length, inn: r.records.filter((x) => x.call_type === 'MT' || x.call_type === 'SMS-T').length, night: r.night, highlight: r.number === hubNum, cites: r.records.slice(0, 300).map((x) => ({ fileId: x.file_id, row: x.row_no, recordId: x.record_id })) }));
+    const ribbon = V.handsetRibbon(caseId);
+    const rf = ribbon.length ? Math.min(...ribbon.flatMap((l) => l.spans.map((s) => s.from))) : 0, rt2 = ribbon.length ? Math.max(...ribbon.flatMap((l) => l.spans.map((s) => s.to))) : 1;
+    const pres = V.presenceDots(caseId, ho != null ? ho - 3 * 3600000 : undefined, ho != null ? ho + 2 * 3600000 : undefined);
+    return { ...a, leads, day, handover: ho, common, ribbon: { lanes: ribbon, from: rf, to: rt2 }, lanes: V.dayLanes(caseId, day), presence: pres, ipdr: A.caseSessions(caseId).length };
+  }, 60),
+  save: (caseId: string, layout: WidgetSlot[]) => rt(() => { const c = ctx(); caseAccess(c, caseId); db.analyseLayouts[`${c.officer.id}|${caseId}`] = layout; audit({ officer: c.officer.id, caseId, route: 'F1', event: 'analysis.board.layout', detail: layout.filter((x) => !x.hidden).map((x) => `${x.id}:${x.size}`).join(' ') }); }, 10),
+  reset: (caseId: string) => rt(() => { const c = ctx(); const a = caseAccess(c, caseId); delete db.analyseLayouts[`${c.officer.id}|${caseId}`]; return defaultLayout(a.c.crimeHead); }, 10),
 };
 
 export const analyse = {
@@ -121,7 +237,7 @@ export const analyse = {
   leads: (caseId: string) => rt(() => {
     const { a } = reader(caseId, 'F16', 'analysis.leads.run');
     const pb = db.playbooks.find((p) => p.id === a.c.playbookId);
-    const order = /fraud|financial/i.test(pb?.caseType || a.c.crimeHead) ? ['convoy', 'handover', 'swap', 'window-only', 'night-shared', 'cross-case', 'many-sims'] : undefined;
+    const order = /extortion/i.test(a.c.crimeHead) ? ['shared-all', 'new-sim', 'route', 'sim-swap', 'handover-calls', 'caller-after', 'convoy', 'handover'] : /fraud|financial/i.test(pb?.caseType || a.c.crimeHead) ? ['convoy', 'handover', 'swap', 'window-only', 'night-shared', 'cross-case', 'many-sims'] : undefined;
     return { ...a, leads: X.leadHunter(caseId, order), formula: X.LEAD_FORMULA, checks: X.LEAD_CHECKS, playbook: pb?.title };
   }, 60),
   dismissLead: (caseId: string, id: string, reason: string) => rt(() => {

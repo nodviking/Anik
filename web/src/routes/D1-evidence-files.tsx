@@ -8,6 +8,7 @@ type EvidenceFile = Omit<FullFile, 'rawLines' | 'bytes'>;
 import type { Stage } from '../server/api2';
 import { Button, Confirm, Dialog, Empty, LinkButton, Load, MoreMenu, PageHead, SidePanel, Status, Table, Tabs, useApi } from '../components/ui';
 import { fmtBytes, fmtDate, fmtDateTime, fmtInt, ist } from '../lib/format';
+import { db } from '../server/store';
 import { useSession } from '../shells/session';
 import { downloadBlob } from '../lib/download';
 import { SampleFiles } from './D2-add-evidence';
@@ -73,6 +74,17 @@ export default function EvidenceFiles() {
             {canAdd && d.mode === 'edit' && <LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`} icon={<Upload size={18} />}>Add files</LinkButton>}
             <MoreMenu label="More evidence actions" items={[{ label: 'Download hash report', onClick: () => hashReport(caseId) }, { label: 'Training samples', onClick: () => setSamples(true) }]} />
           </>} />
+          {(() => {
+            // Hero: pipeline health in one sentence, with one action.
+            const data = files.filter((f) => f.type !== 'Image');
+            const ready = data.filter((f) => f.status === 'Ready' || f.status === 'Ready with warnings').length;
+            const damaged = data.filter((f) => f.status === 'Damaged').length;
+            const needs = data.filter((f) => f.status === 'Needs mapping').length;
+            const missing = new Set(db.records.filter((r) => r.case_id === caseId && r.flags.includes('unknown_tower') && r.req !== 'cell' && !r.flags.includes('damaged')).map((r) => r.cell_first)).size;
+            const imgs = files.length - data.length;
+            const parts = [`${ready} files ready`, damaged ? `${damaged} damaged copy excluded` : '', needs ? `${needs} need column mapping` : '', missing ? `${missing} cell${missing === 1 ? '' : 's'} missing from the tower list` : '', imgs ? `${imgs} images` : ''].filter(Boolean);
+            return <section className="ev-hero" data-level="1" aria-label="Pipeline health"><p className="ev-hero-t">{parts.join(', ')}.</p><LinkButton to={`/cases/${caseId}/quality`}>Review data quality</LinkButton></section>;
+          })()}
           <div className="row" style={{ marginBottom: 4 }}>
             <Tabs active={tab} onChange={setTab} items={[{ key: 'files', label: 'Files', count: files.length }, { key: 'processing', label: 'Processing' }, { key: 'coverage', label: 'Coverage' }]} />
             {oos > 0 && <Link to={`/cases/${caseId}/legal`} className="chip plain" style={{ marginBottom: 20 }}>{fmtInt(oos)} rows out of scope</Link>}
@@ -81,10 +93,10 @@ export default function EvidenceFiles() {
             <Empty text="Add the CDR, IPDR and tower files received from operators." action={canAdd ? <LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`}>Add files</LinkButton> : undefined} />
           ) : (
             <Table rows={files} rowKey={(f) => f.id} selected={open} onRow={(f) => setOpen(f.id)} defaultSort={{ key: 'id', dir: 'asc' }} cols={[
-              { key: 'id', label: 'File', get: (f) => f.id, render: (f) => <div className="cell2" title={`SHA-256 ${f.sha256}`}><span className="trunc" style={{ maxWidth: 420 }}>{f.name}</span><span className="s"><span className="mono">{f.id}</span> · {f.type} · {f.operator}</span></div> },
+              { key: 'id', label: 'File', get: (f) => f.id, render: (f) => <div className="cell2" title={`${f.name}\nSHA-256 ${f.sha256}`}><span className="trunc" style={{ maxWidth: 'min(340px, 26vw)' }}>{f.name}</span><span className="s"><span className="mono">{f.id}</span> · {f.type} · {f.operator}</span></div> },
               { key: 'subject', label: 'Subject', get: (f) => f.subject || '', render: (f) => f.subject ? <span className="subj">{f.subject}</span> : <span className="muted">none</span>, width: 90 },
-              { key: 'rows', label: 'Rows', num: true, get: (f) => f.rowsClean, render: (f) => <>{fmtInt(f.rowsClean)} <span className="muted small">of {fmtInt(f.rowsTotal)}</span></>, width: 150 },
-              { key: 'issues', label: 'Issues', get: (f) => Object.values(f.issues).reduce((a, b) => a + b, 0), render: (f) => { const n = Object.values(f.issues).reduce((a, b) => a + b, 0); return n ? <Link to={`/cases/${caseId}/evidence/${f.id}/quality`} className="chip plain" onClick={(e) => e.stopPropagation()}>{fmtInt(n)} issues</Link> : <span className="muted small">none</span>; }, width: 130 },
+              { key: 'rows', label: 'Rows', num: true, get: (f) => f.rowsClean, render: (f) => f.type === 'Image' ? <span className="muted small">image</span> : <span className="nowrap">{fmtInt(f.rowsClean)} <span className="muted small">of {fmtInt(f.rowsTotal)}</span></span>, width: 150 },
+              { key: 'issues', label: 'Issues', get: (f) => Object.values(f.issues).reduce((a, b) => a + b, 0), render: (f) => { const n = Object.values(f.issues).reduce((a, b) => a + b, 0); return n ? <Link to={`/cases/${caseId}/evidence/${f.id}/quality`} className="chip plain nowrap" onClick={(e) => e.stopPropagation()}>{fmtInt(n)} issues</Link> : <span className="muted small">none</span>; }, width: 130 },
               { key: 'status', label: 'Status', get: (f) => f.status, render: (f) => <Status s={f.status} />, width: 190 },
               { key: 'act', label: '', get: () => '', width: 56, render: (f) => <MoreMenu label={`Actions for ${f.name}`} items={[
                 ...(f.status === 'Needs mapping' ? [{ label: 'Map columns', onClick: () => nav(`/cases/${caseId}/evidence/${f.id}/mapping`) }] : [{ label: 'Data quality', onClick: () => nav(`/cases/${caseId}/evidence/${f.id}/quality`) }]),

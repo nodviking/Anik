@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, ShieldCheck, FileSignature, Table2 } from 'lucide-react';
 import { evidence, officerName } from '../lib/api';
+import { evidenceImage } from '../lib/evidenceImage';
 import { Button, Confirm, CopyBtn, KV, LinkButton, Load, PageHead, Status, Tabs, useApi, useToast } from '../components/ui';
 import { fmtBytes, fmtDate, fmtDateTime, fmtInt } from '../lib/format';
 import { downloadBlob } from '../lib/download';
@@ -25,26 +26,28 @@ export default function FileDetail() {
     <Load q={q}>{(d) => {
       const f = d.f;
       const edit = d.mode === 'edit';
+      const isImage = f.type === 'Image';
       return (
         <>
-          <PageHead title={`${f.id} ${f.name}`} sub={<>{f.type} from {f.operator} · <Status s={f.status} quiet={f.status !== 'Ready'} /> · cited as <span className="mono">{d.cite}</span></>} actions={<>
-            <LinkButton to={`/cases/${caseId}/evidence/${fileId}/preview`} icon={<Table2 size={16} />}>Preview rows</LinkButton>
+          <PageHead back={{ to: `/cases/${caseId}/evidence`, label: 'Evidence' }} eyebrow={<span className="mono">{f.id}</span>} title={f.name} sub={<>{f.type} from {f.operator} · <Status s={f.status} quiet={f.status !== 'Ready'} /> · cited as <span className="mono">{d.cite}</span></>} actions={<>
+            {!isImage && <LinkButton to={`/cases/${caseId}/evidence/${fileId}/preview`} icon={<Table2 size={16} />}>Preview rows</LinkButton>}
             <Button icon={<ShieldCheck size={16} />} onClick={async () => { const r = await evidence.reverify(caseId, fileId); qc.invalidateQueries({ queryKey: [caseId, 'file', fileId] }); toast(r.ok ? 'Hash re-verified: matches the value recorded at receipt.' : 'Hash does not match. The administrator has been told.'); }}>Re-verify hash</Button>
             {edit && s?.roles.some((r) => r === 'IO' || r === 'SV') && <Button icon={<Download size={16} />} onClick={() => setDl(true)}>Download original</Button>}
             {edit && s?.roles.includes('IO') && <LinkButton kind="primary" to={`/cases/${caseId}/evidence/${fileId}/certificate`} icon={<FileSignature size={16} />}>Draft certificate details</LinkButton>}
           </>} />
-          <Tabs active={tab} onChange={(k) => setSp({ tab: k })} items={[{ key: 'summary', label: 'Summary' }, { key: 'quality', label: 'Quality' }, { key: 'custody', label: 'Chain of custody', count: f.custody.length }, { key: 'used', label: 'Used in', count: d.citedBy.length }]} />
+          <Tabs active={tab} onChange={(k) => setSp({ tab: k })} items={[{ key: 'summary', label: 'Summary' }, ...(isImage ? [] : [{ key: 'quality', label: 'Quality' }]), { key: 'custody', label: 'Chain of custody', count: f.custody.length }, { key: 'used', label: 'Used in', count: d.citedBy.length }]} />
           {tab === 'summary' && <div className="grid">
+            {isImage && evidenceImage(f.id) && <section className="span-12 panel"><img className="evimg" src={evidenceImage(f.id)} alt={`Evidence ${f.id}, ${f.name}`} /><p className="small muted" style={{ marginTop: 8 }}>Shown from the stored bytes; the SHA-256 below is of exactly this file. Nothing is read from an image automatically.</p></section>}
             <section className="span-7 panel"><KV rows={[
               ['SHA-256', <span className="mono" style={{ wordBreak: 'break-all' }}>{f.sha256} <CopyBtn text={f.sha256} /></span>], ['Browser hash at upload', <span className="mono" style={{ wordBreak: 'break-all' }}>{f.clientSha256 === f.sha256 ? 'Matches server hash' : f.clientSha256}</span>],
-              ['Size', fmtBytes(f.size)], ['Rows received', fmtInt(f.rowsTotal)], ['Rows used after cleaning', fmtInt(f.rowsClean)], ['Subject', f.subject ? <Link to={`/cases/${caseId}/subjects/${f.subject}`}>Subject {f.subject}</Link> : 'None'],
-              ['Format', f.formatMatch ? `${f.formatMatch.name}, ${Math.round(f.formatMatch.score * 100)} percent header match` : 'Mapped by hand'], ['Delimiter', f.delimiter],
+              ['Size', fmtBytes(f.size)], ...(isImage ? [['Media type', f.mime || 'image']] as [string, string][] : [['Rows received', fmtInt(f.rowsTotal)], ['Rows used after cleaning', fmtInt(f.rowsClean)]] as [string, string][]), ['Subject', f.subject ? <Link to={`/cases/${caseId}/subjects/${f.subject}`}>Subject {f.subject}</Link> : 'None'],
+              ...(isImage ? [] : [['Format', f.formatMatch ? `${f.formatMatch.name}, ${Math.round(f.formatMatch.score * 100)} percent header match` : 'Mapped by hand'], ['Delimiter', f.delimiter]] as [string, string][]),
               ['Legal authority', <span className="mono">{d.auth?.ref}</span>], ['Received from', `${f.provenance.sender}, ${fmtDate(f.provenance.receivedOn)}, ${f.provenance.medium}`], ['Uploaded by', `${officerName(f.uploadedBy)}, ${fmtDateTime(f.uploadedAt)}`],
               ...(f.excluded ? [['Excluded', `${officerName(f.excluded.by)}, ${fmtDateTime(f.excluded.at)}: ${f.excluded.reason}`] as [string, string]] : []), ...(f.supersededBy ? [['Superseded by', f.supersededBy] as [string, string]] : []),
             ]} /></section>
             <section className="span-5 panel"><h2 style={{ marginBottom: 8 }}>Processing versions</h2><ul className="list-ruled">{d.versions.filter((v) => v.reason.includes(fileId)).map((v) => <li key={v.n} className="small" style={{ padding: '6px 0' }}>Dataset version {v.n}, {fmtDateTime(v.at)}, {officerName(v.by)}</li>)}</ul>
               {edit && s?.roles.includes('IO') && f.status !== 'Superseded' && <Button style={{ marginTop: 12 }} onClick={() => setSup(true)}>Mark superseded by a corrected file</Button>}
-              {edit && <p style={{ marginTop: 12 }}><Link to={`/cases/${caseId}/evidence/${fileId}/mapping`}>Review column mapping</Link></p>}
+              {edit && !isImage && <p style={{ marginTop: 12 }}><Link to={`/cases/${caseId}/evidence/${fileId}/mapping`}>Review column mapping</Link></p>}
             </section>
           </div>}
           {tab === 'quality' && <section className="panel">
@@ -52,7 +55,7 @@ export default function FileDetail() {
             <p style={{ marginTop: 12 }}><Link to={`/cases/${caseId}/evidence/${fileId}/quality`}>Open the full data quality report</Link></p>
           </section>}
           {tab === 'custody' && <div className="tablewrap"><table className="t"><thead><tr><th><button>Time (IST)</button></th><th><button>Event</button></th><th><button>Officer</button></th><th><button>Hash</button></th></tr></thead><tbody>
-            {f.custody.map((c, i) => <tr key={i}><td className="mono small">{fmtDateTime(c.at)}</td><td>{c.what}{c.note && <div className="small muted">Reason: {c.note}</div>}</td><td>{c.by === 'System' ? 'System' : officerName(c.by)}</td><td>{c.hashOk ? 'Matches' : <strong>Does not match</strong>}</td></tr>)}
+            {f.custody.map((c, i) => <tr key={i}><td className="nowrap small">{fmtDateTime(c.at)}</td><td>{c.what}{c.note && <div className="small muted">Reason: {c.note}</div>}</td><td>{c.by === 'System' ? 'System' : officerName(c.by)}</td><td>{c.hashOk ? 'Matches' : <strong>Does not match</strong>}</td></tr>)}
           </tbody></table></div>}
           {tab === 'used' && <section className="panel">{d.citedBy.length === 0 ? <p>No finding cites rows of this file yet.</p> : <ul className="list-ruled">{d.citedBy.map((x) => <li key={x.id} className="item"><Link to={`/cases/${caseId}/findings/${x.id}`} className="mono">{x.id}</Link><span className="grow">{x.statement}</span><Status s={x.status} quiet={x.status !== 'Verified'} /></li>)}</ul>}</section>}
           {dl && <Confirm title={`Download the original of ${f.name}?`} body={<p>The exact bytes as received. The hash is re-verified at download and your reason is printed in the custody log.</p>} action="Download original" reason onClose={() => setDl(false)} onConfirm={async (r) => { const o = evidence.original(caseId, fileId, r); downloadBlob(o.name, new Blob([o.bytes as unknown as ArrayBuffer])); qc.invalidateQueries({ queryKey: [caseId, 'file', fileId] }); }} />}

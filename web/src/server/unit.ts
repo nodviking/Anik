@@ -1,0 +1,62 @@
+// Client for the FastAPI unit server (backend/). Same origin: /api goes through the Vite proxy in development and
+// the Caddy gateway in deployment. Every call carries the signed-in officer; the unit server checks role and case
+// membership again. When the unit server or its model is not reachable, callers use the in-page server instead.
+import { stored } from './session';
+
+export interface ModelStatus {
+  endpoint: string; model: string; keep_alive: string; think: boolean; up: boolean; installed: boolean; loaded: boolean;
+  loaded_until?: string; vram_bytes?: number; version?: string; models?: string[]; error?: string; mode: 'model' | 'fallback';
+}
+export interface UnitHealth { status: string; ai: 'model' | 'fallback'; model: ModelStatus; audit_chain: boolean; cases: string[] }
+export interface RouteChoice { choice: string; params: Record<string, unknown>; slots?: Record<string, unknown>; by: 'model' | 'router' | 'guard'; mode: 'model' | 'fallback'; ms: number; model_error?: string }
+export interface UnitFile { path: string; operator: string; request: string; rows: number; manifest_rows: number; rows_match: boolean; sha256: string; hash_match: boolean; description: string }
+export interface UnitToolResult<R = Record<string, unknown>> { tool: string; params: Record<string, unknown>; rows: R[]; truncated: boolean; ms: number; computed: boolean }
+
+const HEALTH_TTL = 10_000;
+let health: { at: number; v: UnitHealth | null; p?: Promise<UnitHealth | null> } = { at: 0, v: null };
+
+async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<T | null> {
+  const s = stored();
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const r = await fetch(path, { ...init, signal: ctl.signal, headers: { 'content-type': 'application/json', ...(s ? { 'X-Officer-Id': s.officerId } : {}), ...(init.headers || {}) } });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (j && typeof j === 'object' && 'unit' in j && j.unit === 'down') return null;
+    return j as T;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Unit server health with the model status. Cached for 10 seconds; null when the unit server is not reachable. */
+export function unitHealth(force = false): Promise<UnitHealth | null> {
+  if (typeof fetch === 'undefined' || typeof window === 'undefined') return Promise.resolve(null);
+  if (!force && Date.now() - health.at < HEALTH_TTL) return health.p || Promise.resolve(health.v);
+  const p = call<UnitHealth>('/api/health', {}, 2500).then((v) => { health = { at: Date.now(), v }; return v; });
+  health = { at: Date.now(), v: health.v, p };
+  return p;
+}
+/** Last known health without waiting; used by synchronous code such as the bell. */
+export const lastHealth = () => health.v;
+export const unitHasCase = (h: UnitHealth | null, caseId: string) => !!h && h.cases.includes(caseId);
+
+/** Tool choice by the local model (or the unit server's router when the model fails). Allow for a cold model load. */
+/** Loads the local model in the background so the first question does not wait for it. */
+export const unitWarm = () => call<{ warmed: boolean }>('/api/ai/warm', { method: 'POST' }, 120_000);
+export const unitRoute = (caseId: string, question: string) =>
+  call<RouteChoice>(`/api/cases/${encodeURIComponent(caseId)}/route`, { method: 'POST', body: JSON.stringify({ question }) }, 90_000);
+export const unitTool = <R = Record<string, unknown>>(caseId: string, tool: string, params: Record<string, unknown> = {}) =>
+  call<UnitToolResult<R>>(`/api/cases/${encodeURIComponent(caseId)}/tools/${tool}`, { method: 'POST', body: JSON.stringify(params) }, 20_000);
+export const unitFiles = (caseId: string) =>
+  call<{ case: string; files: UnitFile[]; rows: number; all_match: boolean; ms: number }>(`/api/cases/${encodeURIComponent(caseId)}/files`, {}, 20_000);
+
+/** Summary of the last model evaluation run on the unit server (backend/tests/ai_eval/run_eval.py). */
+export interface ModelEval {
+  at: string; model: string; questions: number; tool_choice: string; tool_choice_pct: number; refusals: string; refusals_pct: number; pipeline_tool_choice: string;
+  pipeline_tool_choice_pct: number; pipeline_refusals: string; pipeline_refusals_pct: number; answer_mean_ms: number; tool_choice_mean_ms: number; release_rule_met: boolean;
+}
+export const unitEval = () => call<ModelEval | Record<string, never>>('/api/ai/eval', {}, 4000).then((r) => (r && 'at' in r ? (r as ModelEval) : null));

@@ -6,9 +6,9 @@ import { BoardScene, Legend } from '../components/BoardCanvas';
 import type { BoardState } from '../server/types';
 
 const board: BoardState = { cards: [
-  { id: 'a', kind: 'subject', x: 20, y: 20, w: 200, h: 96, title: 'Subject A', lines: ['+91 98291 10210', '430 records'], citations: [{ fileId: 'F-0002', row: 2 }] },
-  { id: 's', kind: 'shared', x: 300, y: 160, w: 200, h: 96, title: '+91 98293 01930', lines: ['Shared by A, B, C'], citations: [{ fileId: 'F-0002', row: 3 }], marker: 'To check' },
-  { id: 'p', kind: 'place', x: 560, y: 20, w: 200, h: 96, title: 'Raja Park', lines: ['JP-RJP-0117'], citations: [] },
+  { id: 'a', kind: 'subject', x: 20, y: 20, w: 200, h: 96, title: 'Subject S1', lines: ['+91 90014 72836', '6,459 records'], citations: [{ fileId: 'F-0002', row: 2 }] },
+  { id: 's', kind: 'shared', x: 300, y: 160, w: 200, h: 96, title: '+91 97726 50381', lines: ['Shared by S1 to S6'], citations: [{ fileId: 'F-0002', row: 3 }], marker: 'To check' },
+  { id: 'p', kind: 'place', x: 560, y: 20, w: 200, h: 96, title: 'Vaishali Nagar, Ajmer', lines: ['404-70-1518-113025783'], citations: [] },
   { id: 'n', kind: 'note', x: 560, y: 160, w: 200, h: 96, title: 'Officer note', lines: ['Check ATM footage'], citations: [], officerNote: true },
 ], lines: [{ id: 'l1', from: 'a', to: 's', label: '110', citations: [] }, { id: 'l2', from: 's', to: 'p', citations: [], dashed: true }] };
 
@@ -22,7 +22,7 @@ export default function Components() {
       <section className="panel"><h2>Status labels</h2><div className="row">{['Unverified', 'Verified', 'Rejected', 'Approved', 'Issued', 'In review', 'Draft'].map((s) => <Status key={s} s={s} quiet={!['Verified', 'Approved', 'Issued'].includes(s)} />)}</div></section>
       <section className="panel"><h2>Text field</h2><ReqNote /><Field label="Requisition reference" required id="c1" help="As printed on the signed letter." error="Enter the requisition date. It cannot be in the future."><input id="c1" className="input invalid" defaultValue="REQ/CYB/2026/118" /></Field><Saved show /></section>
       <section className="panel"><h2>Filter chips and citations</h2><Chips items={[{ key: 'a', label: 'Subjects A, B' }, { key: 'n', label: 'Night 22:00 to 06:00' }]} onRemove={() => {}} onAdd={() => {}} onClear={() => {}} /><Cites cites={[{ fileId: 'F-0003', row: 120 }, { fileId: 'F-0003', row: 121 }, { fileId: 'F-0003', row: 140 }, { fileId: 'F-0003', row: 150 }, { fileId: 'F-0003', row: 151 }]} /></section>
-      <Banner link={{ label: 'Review', to: '/cases/CR-2026-0142/legal' }}>Data outside scope found in 2 files.</Banner>
+      <Banner link={{ label: 'Review', to: '/cases/CR-2026-0214/legal' }}>Data outside scope found in 2 files.</Banner>
       <section className="panel"><h2>Tabs and stepper</h2><Tabs active={tab} onChange={setTab} items={[{ key: 'a', label: 'Files', count: 5 }, { key: 'b', label: 'Coverage' }]} /><Stepper steps={['Details', 'Legal', 'Team', 'Playbook']} current={step} maxReached={4} onGo={setStep} /></section>
       <Stats items={[{ v: 5, l: 'evidence files' }, { v: '1,251', l: 'records' }, { v: 3, l: 'subjects' }]} />
       <section className="panel"><h2>Table</h2><Table rows={[{ n: '+91 98293 01930', c: 110 }, { n: '+91 63761 19911', c: 51 }, { n: '+91 90015 52855', c: 24 }]} rowKey={(r) => r.n} sortParam="dsort" defaultSort={{ key: 'c', dir: 'desc' }} cols={[{ key: 'n', label: 'Number', get: (r) => r.n, mono: true }, { key: 'c', label: 'Count', num: true, bar: true, get: (r) => r.c, total: (rs) => rs.reduce((a, r) => a + r.c, 0) }]} /></section>
@@ -32,7 +32,7 @@ export default function Components() {
       <section className="panel"><h2>Empty, loading</h2><Empty text="No files yet. Add the CDR, IPDR and tower files received from operators." action={<Button kind="primary">Add files</Button>} /><Skeleton lines={3} /></section>
       <div className="row"><Button onClick={() => setPanel(true)}>Open side panel</Button><Button onClick={() => setDlg(true)}>Open dialog</Button></div>
       {panel && <SidePanel title="Selected item" onClose={() => setPanel(false)} footer={<Button>Action</Button>}><p>Title, then facts, then actions. Escape closes.</p></SidePanel>}
-      {dlg && <Confirm title="Close case CR-2026-0142?" body={<p>The case becomes read-only and the retention clock starts.</p>} action="Close case" reason onClose={() => setDlg(false)} onConfirm={() => {}} />}
+      {dlg && <Confirm title="Close case CR-2026-0214?" body={<p>The case becomes read-only and the retention clock starts.</p>} action="Close case" reason onClose={() => setDlg(false)} onConfirm={() => {}} />}
     </div>
   );
 }

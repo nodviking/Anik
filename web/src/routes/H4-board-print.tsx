@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Printer, FileDown, ArrowLeft } from 'lucide-react';
-import { boards, citeName } from '../lib/api';
+import { boards } from '../lib/api';
 import { Button, Load, useApi, Field } from '../components/ui';
 import { BoardScene, Legend, bounds } from '../components/BoardCanvas';
 import { fmtDateTime, nowIst } from '../lib/format';
@@ -30,7 +30,7 @@ export default function BoardPrint() {
             <div className="stack-sm"><Button kind="primary" className="block" icon={<Printer size={16} />} onClick={() => print(false)}>Print</Button>{s?.roles.some((r) => r === 'IO' || r === 'AN' || r === 'SV') && <Button className="block" icon={<FileDown size={16} />} onClick={() => print(true)}>Save as PDF</Button>}</div>
             <p className="small muted" style={{ marginTop: 12 }}>Nothing on the print relies on colour. Saving as PDF stores it in the case reports area and is logged.</p>
           </aside>
-          <div className="sheet-wrap">
+          <div className="sheet-wrap" tabIndex={0} aria-label="Print preview">
             <div className={`sheet ${size} ${land ? 'land' : ''}`}>
               <div className="row-between" style={{ borderBottom: '2px solid var(--ink)', paddingBottom: 6, marginBottom: 10 }}><div><strong>{caseId} · {d.c.title}</strong><div className="small">Board {d.b.id} {d.b.title} · FIR {d.c.fir}</div></div><div className="small mono">Printed {fmtDateTime(nowIst())} IST · {s?.officer.name}</div></div>
               <svg viewBox={`${bb.x} ${bb.y} ${bb.w} ${bb.h}`} width="100%" style={{ border: '1px solid var(--border-strong)', background: 'var(--surface)' }}><BoardScene st={d.b.state} numbered={numbered} /></svg>

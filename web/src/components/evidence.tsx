@@ -25,8 +25,8 @@ function EvidencePanel({ title, cites, onClose }: PanelState & { onClose: () => 
         {rows.map(({ c, r, s, caseId, fileName, hash }, i) => (
           <li key={i} style={{ padding: '10px 0' }}>
             <div className="row-between"><Link className="cite plain" to={`/cases/${caseId}/evidence/${c.fileId}/preview?row=${c.row}`} title={citeName(c.fileId)}>{c.fileId} : {c.row}</Link>{c.recordId && <Link className="small" to={`/cases/${caseId}/records/${c.recordId}`}>Record {c.recordId}</Link>}</div>
-            {r && <div className="small" style={{ marginTop: 4 }}><span className="mono">{fmtDateTime(r.start_ts, true)}</span> · {r.subject} {r.call_type} {fmtMsisdn(r.b_party)} · {fmtDuration(r.duration_s)} · {towerArea(r.cell_first) || r.cell_first || 'no cell'}</div>}
-            {s && <div className="small" style={{ marginTop: 4 }}><span className="mono">{fmtDateTime(s.start_ts, true)}</span> · {s.public_ip}:{s.public_port} to {s.dest_ip} {s.service_hint && `(${s.service_hint})`}</div>}
+            {r && <div className="small" style={{ marginTop: 4 }}><span className="nowrap">{fmtDateTime(r.start_ts, true)}</span> · {r.subject} {r.call_type} {fmtMsisdn(r.b_party)} · {fmtDuration(r.duration_s)} · {towerArea(r.cell_first) || r.cell_first || 'no cell'}</div>}
+            {s && <div className="small" style={{ marginTop: 4 }}><span className="nowrap">{fmtDateTime(s.start_ts, true)}</span> · {s.public_ip}:{s.public_port} to {s.dest_ip} {s.service_hint && `(${s.service_hint})`}</div>}
             <div className="small muted mono" style={{ marginTop: 2, wordBreak: 'break-all' }}>{(r || s)?.row_text}</div>
             <div className="small muted">{fileName}, SHA-256 <span className="mono">{fmtHash(hash || '')}</span></div>
           </li>
@@ -36,15 +36,15 @@ function EvidencePanel({ title, cites, onClose }: PanelState & { onClose: () => 
   );
 }
 
-/** Citation chips as `F-0002 : 147`. Groups show the first three and "+n rows"; collapsed shows one "n sources" chip. */
-export function Cites({ cites, title = 'Cited rows', max = 3, collapsed }: { cites: Citation[]; title?: string; max?: number; collapsed?: boolean }) {
+/** Quiet citations: one chip per statement. A single row shows its reference; several show the count and open the row drawer. */
+export function Cites({ cites, title = 'Cited rows', expanded, max = 3 }: { cites: Citation[]; title?: string; max?: number; collapsed?: boolean; expanded?: boolean }) {
   const open = useEvidence();
   if (!cites.length) return <span className="small muted">No sources</span>;
-  if (collapsed) return <button className="cite" onClick={() => open({ title, cites })} aria-label={`${cites.length} sources for ${title}`}>{fmtInt(cites.length)} source{cites.length === 1 ? '' : 's'}</button>;
-  const shown = cites.slice(0, max);
+  if (cites.length === 1) { const c = cites[0]; return <button className="cite" onClick={() => open({ title, cites: [c] })} aria-label={`Source ${c.fileId} row ${c.row}`}>{c.fileId} : {c.row}</button>; }
+  if (!expanded) return <button className="cite" onClick={() => open({ title, cites })} aria-label={`${cites.length} source rows for ${title}`}>{fmtInt(cites.length)} rows</button>;
   return (
     <span className="row" style={{ gap: 6, display: 'inline-flex' }}>
-      {shown.map((c, i) => <button key={i} className="cite" onClick={() => open({ title, cites: [c] })} aria-label={`Source ${c.fileId} row ${c.row}`}>{c.fileId} : {c.row}</button>)}
+      {cites.slice(0, max).map((c, i) => <button key={i} className="cite" onClick={() => open({ title, cites: [c] })}>{c.fileId} : {c.row}</button>)}
       {cites.length > max && <button className="cite more" onClick={() => open({ title, cites })}>+{fmtInt(cites.length - max)} rows</button>}
     </span>
   );
@@ -60,7 +60,7 @@ export function Imei({ caseId, imei }: { caseId?: string; imei: string }) {
   if (!imei) return null;
   return <Link className="mono" to={caseId ? `/cases/${caseId}/devices/${imei}` : `/lookup/imei/${imei}`}>{fmtImei(imei)}</Link>;
 }
-export function Subj({ caseId, l }: { caseId: string; l: string }) { return <Link className="subj plain" to={`/cases/${caseId}/subjects/${l}`} aria-label={`Subject ${l}`}>{l}</Link>; }
+export function Subj({ caseId, l }: { caseId: string; l: string }) { if (!l) return <span className="muted small">none</span>; return <Link className="subj plain" to={`/cases/${caseId}/subjects/${l}`} aria-label={`Subject ${l}`}>{l}</Link>; }
 export function TowerLink({ caseId, cell }: { caseId: string; cell: string }) {
   if (!cell) return <span className="muted">missing</span>;
   const a = towerArea(cell);

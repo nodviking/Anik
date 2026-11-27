@@ -1,6 +1,6 @@
 // Ingestion pipeline, PDF Chapter 36.
 // 1 receive and hash, 2 store original, 3 detect, 4 map, 5 normalise, 6 quality checks, 7 write record version.
-import { db, getCase, nextId } from './store';
+import { db, getCase, nextId, touchData } from './store';
 import { audit } from './audit';
 import { sha256Bytes } from '../lib/sha256';
 import { toE164, ist, luhnOk, fmtDate } from '../lib/format';
@@ -183,11 +183,14 @@ export function mapCallType(v: string, table: Record<string, CallType>): CallTyp
   return null;
 }
 
+/** Short name a file is cited by in prose: operator, then subject or request type (airtel_S1, jio_imei, vi_dump). */
 function shortName(f: EvidenceFile): string {
   if (f.type === 'IPDR') return 'ipdr' + (f.subject ? '_' + f.subject : '');
   if (f.type === 'Tower list') return 'towers';
-  const op = /operator\s*([a-z])/i.exec(f.operator)?.[1]?.toUpperCase() || 'f';
-  return `op${op}${f.subject ? '_' + f.subject : ''}`;
+  if (f.type === 'Image') return 'image';
+  const op = /airtel/i.test(f.operator) ? 'airtel' : /jio/i.test(f.operator) ? 'jio' : /vodafone|\bvi\b|idea/i.test(f.operator) ? 'vi' : /bsnl/i.test(f.operator) ? 'bsnl' : (/operator\s*([a-z])/i.exec(f.operator)?.[1] ? `op${/operator\s*([a-z])/i.exec(f.operator)![1].toUpperCase()}` : 'file');
+  const what = f.type === 'Tower dump' ? 'dump' : f.subject || (f.req && f.req !== 'number' ? f.req : '');
+  return what ? `${op}_${what}` : op;
 }
 export const citeName = (fileId: string) => { const f = db.files.find((x) => x.id === fileId); return f ? shortName(f) : fileId; };
 
@@ -206,6 +209,8 @@ export function receive(inp: ReceiveInput): EvidenceFile {
     audit({ officer: inp.officer, caseId: c.id, route: 'D2', event: 'evidence.duplicate_skipped', object: inp.name, detail: `same SHA-256 as ${dup.id}` });
     throw new IngestError('duplicate', `This file is identical to ${dup.name} added on ${fmtDate(dup.uploadedAt)} (same SHA-256). It was not added again.`);
   }
+  const ps03 = receivePs03Hook?.(inp, c, serverHash);
+  if (ps03) return ps03;
   const table = parseTable(inp.bytes, inp.name);
   const match = matchFormat(table.header);
   const type = inp.typeOverride || (match.format && match.score >= 0.9 ? match.format.recordType : guessType(table.header));
@@ -238,6 +243,16 @@ export function receive(inp: ReceiveInput): EvidenceFile {
   return f;
 }
 
+/** Operator export importer (server/ps03/ingest.ts) registers here, avoiding an import cycle. */
+let receivePs03Hook: ((inp: ReceiveInput, c: NonNullable<ReturnType<typeof getCase>>, hash: string) => EvidenceFile | null) | null = null;
+export function onReceive(h: typeof receivePs03Hook) { receivePs03Hook = h; }
+export function bumpVersion(caseId: string, officer: string, reason: string) {
+  touchData();
+  const c = getCase(caseId)!; c.datasetVersion++;
+  db.versions.push({ caseId, n: c.datasetVersion, at: nowFn(), by: officer, reason, records: db.records.filter((r) => r.case_id === caseId).length });
+  versionHooks.forEach((h) => h(caseId));
+}
+export const ingestNow = () => nowFn();
 const versionHooks: ((caseId: string) => void)[] = [];
 /** Called after every new dataset version: analyses rerun, co-movement alerts and Lead Hunter refresh. */
 export function onDatasetVersion(h: (caseId: string) => void) { versionHooks.push(h); }
@@ -406,6 +421,7 @@ function coverageOf(ts: number[]) {
 export function usable(r: CallRecord): boolean {
   if (r.decisions.some((d) => d.choice === 'exclude')) return false;
   for (const fl of r.flags) {
+    if (fl === 'same_event' || fl === 'damaged') return false;
     if (fl === 'duplicate' || fl === 'invalid_date' || fl === 'out_of_scope') {
       const d = r.decisions.find((x) => x.flag === fl);
       if (!d || d.choice === 'exclude') return false;

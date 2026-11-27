@@ -1,9 +1,55 @@
-# Single unit server. This build ships the web client with the in-page unit server module and the
-# synthetic training case. Service slots for the full architecture (PDF Part V) are listed for the next stage.
+# Unit server. All services sit on an internal network with no route to the internet; only the proxy publishes a port.
+# Secrets come from env files outside the repository (ops/env/*.env, git ignored).
 services:
+  proxy:
+    image: caddy:2.8.4
+    ports: ["443:443"]
+    volumes:
+      - ./ops/proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /etc/trinetra/pki:/etc/trinetra/pki:ro
+      - web-dist:/srv/web:ro
+    networks: [edge, unit]
+    depends_on: [api]
   web:
     build: ./web
     image: trinetra/web:1.0.0
-    ports:
-      - "8080:8080"
-    restart: unless-stopped
+    volumes: [web-dist:/usr/share/nginx/html]
+    networks: [unit]
+  api:
+    build: ./backend
+    image: trinetra/api:1.0.0
+    env_file: [ops/env/api.env]
+    environment:
+      TRUSTED_PROXIES: proxy
+      TRINETRA_REQUIRE_DEVICE: "1"
+      OLLAMA_URL: http://ollama:11434
+    volumes: [parquet:/var/lib/trinetra/parquet]
+    networks: [unit]
+    depends_on: [postgres, minio, ollama]
+  postgres:
+    image: postgres:16.6
+    env_file: [ops/env/postgres.env]
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/etc/trinetra/pki/postgres.crt", "-c", "ssl_key_file=/etc/trinetra/pki/postgres.key", "-c", "ssl_ca_file=/etc/trinetra/pki/ca.crt", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./ops/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./ops/postgres/rls.sql:/docker-entrypoint-initdb.d/10-rls.sql:ro
+      - /etc/trinetra/pki:/etc/trinetra/pki:ro
+    networks: [unit]
+  minio:
+    image: minio/minio:RELEASE.2024-11-07T00-52-20Z
+    command: ["server", "/data", "--certs-dir", "/etc/trinetra/pki/minio"]
+    env_file: [ops/env/minio.env]
+    volumes: [originals:/data, /etc/trinetra/pki:/etc/trinetra/pki:ro]
+    networks: [unit]
+  ollama:
+    image: ollama/ollama:0.4.7
+    volumes: [models:/root/.ollama]
+    networks: [unit]
+
+networks:
+  edge: {}
+  unit:
+    internal: true
+
+volumes: { web-dist: {}, pgdata: {}, originals: {}, parquet: {}, models: {} }

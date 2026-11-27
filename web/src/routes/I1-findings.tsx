@@ -2,7 +2,7 @@
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { findings, officerName } from '../lib/api';
-import { Button, KV, Load, PageHead, SidePanel, Status, Table, useApi } from '../components/ui';
+import { Button, KV, LinkButton, Load, PageHead, SidePanel, Status, Table, useApi } from '../components/ui';
 import { OutcomeTabs } from '../components/OutcomeTabs';
 import { initials } from '../shell/util';
 import { Cites } from '../components/evidence';
@@ -25,6 +25,17 @@ export default function Findings() {
         <div className={cur ? 'with-panel' : ''}>
           <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Findings and reports" sub="Only verified findings enter a report. A different officer verifies." actions={s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit' && <Button kind="primary" icon={<Plus size={18} />} onClick={() => nav(`/cases/${caseId}/findings/new`)}>New finding</Button>} />
           <OutcomeTabs />
+          {(() => {
+            // Hero: how many findings wait for a second officer, and the first one ready to verify.
+            const waiting = d.list.filter((f) => f.status === 'Unverified');
+            const first = waiting[0];
+            return <section className="fd-hero" data-level="1" aria-label="Awaiting verification">
+              <span className="fd-n">{waiting.length}</span>
+              <span className="grow"><span className="fd-t">{waiting.length === 1 ? 'finding awaits verification' : 'findings await verification'}</span>{first && <span className="fd-s">{first.id}: {first.statement}</span>}</span>
+              {first && first.author !== s?.officer.id && <LinkButton kind="primary" to={`/cases/${caseId}/findings/${first.id}?mode=verify`}>Verify {first.id}</LinkButton>}
+              {first && first.author === s?.officer.id && <span className="small muted">You wrote it; another officer verifies.</span>}
+            </section>;
+          })()}
           <div className="filterbar"><span className="seg">{['all', 'unverified', 'verified', 'rejected', 'superseded'].map((k) => <button key={k} className={status === k ? 'on' : ''} onClick={() => setSp({ status: k })}>{k[0].toUpperCase() + k.slice(1)} {d.counts[k] || 0}</button>)}</span></div>
           <Table rows={d.list} rowKey={(f) => f.id} selected={open} onRow={(f) => setOpen(f.id)} defaultSort={{ key: 'id', dir: 'asc' }} cols={[
             { key: 'id', label: 'ID', get: (f) => f.id, render: (f) => <span className="mono">{f.id}</span>, width: 70 },

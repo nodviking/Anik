@@ -15,12 +15,17 @@ export const cite = (r: CallRecord): Citation => ({ fileId: r.file_id, row: r.ro
 export const citeS = (s: IpdrSession): Citation => ({ fileId: s.file_id, row: s.row_no, recordId: s.session_id });
 
 export function activeFiles(caseId: string) {
-  return new Set(db.files.filter((f) => f.caseId === caseId && f.status !== 'Excluded' && f.status !== 'Superseded' && f.status !== 'Needs mapping').map((f) => f.id));
+  return new Set(db.files.filter((f) => f.caseId === caseId && f.status !== 'Excluded' && f.status !== 'Superseded' && f.status !== 'Needs mapping' && f.status !== 'Damaged').map((f) => f.id));
 }
 
 export function caseRecords(caseId: string): CallRecord[] {
   const files = activeFiles(caseId);
-  return db.records.filter((r) => r.case_id === caseId && files.has(r.file_id) && usable(r));
+  return db.records.filter((r) => r.case_id === caseId && files.has(r.file_id) && r.req !== 'cell' && usable(r));
+}
+/** Tower dump rows: everyone on a cell in a window. Bystanders unless a case number. */
+export function dumpRecords(caseId: string): CallRecord[] {
+  const files = activeFiles(caseId);
+  return db.records.filter((r) => r.case_id === caseId && files.has(r.file_id) && r.req === 'cell');
 }
 export function caseSessions(caseId: string): IpdrSession[] {
   const files = activeFiles(caseId);
@@ -31,7 +36,9 @@ export const thresholdsOf = (caseId: string): Thresholds => getCase(caseId)!.thr
 export function nightOf(caseId: string) { const t = thresholdsOf(caseId); return (ts: number) => { const h = new Date(ts).getUTCHours(); return t.nightStart > t.nightEnd ? h >= t.nightStart || h < t.nightEnd : h >= t.nightStart && h < t.nightEnd; }; }
 export const nightLabel = (caseId: string) => { const t = thresholdsOf(caseId); return `${String(t.nightStart).padStart(2, '0')}:00 to ${String(t.nightEnd).padStart(2, '0')}:00`; };
 
-export const subjectsOf = (caseId: string) => db.subjects.filter((s) => s.caseId === caseId).sort((a, b) => a.letter.localeCompare(b.letter));
+const ROLE_ORDER: Record<string, number> = { subject: 0, complainant: 1, related: 2 };
+/** Subjects of the case: suspects first (S1, S2 ...), then the complainant, then related numbers. */
+export const subjectsOf = (caseId: string) => db.subjects.filter((s) => s.caseId === caseId).sort((a, b) => (ROLE_ORDER[a.role || 'subject'] - ROLE_ORDER[b.role || 'subject']) || a.letter.localeCompare(b.letter, 'en', { numeric: true }));
 export function subjectByNumber(caseId: string, n: string) { return db.subjects.find((s) => s.caseId === caseId && s.number === n); }
 export function serviceLabel(n: string) { return db.serviceNumbers.find((s) => s.number === n)?.label; }
 
@@ -102,13 +109,16 @@ function sharedSet(caseId: string): Set<string> {
 
 export interface CommonRow { number: string; per: Record<string, number>; total: number; night: number; records: CallRecord[]; service?: string; subjects: string[] }
 
+/** Subjects of suspicion only: the complainant and related numbers are left out. */
+export const suspects = (caseId: string) => subjectsOf(caseId).filter((s) => !s.role || s.role === 'subject');
 export function common(caseId: string, p: { subjects?: string[]; tod?: 'night' | 'day' | 'all'; min?: number; hideService?: boolean; from?: number; to?: number } = {}): CommonRow[] {
-  const subjects = p.subjects?.length ? p.subjects : subjectsOf(caseId).map((s) => s.letter);
-  const subjNums = new Set(subjectsOf(caseId).map((s) => s.number));
+  const subjects = p.subjects?.length ? p.subjects : suspects(caseId).map((s) => s.letter);
+  const subjNums = new Set(subjectsOf(caseId).filter((s) => s.role !== 'related').map((s) => s.number));
   const night = nightOf(caseId);
   const m = new Map<string, CommonRow>();
   for (const r of filterRecords(caseId, { subjects, tod: p.tod, from: p.from, to: p.to })) {
     if (subjNums.has(r.b_party)) continue;
+    if (p.hideService !== false && r.party_kind && r.party_kind !== 'number') continue;
     let x = m.get(r.b_party);
     if (!x) { x = { number: r.b_party, per: {}, total: 0, night: 0, records: [], subjects: [] }; m.set(r.b_party, x); }
     x.per[r.subject] = (x.per[r.subject] || 0) + 1; x.total++; x.records.push(r);
@@ -157,7 +167,7 @@ export interface Stop { n: number; cell: string; area: string; lat?: number; lon
 export function towerSequence(caseId: string, p: { subject: string; from?: number; to?: number }) {
   const recs = filterRecords(caseId, { subjects: [p.subject], from: p.from, to: p.to }).sort((a, b) => a.start_ts - b.start_ts);
   const stops: Stop[] = [];
-  let unknown: CallRecord[] = [];
+  const unknown: CallRecord[] = [];
   for (const r of recs) {
     const t = towerOf(r.cell_first);
     if (!t) { unknown.push(r); continue; }
@@ -184,7 +194,7 @@ export function usualTowers(caseId: string, subject: string) {
 export interface Occasion { id: string; cell: string; area: string; a: CallRecord; b: CallRecord; gapMin: number; pair: string }
 export function colocation(caseId: string, p: { pair?: string[]; gap?: number; tod?: 'night' | 'day' | 'all' } = {}): Occasion[] {
   const gap = (p.gap ?? thresholdsOf(caseId).colocGap) * 60000;
-  const subs = subjectsOf(caseId).map((s) => s.letter);
+  const subs = suspects(caseId).map((s) => s.letter);
   const pairs: [string, string][] = [];
   if (p.pair?.length === 2) pairs.push([p.pair[0], p.pair[1]].sort() as [string, string]);
   else for (let i = 0; i < subs.length; i++) for (let j = i + 1; j < subs.length; j++) pairs.push([subs[i], subs[j]]);
@@ -276,7 +286,7 @@ export function patterns(caseId: string): Pattern[] {
   const caseRecs = caseRecords(caseId);
   const periodStart = Math.min(...caseRecs.map((r) => r.start_ts));
   const periodEnd = Math.max(...caseRecs.map((r) => r.start_ts));
-  for (const s of subjectsOf(caseId)) {
+  for (const s of suspects(caseId)) {
     const recs = filterRecords(caseId, { subjects: [s.letter] }).sort((a, b) => a.start_ts - b.start_ts);
     if (!recs.length) continue;
     const nightRecs = recs.filter((r) => night(r.start_ts));

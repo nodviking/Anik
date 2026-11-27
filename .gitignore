@@ -12,3 +12,5 @@ backend/.venv/
 backend/.pytest_cache/
 backend/.mypy_cache/
 backend/.ruff_cache/
+ops/env/
+ops/maps/*.pmtiles

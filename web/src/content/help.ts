@@ -1,4 +1,4 @@
-// Help articles, written for investigators. Screens referred to use the training case CR-2026-0142.
+// Help articles, written for investigators. Screens referred to use the demo case CR-2026-0214.
 export interface Article { id: string; title: string; group: string; route?: string; steps: { h: string; p: string }[] }
 /** How location works: one source for the drawer on every map and the Help article. Administrators can update the retention text in Settings. */
 export const LOCATION_STEPS: { h: string; p: string }[] = [
@@ -11,8 +11,8 @@ export const LOCATION_STEPS: { h: string; p: string }[] = [
 ];
 
 export const ARTICLES: Article[] = [
-  { id: 'how-location-works', title: 'How location works', group: 'Analysis', route: '/cases/CR-2026-0142/analysis/location', steps: LOCATION_STEPS },
-  { id: 'resolve-a-login', title: 'Resolve a platform login to a subscriber', group: 'Analysis', route: '/cases/CR-2026-0142/analysis/cgnat', steps: [
+  { id: 'how-location-works', title: 'How location works', group: 'Analysis', route: '/cases/CR-2026-0214/analysis/location', steps: LOCATION_STEPS },
+  { id: 'resolve-a-login', title: 'Resolve a platform login to a subscriber', group: 'Analysis', route: '/cases/CR-2026-0214/analysis/cgnat', steps: [
     { h: 'Paste the line', p: 'Copy the login line from the bank or platform reply into the CGNAT resolver. The IP, port, date, time and zone are highlighted.' },
     { h: 'Check the zone', p: 'The resolver converts the time to IST and shows both. It never guesses a zone; choose one when the reply does not give it.' },
     { h: 'Read the result', p: 'One session gives the subscriber, handset, tower area and the calls before and after. Several sessions are listed with their reasons for you to choose. No session gives the nearest three.' },
@@ -24,7 +24,7 @@ export const ARTICLES: Article[] = [
   { id: 'first-day', title: 'Your first day in TRINETRA', group: 'Getting started', route: '/dashboard', steps: [
     { h: 'Sign in with your Officer ID', p: 'Use the service ID issued by your unit and your password, then the code from the authenticator app.' },
     { h: 'Read the dashboard', p: 'Needs your attention lists items that block someone else. Continue takes you back to the last four places you worked.' },
-    { h: 'Open the training case', p: 'CR-2026-0142 holds synthetic records for three subjects. Try the analysis home and the assistant there.' },
+    { h: 'Open the training case', p: 'CR-2026-0214 holds the PS03 demo dataset: CDRs of six subjects and the complainant, two IMEI wise CDRs and tower dumps. Try Analyse and Ask there.' },
     { h: 'Lock the screen when you step away', p: 'Press Ctrl+L. The screen also locks after 15 minutes without activity.' },
   ] },
   { id: 'open-a-case', title: 'Open a case correctly', group: 'Cases', route: '/cases/new', steps: [
@@ -33,7 +33,7 @@ export const ARTICLES: Article[] = [
     { h: 'Team', p: 'Add members with their case role. A task can only be assigned to a member.' },
     { h: 'Playbook', p: 'Choose the playbook for the case type. It adds standard tasks and questions.' },
   ] },
-  { id: 'add-evidence-files', title: 'Add evidence files from operators', group: 'Evidence', route: '/cases/CR-2026-0142/evidence/upload', steps: [
+  { id: 'add-evidence-files', title: 'Add evidence files from operators', group: 'Evidence', route: '/cases/CR-2026-0214/evidence/upload', steps: [
     { h: 'Drop the files', p: 'CSV, XLSX and text files are accepted. Each file is hashed in your browser while it uploads and again on the server; both values must match.' },
     { h: 'Record provenance', p: 'Choose the legal authority, the sender, the date received and the medium. These go into the chain of custody.' },
     { h: 'Leave the page if you like', p: 'Processing runs in the background. The inbox tells you when the file is ready.' },
@@ -44,35 +44,35 @@ export const ARTICLES: Article[] = [
     { h: 'Resolve the date format', p: 'Dates such as 03-04 can be read two ways. The page shows three example rows under each reading. Match the operator letter.' },
     { h: 'Confirm the target number and apply', p: 'The target decides direction. Apply processes all rows and opens the quality report.' },
   ] },
-  { id: 'read-quality-report', title: 'Read the data quality report', group: 'Evidence', route: '/cases/CR-2026-0142/evidence/F-0003/quality', steps: [
+  { id: 'read-quality-report', title: 'Read the data quality report', group: 'Evidence', route: '/cases/CR-2026-0214/quality', steps: [
     { h: 'Nothing is dropped silently', p: 'Duplicates, invalid dates, missing cells, unknown towers and out-of-scope rows are flagged and kept.' },
     { h: 'Decide on each problem', p: 'Keep as flagged, exclude from analysis, or record a correction with a reason. The original value is always kept.' },
   ] },
-  { id: 'find-common-numbers', title: 'Find numbers shared by subjects', group: 'Analysis', route: '/cases/CR-2026-0142/analysis/common', steps: [
+  { id: 'find-common-numbers', title: 'Find numbers shared by subjects', group: 'Analysis', route: '/cases/CR-2026-0214/analysis/common', steps: [
     { h: 'Choose subjects and time of day', p: 'Night is 22:00 to 06:00 unless the case says otherwise. The definition is shown on the chip.' },
     { h: 'Hide known service numbers', p: 'Bank and delivery numbers from reference data are labelled and can be hidden.' },
     { h: 'Pin or ask', p: 'Pin the result to a board with its citations, or ask the assistant about it.' },
   ] },
-  { id: 'read-the-map', title: 'Read the location map', group: 'Analysis', route: '/cases/CR-2026-0142/analysis/location', steps: [
+  { id: 'read-the-map', title: 'Read the location map', group: 'Analysis', route: '/cases/CR-2026-0214/analysis/location', steps: [
     { h: 'A tower is an area', p: 'Tower shows approximate coverage area, not an exact position. Large rural cells cover kilometres.' },
     { h: 'Step through the night', p: 'Play steps through the numbered stops once a second. Left and Right keys move one stop.' },
     { h: 'Compare two subjects', p: 'The second subject uses a dashed line. Rings mark the same tower within 45 minutes.' },
   ] },
-  { id: 'ask-the-assistant', title: 'Ask the assistant', group: 'Assistant', route: '/cases/CR-2026-0142/assistant', steps: [
+  { id: 'ask-the-assistant', title: 'Ask the assistant', group: 'Assistant', route: '/cases/CR-2026-0214/assistant', steps: [
     { h: 'Ask in English, Hindi or Hinglish', p: 'For example "A aur B dono ne raat mein kis number se baat ki?".' },
     { h: 'Check the rows', p: 'Every figure has citation chips. Open them to see the original rows as received.' },
     { h: 'The officer decides', p: 'Answers are Unverified. Add one to findings and ask another officer to verify it.' },
   ] },
-  { id: 'build-a-board', title: 'Build a link analysis board', group: 'Boards', route: '/cases/CR-2026-0142/boards', steps: [
+  { id: 'build-a-board', title: 'Build a link analysis board', group: 'Boards', route: '/cases/CR-2026-0214/boards', steps: [
     { h: 'Draft from data', p: 'The system places subjects, shared numbers, co-locations, device changes and patterns. It never adds a ranking.' },
     { h: 'Edit with labelled tools', p: 'Select, Connect, Add data card, Add note, Auto arrange and Undo. Arrow keys move the selected card.' },
     { h: 'Type an instruction', p: '"connect A and C as handler" shows a list of edits first. Nothing changes until you apply.' },
   ] },
-  { id: 'verify-a-finding', title: 'Verify a finding', group: 'Findings and reports', route: '/cases/CR-2026-0142/findings/F-07', steps: [
+  { id: 'verify-a-finding', title: 'Verify a finding', group: 'Findings and reports', route: '/cases/CR-2026-0214/findings/F-02', steps: [
     { h: 'Four eyes', p: 'The author cannot verify their own finding.' },
     { h: 'Use the checklist', p: 'Tick the three checks after reading the cited rows. Verify becomes active only then.' },
   ] },
-  { id: 'write-a-report', title: 'Write and issue a report', group: 'Findings and reports', route: '/cases/CR-2026-0142/reports/RP-02', steps: [
+  { id: 'write-a-report', title: 'Write and issue a report', group: 'Findings and reports', route: '/cases/CR-2026-0214/reports', steps: [
     { h: 'Choose the template', p: 'Charge sheet annexures accept verified findings only.' },
     { h: 'Insert material', p: 'Inserted tables stay live until the report is issued.' },
     { h: 'Review and issue', p: 'A supervisor approves, then the IO issues. Issued reports are locked and hashed.' },

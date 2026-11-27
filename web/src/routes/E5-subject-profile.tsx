@@ -16,7 +16,7 @@ export default function SubjectProfile() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead title={`Subject ${d.s.letter}`} sub={<>{fmtMsisdn(d.s.number)} · {d.s.label}</>} actions={<>
+        <PageHead back={{ to: `/cases/${caseId}/subjects`, label: 'Subjects' }} title={`Subject ${d.s.letter}`} sub={<>{fmtMsisdn(d.s.number)} · {d.s.label}</>} actions={<>
           {s?.roles.includes('IO') && <Link className="btn plain" to={`/records-check?case=${caseId}&number=${encodeURIComponent(d.s.number)}`}><UserSearch size={16} />Link a person</Link>}
           {s?.roles.some((r) => r === 'IO' || r === 'AN') && <Button icon={<LayoutGrid size={16} />} onClick={() => nav(`${base}/boards`)}>Open on board</Button>}
           {s?.roles.some((r) => r === 'IO' || r === 'AN') && <Button kind="primary" icon={<MessageSquare size={16} />} onClick={() => nav(`${base}/assistant?q=${encodeURIComponent(`Who did ${d.s.letter} contact most often?`)}`)}>Ask about this subject</Button>}

@@ -1,9 +1,11 @@
 // API surface, part 2: evidence, records, subjects, analysis, assistant, boards, findings, reports.
-import { db, getCase, nextId, officerName } from './store';
+import { db, getCase, nextId, officerName, touchData } from './store';
 import { audit } from './audit';
 import { ApiError, caseAccess, ctx, hasRole, memberOf, requireEdit } from './session';
-import { addRecent, notify, now, rt } from './core';
+import { addRecent, notify, now, ready, rt } from './core';
+import { unitHealth, unitHasCase, unitRoute, unitWarm, type RouteChoice } from './unit';
 import * as A from './analytics';
+import * as X3 from './analytics3';
 import * as I from './ingest';
 import * as AS from './assistant';
 import * as BD from './boards';
@@ -89,7 +91,7 @@ export const evidence = {
   exclude: (caseId: string, fileId: string, reason: string) => rt(() => {
     const c = ctx(); requireEdit(c, caseId);
     if (!hasRole(c, 'IO')) throw new ApiError(403, 'Only the investigating officer can exclude a file.');
-    const f = db.files.find((x) => x.id === fileId)!; f.status = 'Excluded'; f.excluded = { by: c.officer.id, at: now(), reason };
+    const f = db.files.find((x) => x.id === fileId)!; touchData(); f.status = 'Excluded'; f.excluded = { by: c.officer.id, at: now(), reason };
     getCase(caseId)!.datasetVersion++;
     markFindingsChanged(caseId, (ct) => ct.fileId === fileId);
     audit({ officer: c.officer.id, caseId, route: 'D1', event: 'evidence.excluded', object: fileId, detail: reason });
@@ -161,7 +163,7 @@ export const evidence = {
     const rs = db.records.filter((r) => r.file_id === fileId && r.flags.includes(flag));
     for (const r of rs) {
       r.decisions = r.decisions.filter((d) => d.flag !== flag);
-      r.decisions.push({ flag, choice, by: c.officer.id, at: now(), reason, corrected });
+      r.decisions.push({ flag, choice, by: c.officer.id, at: now(), reason, corrected }); touchData();
       if (choice === 'correct' && flag === 'invalid_date' && corrected) { const ts = I.parseStamp(corrected, undefined, 'DMY'); if (ts) r.start_ts = ts; }
     }
     I.recomputeFileCounts(fileId);
@@ -218,7 +220,7 @@ export const evidence = {
   samples: async () => { const { buildSampleFiles } = await import('./seedFiles'); return buildSampleFiles(); },
 };
 
-function nextFindingId() { db.counters['FND'] = (db.counters['FND'] || 0) + 1; return `F-${String(db.counters['FND']).padStart(2, '0')}`; }
+function nextFindingId() { let id: string; do { db.counters['FND'] = (db.counters['FND'] || 0) + 1; id = `F-${String(db.counters['FND']).padStart(2, '0')}`; } while (db.findings.some((f) => f.id === id)); return id; }
 
 function splitLine(l: string, d: string) { return l.split(d === 'tab' ? '\t' : d); }
 
@@ -230,14 +232,20 @@ function markFindingsChanged(caseId: string, pred: (c: Citation) => boolean) {
 }
 
 // ---------- Records (E1 to E7) ----------
-export interface RecordQuery { view: 'contacts' | 'records' | 'towers' | 'days'; s?: string[]; from?: number; to?: number; tod?: 'night' | 'day' | 'all'; min?: number; number?: string; cell?: string; imei?: string; types?: string[] }
+export interface RecordQuery { op?: string; req?: 'number' | 'imei' | 'cell'; party?: 'number' | 'sender_id' | 'short_code'; view: 'contacts' | 'records' | 'towers' | 'days'; s?: string[]; from?: number; to?: number; tod?: 'night' | 'day' | 'all'; min?: number; number?: string; cell?: string; imei?: string; types?: string[] }
 export const records = {
   explore: (caseId: string, q: RecordQuery) => rt(() => {
     const c = ctx(); const a = caseAccess(c, caseId);
     if (hasRole(c, 'AU') && !memberOf(a.c, c.officer.id)) throw new ApiError(403, 'Auditors see event metadata, not record contents.');
     audit({ officer: c.officer.id, caseId, route: 'E1', event: 'records.viewed', detail: `${q.view}` });
     const f = { subjects: q.s, from: q.from, to: q.to, tod: q.tod, number: q.number, cell: q.cell, imei: q.imei, types: q.types };
-    const recs = A.filterRecords(caseId, f);
+    // Tower dump rows are not part of the case records; they show when asked for (req=cell), bystanders included.
+    let recs = q.req === 'cell'
+      ? A.dumpRecords(caseId).filter((r) => (q.from == null || r.start_ts >= q.from) && (q.to == null || r.start_ts <= q.to) && (!q.cell || r.cell_first === q.cell) && (!q.number || r.a_party === q.number || r.b_party === q.number))
+      : A.filterRecords(caseId, f);
+    if (q.op) recs = recs.filter((r) => r.operator === q.op);
+    if (q.req && q.req !== 'cell') recs = recs.filter((r) => r.req === q.req);
+    if (q.party) recs = recs.filter((r) => (r.party_kind || 'number') === q.party);
     type Tw = { cell: string; area: string; count: number; subjects: string; records: typeof recs };
     type Dy = { day: number; count: number; night: number; duration: number; records: typeof recs };
     const base: { contacts?: A.ContactRow[]; records?: typeof recs; towers?: Tw[]; days?: Dy[] } & typeof a & { total: number; night: string; subjects: ReturnType<typeof A.subjectsOf>; views: typeof db.views } = { ...a, total: recs.length, night: A.nightLabel(caseId), subjects: A.subjectsOf(caseId), views: db.views.filter((v) => v.caseId === caseId && (v.shared || v.createdBy === c.officer.id)) };
@@ -398,14 +406,40 @@ export const analysis = {
     const rows = p.hideService ? all.filter((r) => !r.service) : all;
     return { ...a, rows, hiddenService: all.length - rows.length, direct: A.directLinks(caseId, { tod: p.tod }), subs: A.subjectsOf(caseId), night: A.nightLabel(caseId), version: A.QUERY_VERSIONS.common };
   }),
-  timeline: (caseId: string, p: { from?: number; to?: number; subjects?: string[] }) => rt(() => { const { a } = runLog(caseId, 'F4', 'analysis.timeline.run'); return { ...a, events: A.timeline(caseId, p), subs: A.subjectsOf(caseId) }; }),
-  location: (caseId: string, p: { subject: string; from?: number; to?: number; compare?: string }) => rt(() => {
+  timeline: (caseId: string, p: { from?: number; to?: number; subjects?: string[] }) => rt(() => {
+    const { a } = runLog(caseId, 'F4', 'analysis.timeline.run');
+    // Defaults come from the case: the reported hand over day when the complaint gives one, else the full authority period.
+    const auths = db.authorities.filter((x) => x.caseId === caseId);
+    const pf = auths.length ? Math.min(...auths.map((x) => x.scope.from)) : undefined, pt = auths.length ? Math.max(...auths.map((x) => x.scope.to)) : undefined;
+    const ho = a.c.handover?.at, hd = ho != null ? Math.floor(ho / 86400000) * 86400000 : undefined;
+    const presets: [string, number, number][] = [];
+    if (hd != null && ho != null) presets.push(['Reported day', hd, hd + 86400000 - 60000], ['Hand over window', ho - 2 * 3600000, ho + 2 * 3600000]);
+    if (pf != null && pt != null) presets.push(['Full authority period', pf, pt]);
+    const from = p.from ?? presets[0]?.[1] ?? 0, to = p.to ?? presets[0]?.[2] ?? Date.now();
+    return { ...a, from, to, presets, events: A.timeline(caseId, { ...p, from, to }), subs: A.subjectsOf(caseId) };
+  }),
+  location: (caseId: string, p0: { subject?: string; from?: number; to?: number; compare?: string }) => rt(() => {
+    const k = getCase(caseId);
+    // Defaults from the case: the first suspect, on the reported hand over day, else the whole authority period.
+    const auths = db.authorities.filter((x) => x.caseId === caseId);
+    const hd = k?.handover ? Math.floor(k.handover.at / 86400000) * 86400000 : undefined;
+    const p = { ...p0, subject: p0.subject || A.suspects(caseId)[0]?.letter || A.subjectsOf(caseId)[0]?.letter || '',
+      from: p0.from ?? hd ?? (auths.length ? Math.min(...auths.map((x) => x.scope.from)) : undefined),
+      to: p0.to ?? (hd != null ? hd + 86400000 - 60000 : auths.length ? Math.max(...auths.map((x) => x.scope.to)) : undefined) };
     const { a } = runLog(caseId, 'F5', 'analysis.location.run', `subject ${p.subject}`);
+    const centre = (ts: { lat: number; lon: number }[]) => (ts.length ? { lat: ts.reduce((x, t) => x + t.lat, 0) / ts.length, lon: ts.reduce((x, t) => x + t.lon, 0) / ts.length } : null);
+    const places: { id: string; lat: number; lon: number; label: string; kind: 'handover' | 'dump' }[] = [];
+    for (const d of X3.dumpSites(caseId)) { const c = centre(db.towers.filter((t) => t.site_id === d.key || t.area === d.label)); if (c) places.push({ id: `dump-${d.key}`, ...c, label: `Tower dump: ${d.label}`, kind: 'dump' }); }
+    if (k?.handover?.site) { const c = centre(db.towers.filter((t) => t.area === k.handover!.site)); if (c) places.push({ id: 'handover', ...c, label: 'Reported hand over spot (from complaint)', kind: 'handover' }); }
     const main = A.towerSequence(caseId, p);
     const cmp = p.compare ? A.towerSequence(caseId, { ...p, subject: p.compare }) : null;
     const rings = p.compare ? A.colocation(caseId, { pair: [p.subject, p.compare], gap: 45 }).filter((o) => (p.from == null || o.a.start_ts >= p.from) && (p.to == null || o.a.start_ts <= p.to)) : [];
     const unknownAll = A.filterRecords(caseId, { subjects: [p.subject] }).filter((r) => r.cell_first && !A.towerOf(r.cell_first)).length;
-    return { ...a, main, cmp, rings, usual: A.usualTowers(caseId, p.subject), towers: db.towers, subs: A.subjectsOf(caseId), unknownAll };
+    // The hand over window (two hours either side of the reported time) and where each suspect was in it.
+    const ho = k?.handover?.at;
+    const window = ho != null ? { from: ho - 2 * 3600000, to: ho + 2 * 3600000 } : undefined;
+    const present = window ? A.suspects(caseId).map((sb) => { const rs = A.caseRecords(caseId).filter((r) => r.subject === sb.letter && r.start_ts >= window.from && r.start_ts <= window.to && r.cell_first); const near = rs.sort((x, y) => Math.abs(x.start_ts - ho!) - Math.abs(y.start_ts - ho!))[0]; return near ? { letter: sb.letter, area: A.towerOf(near.cell_first)?.area || 'Cell not in tower list', at: near.start_ts, n: rs.length } : null; }).filter((x): x is { letter: string; area: string; at: number; n: number } => !!x) : [];
+    return { ...a, main, cmp, rings, usual: A.usualTowers(caseId, p.subject), towers: db.towers, subs: A.subjectsOf(caseId), unknownAll, subject: p.subject, from: p.from, to: p.to, places, handover: k?.handover, window, present };
   }),
   locationExported: (caseId: string, fmt: string) => { const c = ctx(); audit({ officer: c.officer.id, caseId, route: 'F5', event: 'analysis.location.exported', detail: fmt }); },
   colocation: (caseId: string, p: { pair?: string[]; gap?: number; tod?: 'night' | 'day' | 'all' }) => rt(() => { const { a } = runLog(caseId, 'F6', 'analysis.colocation.run'); return { ...a, rows: A.colocation(caseId, p), subs: A.subjectsOf(caseId), towers: db.towers }; }),
@@ -420,6 +454,27 @@ export const analysis = {
   setThresholds: (caseId: string, t: Partial<Thresholds>) => rt(() => { const c = ctx(); const { c: k } = requireEdit(c, caseId); const before = JSON.stringify(k.thresholds); Object.assign(k.thresholds, t); audit({ officer: c.officer.id, caseId, route: 'F9', event: 'analysis.thresholds.changed', detail: `${before} to ${JSON.stringify(k.thresholds)}` }); }),
   dismissPattern: (caseId: string, id: string, reason: string) => rt(() => { const c = ctx(); requireEdit(c, caseId); if (!reason.trim()) throw new ApiError(400, 'Give a reason.'); db.patternDismissed.push({ caseId, id, by: c.officer.id, at: now(), reason }); }),
   tower: (caseId: string, cell: string) => rt(() => { const { a } = runLog(caseId, 'F10', 'analysis.tower.viewed', cell); return { ...a, t: A.towerOf(cell), ...A.towerUse(caseId, cell), towers: db.towers }; }),
+  /** Who links the subjects: suspects in one row, numbers shared by two or more of them, direct calls between them,
+   * and per suspect a count of contacts nobody else shares. The complainant and related numbers are left out. */
+  links: (caseId: string, p: { min?: number; tod?: 'night' | 'all'; service?: boolean; from?: number; to?: number }) => rt(() => {
+    const { a } = runLog(caseId, 'F11', 'analysis.links.run', JSON.stringify(p));
+    const subs = A.suspects(caseId);
+    const letters = subs.map((x) => x.letter);
+    const tod = p.tod === 'night' ? 'night' as const : undefined;
+    const all = A.common(caseId, { subjects: letters, tod, hideService: !p.service, from: p.from, to: p.to });
+    const rows = all.filter((r) => r.subjects.length >= 2 && r.total >= (p.min ?? 1)).sort((x, y) => y.subjects.length - x.subjects.length || y.total - x.total)
+      .map((r) => ({ number: r.number, per: r.per, total: r.total, night: r.night, subjects: r.subjects, service: r.service, cites: r.records.map((x) => ({ fileId: x.file_id, row: x.row_no, recordId: x.record_id })) }));
+    const sharedSet = new Set(all.filter((r) => r.subjects.length >= 2).map((r) => r.number));
+    const subjNums = new Set(A.subjectsOf(caseId).map((x) => x.number));
+    const others = subs.map((sb) => {
+      const cs = A.contacts(caseId, { subjects: [sb.letter], tod, from: p.from, to: p.to }).filter((c) => !sharedSet.has(c.number) && !subjNums.has(c.number) && (p.service || /^\+\d{10,}$/.test(c.number)));
+      return { letter: sb.letter, n: cs.length, records: cs.reduce((t, c) => t + c.count, 0) };
+    });
+    const direct = A.directLinks(caseId, { tod }).filter((d) => letters.includes(d.a) && letters.includes(d.b))
+      .map((d) => { const rs = d.records.filter((r) => (p.from == null || r.start_ts >= p.from) && (p.to == null || r.start_ts <= p.to)); return { a: d.a, b: d.b, n: new Set(rs.map((r) => r.event_key || r.record_id)).size, cites: rs.map((x) => ({ fileId: x.file_id, row: x.row_no, recordId: x.record_id })) }; })
+      .filter((d) => d.n > 0);
+    return { ...a, subjects: subs.map((x) => ({ letter: x.letter, number: x.number })), rows, others, direct, night: A.nightLabel(caseId) };
+  }),
   network: (caseId: string, p: { min: number; tod?: 'night' | 'all' }) => rt(() => {
     const { a } = runLog(caseId, 'F11', 'analysis.network.run');
     const subs = A.subjectsOf(caseId);
@@ -437,37 +492,52 @@ export const analysis = {
 
 // ---------- Assistant (G1 to G3) ----------
 export const assistant = {
-  home: (caseId: string) => rt(() => {
+  home: async (caseId: string) => { const h = await unitHealth(); if (h?.ai === 'model' && !h.model.loaded) void unitWarm(); return rt(() => {
     const c = ctx(); const a = caseAccess(c, caseId);
     audit({ officer: c.officer.id, caseId, route: 'G1', event: 'assistant.opened' });
-    return { ...a, suggestions: AS.suggestions(caseId), threads: db.threads.filter((t) => t.caseId === caseId).sort((x, y) => y.createdAt - x.createdAt), hasData: A.caseRecords(caseId).length > 0, aiMode: AS.aiMode() };
-  }),
+    return { ...a, suggestions: AS.suggestions(caseId), threads: db.threads.filter((t) => t.caseId === caseId).sort((x, y) => y.createdAt - x.createdAt), hasData: A.caseRecords(caseId).length > 0, aiMode: AS.aiMode(caseId), model: AS.modelLabel() };
+  }); },
   /** Thread titles for the section panel; titles only, no answer content. */
   threads: (caseId: string) => rt(() => { const c = ctx(); caseAccess(c, caseId); return db.threads.filter((t) => t.caseId === caseId).sort((x, y) => y.createdAt - x.createdAt).slice(0, 8).map((t) => ({ id: t.id, title: t.title })); }, 10),
-  ask: (caseId: string, threadId: string | null, question: string, forced?: Partial<AS.Parsed>) => rt(() => {
-    const c = ctx(); caseAccess(c, caseId);
-    if (!hasRole(c, 'IO', 'AN', 'SV')) throw new ApiError(403, 'Asking the assistant is open to investigating officers, analysts and supervisors.');
+  ask: async (caseId: string, threadId: string | null, question: string, forced?: Partial<AS.Parsed>) => {
+    await ready;
+    const c0 = ctx(); caseAccess(c0, caseId);
+    if (!hasRole(c0, 'IO', 'AN', 'SV')) throw new ApiError(403, 'Asking the assistant is open to investigating officers, analysts and supervisors.');
+    // Tool choice: the local model on the unit server when it is up and holds this case, else the in-page parser.
+    // A chip or "did you mean" choice (forced) skips the model: the officer has already picked.
+    let routed: RouteChoice | null = null;
+    const h = forced ? null : await unitHealth();
+    if (h?.ai === 'model' && unitHasCase(h, caseId)) routed = await unitRoute(caseId, question);
+    const byModel = routed?.by === 'model' || routed?.by === 'guard';
+    const viaModel = routed && byModel ? AS.forcedFromModel(caseId, question, routed) : undefined;
+    return rt(() => {
+    const c = ctx();
     let t = threadId ? db.threads.find((x) => x.id === threadId) : undefined;
     if (!t) { t = { id: nextId('T', 4), caseId, title: question.slice(0, 80), createdBy: c.officer.id, createdAt: now(), answers: [] }; db.threads.push(t); }
     const isSv = hasRole(c, 'SV');
     audit({ officer: c.officer.id, caseId, route: 'G2', event: 'assistant.question', object: t.id, detail: `${isSv ? '[supervisor query] ' : ''}${question}` });
-    const { answer, allowed } = AS.run(caseId, question, forced);
+    const f = forced ?? viaModel;
+    const { answer, allowed } = AS.run(caseId, question, f);
+    if (routed) audit({ officer: c.officer.id, caseId, route: 'G2', event: 'assistant.tool_choice', object: t.id, detail: `${routed.choice} by ${routed.by}${routed.ms ? `, ${routed.ms} ms` : ''}${routed.model_error ? `; model error: ${routed.model_error}` : ''}${byModel && !viaModel ? '; not a composer tool, parser used' : ''}` });
     if (answer.call) audit({ officer: c.officer.id, caseId, route: 'G2', event: 'assistant.tool_call', object: t.id, detail: `${answer.call.tool} ${JSON.stringify(answer.call.params)}; ${answer.call.rows} rows` });
     let errs = AS.validate(answer as Answer, allowed);
     let final = answer;
     if (errs.length && answer.kind === 'answer') {
       // one retry with the validator message, then the template answer built only from the tool output
-      const retry = AS.run(caseId, question, forced);
+      const retry = AS.run(caseId, question, f);
       const errs2 = AS.validate(retry.answer as Answer, retry.allowed);
       final = errs2.length ? AS.templateAnswer(retry.answer as Answer) : retry.answer;
       errs = errs2.length ? [...errs, 'retried once; template answer used'] : [];
     }
-    const full: Answer = { ...final, n: t.answers.length + 1, askedBy: c.officer.id, at: now(), datasetVersion: getCase(caseId)!.datasetVersion, supervisor: isSv } as Answer;
+    const chooser: Answer['chosenBy'] = forced ? 'officer' : routed?.by === 'guard' ? 'guard' : viaModel && routed?.by === 'model' ? 'model' : 'parser';
+    const full: Answer = { ...final, n: t.answers.length + 1, askedBy: c.officer.id, at: now(), datasetVersion: getCase(caseId)!.datasetVersion, supervisor: isSv,
+      chosenBy: chooser, routeMs: routed?.ms || undefined, model: chooser === 'model' ? AS.modelLabel(h) : chooser === 'guard' ? 'Safety guard on the unit server (guilt question)' : final.model } as Answer;
     t.answers.push(full);
     audit({ officer: c.officer.id, caseId, route: 'G2', event: 'assistant.answer', object: `${t.id}/${full.n}`, detail: `${full.kind}; ${full.citations.length} citations${errs.length ? '; validator: ' + errs.join(' ') : ''}` });
     addRecent(c.officer.id, `Assistant: ${t.title}`, `/cases/${caseId}/assistant/${t.id}`, caseId);
     return { thread: t, answer: full, validator: errs };
-  }, 400),
+    }, routed ? 60 : 400);
+  },
   thread: (caseId: string, threadId: string) => rt(() => { const c = ctx(); const a = caseAccess(c, caseId); const t = db.threads.find((x) => x.id === threadId && x.caseId === caseId); if (!t) throw new ApiError(404, 'Conversation not found.'); return { ...a, t, canAsk: hasRole(c, 'IO', 'AN', 'SV') && a.mode === 'edit' || hasRole(c, 'SV') }; }),
   answer: (caseId: string, threadId: string, n: number) => rt(() => {
     const c = ctx(); const a = caseAccess(c, caseId);

@@ -1,10 +1,12 @@
 // API surface, part 1 (PDF Chapter 41): auth, account, home, search, cases, legal, members, notes, tasks, settings.
-import { db, getCase, nextId, officerName, UNIT } from './store';
+import { db, getCase, nextId, officerName, touchData, UNIT } from './store';
 import { audit, describe } from './audit';
 import { ApiError, caseAccess, ctx, hasRole, memberOf, requireEdit, saveStored, stored } from './session';
 import { addRecent, notify, now, rt } from './core';
 import * as A from './analytics';
-import type { Authority, Case, CaseRole, Note, Officer, Preferences, Role, Task } from './types';
+import type { Authority, Case, CaseRole, Note, Officer, Preferences, Role, Task, WidgetSlot } from './types';
+
+export const homeDefault = (sv: boolean): WidgetSlot[] => [{ id: 'needs', size: 'M' }, { id: 'replies', size: 'S' }, { id: 'alerts', size: 'S' }, { id: 'cases', size: 'W' }, { id: 'continue', size: 'M' }, ...(sv ? [{ id: 'pulse', size: 'M' } as WidgetSlot] : [])];
 import { fmtDate, fmtMsisdn, toE164, digitsOnly } from '../lib/format';
 import { sha256Text } from '../lib/sha256';
 
@@ -25,6 +27,8 @@ const step = () => Math.floor(Date.now() / 30000);
 
 export const auth = {
   async login(officerId: string, password: string) {
+    const dev = db.devices.find((d) => d.id === 'STN-JPR-DESK-04');
+    if (dev?.status === 'Revoked') { audit({ officer: officerId || 'unknown', route: 'A1', event: 'auth.device.refused', object: dev.id }); throw new ApiError(401, 'This computer\u2019s certificate was revoked. Use another registered station or contact the unit administrator.'); }
     return rt(() => {
       const id = officerId.trim().toUpperCase();
       const o = db.officers.find((x) => x.id === id);
@@ -203,8 +207,15 @@ export const home = {
     const jobs = db.jobs.filter((j) => (!j.caseId || myCases.some((k) => k.id === j.caseId)) && j.status !== 'Done').slice(0, 5);
     const reqs = db.requisitions.filter((r) => myCases.some((k) => k.id === r.caseId) && r.status === 'Sent').map((r) => ({ r, days: Math.ceil(((r.due || 0) - now()) / 86400000) })).sort((a, b) => a.days - b.days);
     const drafts = db.cases.filter((k) => k.status === 'Draft' && k.createdBy === id);
-    return { officer: c.officer, attention, recents, openCases, jobs, reqs, drafts, firstDay: !!c.officer.firstDay };
+    const alerts = db.alerts.filter((a) => a.status === 'Open' && myCases.some((k) => k.id === a.caseId)).sort((a, b) => b.at - a.at).slice(0, 5);
+    const unit = db.cases.filter((k) => k.unitId === c.unitId);
+    const pulse = hasRole(c, 'SV') ? { stages: [...['Draft', 'Active', 'Under review', 'Charge sheet filed', 'Closed'].map((st) => [st, unit.filter((k) => k.status === st).length] as [string, number])], severity: (['S1', 'S2', 'S3', 'S4'] as const).map((sv) => [sv, unit.filter((k) => k.severity === sv && k.status !== 'Closed' && k.status !== 'Archived').length] as [string, number]) } : null;
+    const folders = [...openCases].sort((a, b) => b.last - a.last).map(({ c: k }) => folderOf(k));
+    const layout = db.homeLayouts[id] || homeDefault(!!pulse);
+    return { officer: c.officer, attention, recents, openCases, jobs, reqs, drafts, firstDay: !!c.officer.firstDay, alerts, pulse, folders, layout };
   }),
+  saveLayout: (layout: WidgetSlot[]) => rt(() => { const c = ctx(); db.homeLayouts[c.officer.id] = layout; audit({ officer: c.officer.id, route: 'B1', event: 'ui.home.layout', detail: layout.filter((x) => !x.hidden).map((x) => `${x.id}:${x.size}`).join(' ') }); }, 10),
+  resetLayout: () => rt(() => { const c = ctx(); delete db.homeLayouts[c.officer.id]; return homeDefault(hasRole(c, 'SV')); }, 10),
   dismissAttention: (nid: string) => rt(() => { const n = db.notifications.find((x) => x.id === nid); if (n) n.dismissedOn = fmtDate(now()); }),
 };
 
@@ -375,12 +386,36 @@ export const search = {
 
 // ---------- Cases ----------
 export const cases = {
+  /** The Library panel: cases by crime head and by status, and the officer's collections. */
+  library: () => rt(() => {
+    const c = ctx();
+    const list = db.cases.filter((k) => k.unitId === c.unitId && (memberOf(k, c.officer.id) || hasRole(c, 'SV', 'AU')));
+    const count = (xs: string[]) => [...xs.reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+    return {
+      total: list.length, heads: count(list.map((k) => k.crimeHead)), statuses: count(list.map((k) => k.status)),
+      collections: db.collections.filter((x) => x.by === c.officer.id).map((x) => ({ id: x.id, name: x.name, n: x.caseIds.filter((id) => list.some((k) => k.id === id)).length })),
+    };
+  }, 20),
+  addCollection: (name: string) => rt(() => {
+    const c = ctx(); const n = name.trim();
+    if (!n) throw new ApiError(400, 'Give the collection a name.');
+    const col = { id: nextId('COL', 2), name: n, by: c.officer.id, unitId: c.unitId, caseIds: [] as string[] };
+    db.collections.push(col); audit({ officer: c.officer.id, route: 'C1', event: 'case.collection.created', object: col.id, detail: n });
+    return col;
+  }, 20),
+  toCollection: (colId: string, caseId: string) => rt(() => {
+    const c = ctx(); caseAccess(c, caseId);
+    const col = db.collections.find((x) => x.id === colId && x.by === c.officer.id);
+    if (!col) throw new ApiError(404, 'Collection not found.');
+    if (!col.caseIds.includes(caseId)) col.caseIds.push(caseId);
+    audit({ officer: c.officer.id, caseId, route: 'C1', event: 'case.collection.added', object: colId });
+  }, 10),
   counts: () => rt(() => {
     const c = ctx();
     const list = db.cases.filter((k) => k.unitId === c.unitId && (memberOf(k, c.officer.id) || hasRole(c, 'SV', 'AU')));
     return { all: list.filter((k) => k.status !== 'Closed' && k.status !== 'Archived').length, mine: list.filter((k) => memberOf(k, c.officer.id) && k.status !== 'Closed' && k.status !== 'Archived').length, review: list.filter((k) => k.status === 'Under review' || k.status === 'Charge sheet filed').length, closed: list.filter((k) => k.status === 'Closed' || k.status === 'Archived').length };
   }, 5),
-  list: (p: { status?: string; io?: string; head?: string; q?: string; f?: string }) => rt(() => {
+  list: (p: { status?: string; io?: string; head?: string; q?: string; f?: string; collection?: string; shared?: boolean; st?: string }) => rt(() => {
     const c = ctx();
     audit({ officer: c.officer.id, route: 'C1', event: 'case.list.view' });
     let list = db.cases.filter((k) => k.unitId === c.unitId && (memberOf(k, c.officer.id) || hasRole(c, 'SV', 'AU')));
@@ -395,7 +430,10 @@ export const cases = {
     if (p.io) list = list.filter((k) => k.members.some((m) => m.caseRole === 'Lead IO' && m.officerId === p.io));
     if (p.head) list = list.filter((k) => k.crimeHead === p.head);
     if (p.q) { const w = p.q.toLowerCase(); list = list.filter((k) => k.id.toLowerCase().includes(w) || k.fir.includes(w) || k.title.toLowerCase().includes(w) || officerName(lead(k)).toLowerCase().includes(w)); }
-    return list.map((k) => ({ c: k, io: officerName(lead(k)), lastActivity: Math.max(k.createdAt, ...db.audit.filter((e) => e.caseId === k.id).map((e) => e.at)), member: !!memberOf(k, c.officer.id) }));
+    if (p.st) list = list.filter((k) => k.status === p.st);
+    if (p.collection) { const col = db.collections.find((x) => x.id === p.collection); list = list.filter((k) => col?.caseIds.includes(k.id)); }
+    if (p.shared) list = list.filter((k) => lead(k) !== c.officer.id);
+    return list.map((k) => ({ c: k, io: officerName(lead(k)), lastActivity: Math.max(k.createdAt, ...db.audit.filter((e) => e.caseId === k.id).map((e) => e.at)), member: !!memberOf(k, c.officer.id), folder: folderOf(k) }));
   }),
   exportList: (n: number) => { const c = ctx(); audit({ officer: c.officer.id, route: 'C1', event: 'case.list.export', detail: `${n} rows` }); },
   saveDraft: (draft: Partial<Case> & { id?: string; authority?: Partial<Authority>; members?: Case['members']; step: number }) => rt(() => {
@@ -404,7 +442,7 @@ export const cases = {
     let k = draft.id ? getCase(draft.id) : undefined;
     if (!k) {
       const n = Math.max(...db.cases.filter((x) => x.id.startsWith('CR-2026-')).map((x) => +x.id.slice(-4))) + 1;
-      k = { id: `CR-2026-${String(n).padStart(4, '0')}`, unitId: c.unitId, title: '', fir: '', ps: 'Cyber PS Jaipur', crimeHead: 'Online financial fraud', description: '', complainantRef: '', status: 'Draft', createdAt: now(), createdBy: c.officer.id, members: [{ officerId: c.officer.id, caseRole: 'Lead IO', addedAt: now(), addedBy: c.officer.id }], crossCase: true, instructions: '', thresholds: { ...getCase('CR-2026-0142')!.thresholds, nightStart: 22, nightEnd: 6 }, nextSteps: [], datasetVersion: 0, dismissedSuggestions: [] };
+      k = { id: `CR-2026-${String(n).padStart(4, '0')}`, unitId: c.unitId, title: '', fir: '', ps: (db.units.find((u) => u.id === c.unitId)?.name || 'Cyber PS').replace('Cyber Police Station', 'Cyber PS'), crimeHead: 'Online financial fraud', description: '', complainantRef: '', status: 'Draft', createdAt: now(), createdBy: c.officer.id, members: [{ officerId: c.officer.id, caseRole: 'Lead IO', addedAt: now(), addedBy: c.officer.id }], crossCase: true, instructions: '', thresholds: { ...getCase('CR-2026-0142')!.thresholds, nightStart: 22, nightEnd: 6 }, nextSteps: [], datasetVersion: 0, dismissedSuggestions: [] };
       db.cases.push(k);
     }
     const { authority, members, step, id: _id, ...rest } = draft;
@@ -476,6 +514,23 @@ export const cases = {
   }),
 };
 
+const PAPER: Record<string, string> = { CDR: 'CDR', 'Tower dump': 'Tower', IPDR: 'IPDR', 'Tower list': 'Towers', Image: 'Image' };
+/** What a case folder shows: papers peeking out (one per file type, up to three), IO initials, severity, state. */
+export function folderOf(k: Case) {
+  const files = db.files.filter((f) => f.caseId === k.id);
+  const types: string[] = [];
+  for (const f of files) { const t = PAPER[f.type] || f.type; if (!types.includes(t)) types.push(t); }
+  const io = officerName(lead(k));
+  const initials = io.replace(/^(Insp|SI|HC|ACP|DSP|Sh|Dr)\.?\s+/, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  const lastActivity = Math.max(k.createdAt, ...db.audit.filter((e) => e.caseId === k.id).slice(-1).map((e) => e.at));
+  const rank = ['CDR', 'IPDR', 'Tower', 'Image', 'Towers'];
+  types.sort((a, b) => (rank.indexOf(a) + 99) % 99 - (rank.indexOf(b) + 99) % 99);
+  return {
+    id: k.id, title: k.title, crimeHead: k.crimeHead, status: k.status, severity: k.severity, io, initials, papers: types.slice(0, 3), files: files.length, lastActivity,
+    alert: db.alerts.some((a) => a.caseId === k.id && a.status === 'Open'), example: /^Example, no data/.test(k.description || ''),
+  };
+}
+
 export const lead = (k: Case) => k.members.find((m) => m.caseRole === 'Lead IO' && !m.removed)?.officerId || k.createdBy;
 
 export function applyPlaybookTo(k: Case, pbId: string, by: string) {
@@ -519,6 +574,7 @@ export const legal = {
     if (!hasRole(c, 'IO')) throw new ApiError(403, 'Only the investigating officer decides on out-of-scope rows.');
     if (!reason.trim()) throw new ApiError(400, 'Give a reason.');
     const rs = db.records.filter((r) => r.file_id === fileId && r.flags.includes('out_of_scope'));
+    touchData();
     for (const r of rs) { r.decisions = r.decisions.filter((d) => d.flag !== 'out_of_scope'); r.decisions.push({ flag: 'out_of_scope', choice, by: c.officer.id, at: now(), reason }); }
     getCase(caseId)!.datasetVersion++;
     audit({ officer: c.officer.id, caseId, route: 'C5', event: 'legal.rows.excluded', object: fileId, detail: `${rs.length} rows ${choice === 'exclude' ? 'excluded from analysis' : 'kept with justification'}: ${reason}` });

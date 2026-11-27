@@ -6,6 +6,7 @@ import { auth } from '../lib/api';
 import { bumpSession, useSession } from '../shells/session';
 import { initials } from './util';
 import { openPalette } from './CommandPalette';
+import { activeNav } from './navMap';
 import { t } from '../i18n';
 
 export function Logo({ size = 28 }: { size?: number }) {
@@ -20,7 +21,7 @@ export function Logo({ size = 28 }: { size?: number }) {
 
 function RailLink({ to, label, icon, active, badge }: { to: string; label: string; icon: ReactNode; active?: boolean; badge?: boolean }) {
   return (
-    <NavLink to={to} className={({ isActive }) => `railbtn plain ${active ?? isActive ? 'active' : ''}`} aria-label={label}>
+    <NavLink to={to} className={() => `railbtn plain ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} aria-label={label}>
       {icon}{badge && <span className="badge" aria-hidden />}<span className="tip" role="tooltip">{label}</span>
     </NavLink>
   );
@@ -37,20 +38,17 @@ export function Rail({ onTogglePanel, panelOpen, unread }: { onTogglePanel?: () 
   const roles = s?.roles || [];
   const p = loc.pathname;
   const caseId = p.match(/^\/cases\/(CR-[\d-]+)/)?.[1];
-  const homeActive = /^\/(dashboard|tasks|requisitions|supervision|records-check|playbooks|search|lookup)/.test(p);
-  const casesActive = /^\/cases/.test(p) && !/\/boards/.test(p);
-  const boardsActive = /^\/boards|\/cases\/[^/]+\/boards/.test(p);
-  const settingsActive = /^\/(account|admin|reference)/.test(p);
+  const railOn = activeNav(p, loc.search).rail;
   const canCase = roles.some((r) => r === 'IO' || r === 'SV');
   return (
     <nav className="rail" aria-label="Main" ref={ref}>
-      <Link to="/dashboard" className="logo plain" aria-label="TRINETRA home"><Logo /></Link>
+      <Link to="/home" className="logo plain" aria-label="TRINETRA home"><Logo /></Link>
       {onTogglePanel && <button className="railbtn" onClick={onTogglePanel} aria-label={panelOpen ? 'Hide section panel' : 'Show section panel'} aria-pressed={panelOpen}><PanelLeft size={18} strokeWidth={1.75} /><span className="tip">{panelOpen ? 'Hide panel' : 'Show panel'}</span></button>}
       <button className="railbtn" onClick={() => openPalette()} aria-label="Search (Ctrl K)"><Search size={18} strokeWidth={1.75} /><span className="tip">Search, Ctrl K</span></button>
-      <RailLink to="/dashboard" label="Home" icon={<Home size={18} strokeWidth={1.75} />} active={homeActive} />
-      {roles.some((r) => r !== 'AD') && <RailLink to="/cases" label={t('nav.cases')} icon={<FolderOpen size={18} strokeWidth={1.75} />} active={casesActive} />}
-      <RailLink to="/inbox" label={unread ? `Inbox, ${unread} unread` : 'Inbox'} icon={<Inbox size={18} strokeWidth={1.75} />} badge={unread > 0} />
-      {roles.some((r) => ['IO', 'AN', 'SV', 'RV'].includes(r)) && <RailLink to="/boards" label="Boards" icon={<LayoutGrid size={18} strokeWidth={1.75} />} active={boardsActive} />}
+      <RailLink to="/home" label="Home" icon={<Home size={18} strokeWidth={1.75} />} active={railOn === 'home'} />
+      {roles.some((r) => r !== 'AD') && <RailLink to="/cases" label={t('nav.cases')} icon={<FolderOpen size={18} strokeWidth={1.75} />} active={railOn === 'cases'} />}
+      <RailLink to="/inbox" label={unread ? `Inbox, ${unread} unread` : 'Inbox'} icon={<Inbox size={18} strokeWidth={1.75} />} badge={unread > 0} active={railOn === 'inbox'} />
+      {roles.some((r) => ['IO', 'AN', 'SV', 'RV'].includes(r)) && <RailLink to="/boards" label="Boards" icon={<LayoutGrid size={18} strokeWidth={1.75} />} active={railOn === 'boards'} />}
       <div className="sp" />
       {roles.some((r) => ['IO', 'AN', 'SV'].includes(r)) && (
         <div style={{ position: 'relative' }}>
@@ -65,8 +63,8 @@ export function Rail({ onTogglePanel, panelOpen, unread }: { onTogglePanel?: () 
           )}
         </div>
       )}
-      <NavLink to={roles.includes('AD') ? '/admin' : '/account/profile'} className={() => `railbtn gear plain ${settingsActive ? 'active' : ''}`} aria-label="Settings"><Settings size={18} strokeWidth={1.75} /><span className="tip">Settings</span></NavLink>
-      <RailLink to="/help" label="Help (F1)" icon={<HelpCircle size={18} strokeWidth={1.75} />} />
+      <NavLink to={roles.includes('AD') ? '/admin' : '/account/profile'} className={() => `railbtn gear plain ${railOn === 'settings' ? 'active' : ''}`} aria-current={railOn === 'settings' ? 'page' : undefined} aria-label="Settings"><Settings size={18} strokeWidth={1.75} /><span className="tip">Settings</span></NavLink>
+      <RailLink to="/help" label="Help (F1)" icon={<HelpCircle size={18} strokeWidth={1.75} />} active={railOn === 'help'} />
       {s && (
         <div style={{ position: 'relative' }}>
           <button className="railbtn" aria-haspopup="menu" aria-expanded={menu === 'me'} onClick={() => setMenu(menu === 'me' ? null : 'me')} aria-label={`Officer menu, ${s.officer.name}`}><span className="avatar">{initials(s.officer.name)}</span><span className="tip">{s.officer.name}</span></button>

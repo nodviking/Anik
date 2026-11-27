@@ -19,7 +19,7 @@ export default function ImeiLookup() {
           <Table rows={d.rows.filter((r) => r.visible)} rowKey={(r) => r.caseId + r.number} defaultSort={{ key: 'first', dir: 'asc' }} cols={[
             { key: 'case', label: 'Case', get: (r) => r.caseId, render: (r) => <Link to={`/cases/${r.caseId}/devices/${imei}`}><span className="mono">{r.caseId}</span> {r.title}</Link> },
             { key: 'number', label: 'Number', get: (r) => r.number, render: (r) => <span className="mono">{fmtMsisdn(r.number)}</span> }, { key: 'count', label: 'Records', num: true, get: (r) => r.count },
-            { key: 'first', label: 'First', get: (r) => r.first, render: (r) => <span className="mono small">{fmtDate(r.first)}</span> }, { key: 'last', label: 'Last', get: (r) => r.last, render: (r) => <span className="mono small">{fmtDate(r.last)}</span> },
+            { key: 'first', label: 'First', get: (r) => r.first, render: (r) => <span className="nowrap small">{fmtDate(r.first)}</span> }, { key: 'last', label: 'Last', get: (r) => r.last, render: (r) => <span className="nowrap small">{fmtDate(r.last)}</span> },
           ]} />
         </>
       );

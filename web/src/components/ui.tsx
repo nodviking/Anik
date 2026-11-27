@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { AlertCircle, ArrowDown, ArrowUp, X, Copy, Check, MoreHorizontal } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, X, Copy, Check, MoreHorizontal, ArrowLeft } from 'lucide-react';
 import { ApiError, me } from '../lib/api';
 import { fmtInt } from '../lib/format';
 import { t } from '../i18n';
@@ -22,12 +22,12 @@ export function LinkButton({ to, kind = 'secondary', small, icon, children }: { 
 
 // ---------- Page head and tabs ----------
 /** Page header: eyebrow, huge title ending in an orange full stop, one line of grey copy (at most 90 characters). */
-export function PageHead({ title, sub, actions, children, eyebrow, how, compact }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode; eyebrow?: ReactNode; how?: () => void; compact?: boolean }) {
+export function PageHead({ title, sub, actions, children, eyebrow, how, compact, back }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode; eyebrow?: ReactNode; how?: () => void; compact?: boolean; back?: { to: string; label: string } }) {
   useEffect(() => { if (typeof title === 'string') document.title = `${title} · TRINETRA`; }, [title]);
   const shown = typeof title === 'string' ? <>{title.replace(/[.]$/, '')}<span className="stop">.</span></> : title;
   return (
     <header className={`pagehead enter ${compact ? 'compact' : ''}`}>
-      <div className="grow">{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h1>{shown}</h1>{(sub || how) && <div className="sub">{sub}{how && <button className="how" onClick={how}>How this works</button>}</div>}{children}</div>
+      <div className="grow">{back && <Link to={back.to} className="backlink plain" style={{ marginLeft: -8, marginBottom: 8 }}><ArrowLeft size={16} aria-hidden="true" />{back.label}</Link>}{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h1>{shown}</h1>{(sub || how) && <div className="sub">{sub}{how && <button className="how" onClick={how}>How this works</button>}</div>}{children}</div>
       {actions && <div className="actions">{actions}</div>}
     </header>
   );
@@ -237,12 +237,13 @@ export function Stepper({ steps, current, onGo, maxReached }: { steps: string[];
 }
 
 // ---------- Toast ----------
-const ToastCtx = createContext<(msg: ReactNode) => void>(() => {});
+/** A short message at the bottom. With undo, it carries an Undo button and stays for 8 seconds. */
+const ToastCtx = createContext<(msg: ReactNode, undo?: () => void) => void>(() => {});
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [m, setM] = useState<ReactNode>(null);
+  const [m, setM] = useState<{ x: ReactNode; undo?: () => void } | null>(null);
   const tid = useRef(0);
-  const show = useCallback((x: ReactNode) => { setM(x); clearTimeout(tid.current); tid.current = window.setTimeout(() => setM(null), 4000); }, []);
-  return <ToastCtx.Provider value={show}>{children}{m && <div className="toast" role="status">{m}</div>}</ToastCtx.Provider>;
+  const show = useCallback((x: ReactNode, undo?: () => void) => { setM({ x, undo }); clearTimeout(tid.current); tid.current = window.setTimeout(() => setM(null), undo ? 8000 : 4000); }, []);
+  return <ToastCtx.Provider value={show}>{children}{m && <div className="toast" role="status">{m.x}{m.undo && <button type="button" style={{ marginLeft: 14 }} onClick={() => { m.undo!(); setM(null); }}>Undo</button>}</div>}</ToastCtx.Provider>;
 }
 export const useToast = () => useContext(ToastCtx);
 
@@ -276,7 +277,7 @@ export function Table<T>({ rows, cols, rowKey, onRow, selected, defaultSort, sor
         <thead><tr>{cols.map((c) => {
           const on = sort.key === c.key;
           return <th key={c.key} className={c.num ? 'num' : ''} style={{ width: c.width }} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-            <button onClick={() => setSort(c.key)}>{c.label}{on && <span className="sorted"> (sorted) {sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}</span>}</button>
+            <button onClick={() => setSort(c.key)} aria-label={c.label || 'Actions'}>{c.label || <span className="sr-only">Actions</span>}{on && <span className="sorted"> (sorted) {sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}</span>}</button>
           </th>;
         })}</tr></thead>
         <tbody>

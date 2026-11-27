@@ -36,7 +36,7 @@ export default function CaseTasks() {
             { key: 'tick', label: 'Done', get: (t) => (t.done ? 1 : 0), render: (t) => <input type="checkbox" checked={!!t.done} disabled={!!t.done || t.assignee !== s?.officer.id} aria-label={`Complete ${t.title}`} onClick={(e) => e.stopPropagation()} onChange={() => setDone(t)} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />, width: 60 },
             { key: 'title', label: 'Task', get: (t) => t.title, render: (t) => <><div>{t.title}</div>{t.done?.outcome && <div className="small muted">Outcome: {t.done.outcome}</div>}</> },
             { key: 'assignee', label: 'Assignee', get: (t) => officerName(t.assignee) },
-            { key: 'due', label: 'Due', get: (t) => t.due, render: (t) => <span className="mono">{fmtDate(t.due)}{!t.done && t.due < nowIst() && <strong> overdue</strong>}</span> },
+            { key: 'due', label: 'Due', get: (t) => t.due, render: (t) => <span className="nowrap">{fmtDate(t.due)}{!t.done && t.due < nowIst() && <strong> overdue</strong>}</span> },
             { key: 'source', label: 'Source', get: (t) => t.source },
             { key: 'act', label: 'Action', get: () => '', render: (t) => !t.done && (t.assignee === s?.officer.id || t.createdBy === s?.officer.id || s?.roles.includes('SV')) ? <Button small kind="text" onClick={(e) => { e.stopPropagation(); setDue(t); }}>Change due date</Button> : null },
           ]} />

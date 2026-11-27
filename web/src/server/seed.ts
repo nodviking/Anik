@@ -129,7 +129,6 @@ export async function seed() {
   void a2;
 
   // Findings F-01 to F-07
-  const recs = A.caseRecords(K);
   const finding = (id: string, statement: string, cites: Citation[], author: string, when: number, origin: Finding['origin'], status: Finding['status'] = 'Unverified', verifier?: string) => {
     at(when);
     const f: Finding = { id, caseId: K, statement, citations: cites, status, author, createdAt: T, origin, versions: [], datasetVersion: db.cases.find((c) => c.id === K)!.datasetVersion };
@@ -153,7 +152,7 @@ export async function seed() {
   const colo = A.colocation(K, { pair: ['A', 'B'], gap: 45 }).find((o) => o.cell === 'JP-RJP-0117')!;
   finding('F-06', `On 14-10-2026, B (23:51) and A (23:58) were served by the same tower, Raja Park JP-RJP-0117, within 7 minutes. Tower shows approximate coverage area, not an exact position.`, citeRecs([colo.a, colo.b].sort((x, y) => x.start_ts - y.start_ts)), RV, ist(2026, 11, 18, 11, 0), { kind: 'analysis', ref: `/cases/${K}/analysis/colocation?pair=AB&gap=45`, label: 'Co-location (colocation v1.1), A and B, gap 45 min' }, 'Verified', 'RJ-CYB-1102');
   const f7 = finding('F-07', a1.lead, a1.citations, CH, ist(2026, 11, 18, 16, 52), { kind: 'assistant', ref: `/cases/${K}/assistant/T-0021/answers/1`, label: 'Assistant answer T-0021/1, tool common_contacts' });
-  db.counters['F'] = 8;
+  db.counters['F'] = Math.max(...db.files.map((f) => parseInt(f.id.slice(2), 10)));
   findingCounterFix();
   at(ist(2026, 11, 25, 17, 30));
   f7.requestedVerifier = RV;

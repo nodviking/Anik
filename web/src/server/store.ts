@@ -1,5 +1,5 @@
 // In-memory unit server state. Nothing here is written to browser storage.
-import type { Alert, CaseDocument,
+import type { WidgetSlot, Alert, CaseDocument, DeviceCert,
   Officer, Unit, Case, Authority, EvidenceFile, CallRecord, IpdrSession, Tower, Subject, Finding, Board, Thread, Report, Note, Task, SavedView,
   Notification, Requisition, RecordsCheckPerson, RecordsCheck, Playbook, OperatorFormat, IpRange, ServiceNumber, AuditEvent, CaseLink, Job,
   RetentionRequest, Backup, VerifyRun, Recent, SessionInfo, NumberOfInterest, Thresholds, Preferences, AccessRequest, CertificateDraft,
@@ -26,7 +26,7 @@ export interface DB {
   versions: DatasetVersion[]; accessRequests: AccessRequest[]; certificates: CertificateDraft[]; counters: Record<string, number>; aiEval?: { at: number; by: string; en: number; hi: number; refusals: number; total: number };
   patternDismissed: { caseId: string; id: string; by: string; at: number; reason: string }[]; deviceRegistrations: string[]; maintenance?: { start: number; end: number; note: string };
   adminLocked?: boolean; flaggedAnswers: { caseId: string; thread: string; n: number; by: string; at: number; text: string }[]; messages: { id: string; from: string; to: string; at: number; subject: string; body: string }[];
-  documents: CaseDocument[]; alerts: Alert[]; leadsDismissed: { caseId: string; id: string; by: string; at: number; reason: string }[];
+  collections: { id: string; name: string; by: string; unitId: string; caseIds: string[] }[]; analyseLayouts: Record<string, WidgetSlot[]>; homeLayouts: Record<string, WidgetSlot[]>; devices: DeviceCert[]; documents: CaseDocument[]; alerts: Alert[]; leadsDismissed: { caseId: string; id: string; by: string; at: number; reason: string }[];
 }
 
 const P = 'Trinetra@2026';
@@ -251,16 +251,41 @@ export function createDb(): DB {
   return {
     officers, units, cases, authorities, files: [], records: [], sessions: [], towers: [], subjects: [], numbersOfInterest: [], findings: [], boards: [], threads: [],
     reports: [], notes: [], tasks: [], views: [], notifications: [], requisitions: [], persons, checks: [], playbooks, formats, ipRanges, serviceNumbers, audit: [],
-    links: [], jobs: [], retention: [], backups: [], verifyRuns: [], recents: [], sessionsLog: [], versions: [], accessRequests: [], certificates: [], documents: [], alerts: [], leadsDismissed: [],
+    links: [], jobs: [], retention: [], backups: [], verifyRuns: [], recents: [], sessionsLog: [], versions: [], accessRequests: [], certificates: [], collections: [], analyseLayouts: {}, homeLayouts: {}, devices: [
+      { id: 'STN-JPR-DESK-04', serial: '1001', fingerprint: 'SHA256:7c41b2e09a', issuedAt: ist(2026, 6, 1), expiresAt: ist(2027, 6, 1), status: 'Valid', by: 'RJ-CYB-2690' },
+      { id: 'STN-JPR-DESK-07', serial: '1002', fingerprint: 'SHA256:1f9a03cd44', issuedAt: ist(2026, 6, 1), expiresAt: ist(2027, 6, 1), status: 'Valid', by: 'RJ-CYB-2690' },
+      { id: 'STN-JPR-DESK-09', serial: '1003', fingerprint: 'SHA256:b28e61f0a7', issuedAt: ist(2026, 6, 1), expiresAt: ist(2027, 6, 1), status: 'Revoked', revokedAt: ist(2026, 10, 2), reason: 'Computer sent for repair outside the unit', by: 'RJ-CYB-2690' },
+    ], documents: [], alerts: [], leadsDismissed: [],
     counters: {}, patternDismissed: [], deviceRegistrations: ['STN-JPR-DESK-04', 'STN-JPR-DESK-07'], flaggedAnswers: [], messages: [],
   };
 }
 
 export const db: DB = createDb();
 
+/** Data epoch: bumped on every change to records, decisions or file status, so cached analyses know to recompute. */
+export const touchData = () => { db.counters['EPOCH'] = (db.counters['EPOCH'] || 0) + 1; };
+const cache = new Map<string, unknown>();
+/** Caches an analysis result until the case's data changes. The key must name the analysis and its parameters. */
+export function cached<T>(caseId: string, key: string, f: () => T): T {
+  const k = db.cases.find((c) => c.id === caseId);
+  const full = `${caseId}|${k?.datasetVersion}|${db.counters['EPOCH'] || 0}|${db.records.length}|${db.sessions.length}|${db.subjects.length}|${key}`;
+  if (cache.has(full)) return cache.get(full) as T;
+  if (cache.size > 400) cache.clear();
+  const v = f(); cache.set(full, v); return v;
+}
+
+/** True when any collection already holds a row with this id (seeded rows set ids by hand). */
+function idTaken(id: string): boolean {
+  for (const v of Object.values(db)) {
+    if (!Array.isArray(v) || !v.length || typeof v[0] !== 'object' || v[0] === null || !('id' in v[0])) continue;
+    if ((v as { id?: string }[]).some((x) => x.id === id)) return true;
+  }
+  return false;
+}
 export function nextId(prefix: string, width = 2): string {
-  db.counters[prefix] = (db.counters[prefix] || 0) + 1;
-  return `${prefix}-${String(db.counters[prefix]).padStart(width, '0')}`;
+  let id: string;
+  do { db.counters[prefix] = (db.counters[prefix] || 0) + 1; id = `${prefix}-${String(db.counters[prefix]).padStart(width, '0')}`; } while (idTaken(id));
+  return id;
 }
 
 export const officerName = (id?: string) => (id ? db.officers.find((o) => o.id === id)?.name || id : '');

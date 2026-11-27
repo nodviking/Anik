@@ -14,13 +14,6 @@ import type { CaseRole, Member } from '../server/types';
 
 const STEPS = ['Case details', 'Legal authority', 'Team', 'Playbook', 'Severity'];
 const HEADS = ['Online financial fraud', 'Extortion', 'Sextortion', 'Identity theft', 'Other'];
-const HELP: Record<number, [string, string][]> = {
-  1: [['Title', 'A short name officers will recognise, for example "Online investment fraud, Jaipur". It appears on every page header and export.'], ['Crime head', 'Follows the state classification.'], ['Complainant reference', 'The complaint number only. Victim personal data is not needed. SOP 4.2.']],
-  2: [['Requisition reference and date', 'Printed on every export and certificate draft. SOP 6.1 requires the authority to be recorded before any file is received.'], ['Scope', 'Numbers, period and record types. The assistant warns when a question goes outside the scope.'], ['Purpose confirmation', 'Recorded with your name and time.']],
-  3: [['Team', 'Being in the same unit does not give access to a case. Add only officers who need to know.']],
-  5: [['Severity', 'Suggested from the facts you enter, with reasons. You choose the level.']],
-  4: [['Playbook', 'Adds standard tasks, prepared questions and thresholds. You can apply one later from Playbooks.']],
-};
 
 export default function NewCase() {
   const [sp, setSp] = useSearchParams();

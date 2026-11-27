@@ -1,6 +1,7 @@
 // D2 Add evidence files: hashed in the browser during upload and again on the server.
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { takeFiles } from '../lib/handoff';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, Upload } from 'lucide-react';
 import { evidence, ApiError } from '../lib/api';
@@ -20,7 +21,7 @@ export default function AddEvidence() {
   const qc = useQueryClient();
   const [items, setItems] = useState<Item[]>([]);
   const [over, setOver] = useState(false);
-  const [prov, setProv] = useState({ authorityId: '', sender: 'Operator X nodal officer', receivedOn: toInputDate(nowIst()), medium: 'Official email (nodal officer)' });
+  const [prov, setProv] = useState({ authorityId: '', sender: 'Airtel nodal officer', receivedOn: toInputDate(nowIst()), medium: 'Official email (nodal officer)' });
   const [zipPw, setZipPw] = useState<File | null>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (q.data?.auth[0] && !prov.authorityId) setProv((p) => ({ ...p, authorityId: q.data!.auth[0].id })); }, [q.data, prov.authorityId]);
@@ -38,6 +39,9 @@ export default function AddEvidence() {
       update(file, { bytes, hash, progress: 100, state: 'ready', type, operator });
     }
   };
+  // Files dropped on this case's folder on the Cases page.
+  const took = useRef(false);
+  useEffect(() => { if (took.current || !q.data) return; took.current = true; const fl = takeFiles(caseId); if (fl.length) add(fl); }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const update = (f: File, patch: Partial<Item>) => setItems((x) => x.map((i) => (i.file === f ? { ...i, ...patch } : i)));
   const upload = async () => {
     for (const it of items.filter((i) => i.state === 'ready' || (i.state === 'duplicate' && i.dupReason))) {

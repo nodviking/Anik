@@ -1,85 +1,126 @@
 // App shell in the StoreEnv layout: icon rail, section panel and content block on a grey page.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   CalendarCheck, ListChecks, FileText, Eye, Settings2, FolderOpen, User, FolderCheck, Archive, ClipboardList, LayoutGrid, FileStack, Table2, MessageSquare, BarChart3, Map, CheckSquare,
-  MoreHorizontal, Shield, SlidersHorizontal, Users, KeyRound, Building2, RadioTower, FileCog, Hash, Trash2, ScrollText, ShieldCheck, ServerCog, HardDrive, Cpu, HelpCircle, Keyboard, MapPin, UserSearch, BookOpen, Inbox, Search, MonitorSmartphone,
+  MoreHorizontal, Shield, SlidersHorizontal, PanelLeftClose, Plus, Users, KeyRound, Building2, RadioTower, FileCog, Hash, Trash2, ScrollText, ShieldCheck, ServerCog, HardDrive, Cpu, HelpCircle, Keyboard, MapPin, UserSearch, BookOpen, Inbox, Search, MonitorSmartphone,
 } from 'lucide-react';
-import { assistant, cases, officerName } from '../lib/api';
+import { cases, officerName } from '../lib/api';
+import { db } from '../server/store';
 import { t, useLang, type Key } from '../i18n';
 import { useSession } from './session';
 import { Banner } from '../components/ui';
 import { Rail, Logo } from '../shell/Rail';
 import { Bell, useUnread } from '../shell/Bell';
-import { CommandPalette } from '../shell/CommandPalette';
+import { CommandPalette, openPalette } from '../shell/CommandPalette';
+import { AccentLab } from '../shell/AccentLab';
 import { NotesDrawer } from '../shell/NotesDrawer';
 import { panelPref, setPanelPref } from '../shell/util';
+import { activeNav } from '../shell/navMap';
 import type { Role } from '../server/types';
 
 const HELP: [RegExp, string][] = [[/\/mapping/, 'map-operator-columns'], [/\/quality/, 'read-quality-report'], [/\/assistant/, 'ask-the-assistant'], [/\/boards/, 'build-a-board'], [/\/findings/, 'verify-a-finding'], [/\/location/, 'how-location-works'], [/\/upload/, 'add-evidence-files'], [/\/reports/, 'write-a-report'], [/\/common/, 'find-common-numbers'], [/\/cgnat/, 'resolve-a-login']];
 export function helpFor(path: string) { const m = HELP.find(([re]) => re.test(path)); return m ? `/help/${m[1]}` : '/help'; }
 
 // ---------- Section panel parts ----------
-interface Row { to: string; label: string; icon: ReactNode; roles?: Role[]; end?: boolean; count?: number; active?: (p: string, sp: URLSearchParams) => boolean }
+interface Row { to: string; label: string; icon: ReactNode; roles?: Role[]; end?: boolean; count?: number }
 function Rows({ rows, roles }: { rows: Row[]; roles: Role[] }) {
   const loc = useLocation();
-  const [sp] = useSearchParams();
-  return <>{rows.filter((r) => !r.roles || r.roles.some((x) => roles.includes(x))).map((r) => (
-    <NavLink key={r.to + r.label} to={r.to} end={r.end} className={({ isActive }) => `navrow plain ${(r.active ? r.active(loc.pathname, sp) : isActive) ? 'active' : ''}`}>
-      {r.icon}<span className="grow">{r.label}</span>{r.count != null && <span className="count">{r.count}</span>}
-    </NavLink>
-  ))}</>;
+  const cur = activeNav(loc.pathname, loc.search).panel;
+  return <>{rows.filter((r) => !r.roles || r.roles.some((x) => roles.includes(x))).map((r) => {
+    const on = r.to === cur;
+    return (
+      <Link key={r.to + r.label} to={r.to} className={`navrow plain ${on ? 'active' : ''}`} aria-current={on ? 'page' : undefined}>
+        {r.icon}<span className="grow">{r.label}</span>{r.count != null && <span className="count">{r.count}</span>}
+      </Link>
+    );
+  })}</>;
 }
 const Group = ({ children }: { children: ReactNode }) => <div className="sp-group">{children}</div>;
 const I = (C: typeof User) => <C size={18} strokeWidth={1.75} />;
+
+/** StoreEnv sidebar header on pages outside a case: the eye mark, the product name, and the collapse control. */
+function ProductHead() {
+  return (
+    <div className="sp-product">
+      <Link to="/home" className="plain sp-brand" aria-label="TRINETRA home"><Logo size={26} /><span>Trinetra</span></Link>
+      <button type="button" className="iconbtn" aria-label="Hide panel" title="Hide panel ([)" onClick={() => window.dispatchEvent(new Event('trinetra:toggle-panel'))}><PanelLeftClose size={18} strokeWidth={1.75} /></button>
+    </div>
+  );
+}
+/** The sidebar search field with its key hint; opens the command palette. */
+function SideSearch() {
+  const mac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
+  return <button type="button" className="sp-search" onClick={() => openPalette()} aria-label="Search, jump to a case, number or page"><Search size={16} strokeWidth={1.75} aria-hidden="true" /><span>Search</span><kbd>{mac ? '⌘K' : 'Ctrl K'}</kbd></button>;
+}
+/** The officer block in the sidebar footer: initials, name, and the device status. */
+function OfficerBlock() {
+  const s = useSession();
+  if (!s) return null;
+  const ini = s.officer.name.replace(/^(Insp|SI|HC|ACP|DSP|Sh|Dr)\.?\s+/, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  return (
+    <Link to="/security" className="plain sp-officer" aria-label={`${s.officer.name}, device verified. Open Security`}>
+      <span className="avatar">{ini}</span>
+      <span className="grow"><span className="nm">{s.officer.name}</span><span className="st"><ShieldCheck size={13} aria-hidden="true" /> Device verified</span></span>
+    </Link>
+  );
+}
+function SideFoot({ newCase }: { newCase?: boolean }) {
+  const s = useSession();
+  const can = newCase && s?.roles.some((r) => r === 'IO' || r === 'SV');
+  return <div className="sp-foot2">{can && <Link to="/cases/new" className="btn primary plain sp-new"><Plus size={16} aria-hidden="true" />New case</Link>}<OfficerBlock /></div>;
+}
 
 function PanelHead({ title, sub, menu }: { title: ReactNode; sub?: ReactNode; menu?: ReactNode }) {
   return <><div className="sp-title"><h2>{title}</h2>{menu}</div>{sub && <div className="sp-sub">{sub}</div>}</>;
 }
 
 function HomePanel() {
+  useLang();
   const s = useSession();
   const roles = s?.roles || [];
   return (
     <>
-      <PanelHead title="Home" sub={s?.officer.name} />
+      <ProductHead />
+      <SideSearch />
       <nav aria-label="Home">
         <Rows roles={roles} rows={[
-          { to: '/dashboard', label: 'Today', icon: I(CalendarCheck) },
+          { to: '/home', label: t('nav.today'), icon: I(CalendarCheck) },
           { to: '/inbox', label: t('nav.inbox'), icon: I(Inbox) },
           { to: '/tasks', label: t('nav.tasks'), icon: I(ListChecks) },
           { to: '/requisitions', label: t('nav.requisitions'), icon: I(FileText), roles: ['IO', 'SV', 'AU'] },
           { to: '/supervision', label: t('nav.supervision'), icon: I(Eye), roles: ['SV'] },
           { to: '/admin', label: t('nav.admin'), icon: I(Settings2), roles: ['AD'], end: true },
         ]} />
-        <Group>Tools</Group>
+        <Group>{t('nav.tools')}</Group>
         <Rows roles={roles} rows={[
           { to: '/search', label: 'Search results', icon: I(Search) },
           { to: '/records-check', label: t('nav.recordsCheck'), icon: I(UserSearch), roles: ['IO', 'SV', 'AU'] },
           { to: '/playbooks', label: t('nav.playbooks'), icon: I(BookOpen) },
         ]} />
       </nav>
+      <SideFoot newCase />
     </>
   );
 }
 
 function CasesPanel() {
+  useLang();
   const s = useSession();
   const q = useQuery({ queryKey: ['case-counts', s?.officer.id], queryFn: () => cases.counts(), enabled: !!s });
   const c = q.data;
-  const f = (p: string, sp: URLSearchParams, k: string) => p === '/cases' && (sp.get('f') || 'all') === k;
   return (
     <>
       <PanelHead title={t('nav.cases')} sub="Unit cases" />
       <nav aria-label="Case filters">
         <Rows roles={s?.roles || []} rows={[
-          { to: '/cases', label: 'All cases', icon: I(FolderOpen), count: c?.all, active: (p, sp) => f(p, sp, 'all') },
-          { to: '/cases?f=mine', label: 'Mine', icon: I(User), count: c?.mine, active: (p, sp) => f(p, sp, 'mine') },
-          { to: '/cases?f=review', label: 'Under review', icon: I(FolderCheck), count: c?.review, active: (p, sp) => f(p, sp, 'review') },
-          { to: '/cases?f=closed', label: 'Closed', icon: I(Archive), count: c?.closed, active: (p, sp) => f(p, sp, 'closed') },
+          { to: '/cases', label: t('nav.allCases'), icon: I(FolderOpen), count: c?.all },
+          { to: '/cases?f=mine', label: t('nav.mine'), icon: I(User), count: c?.mine },
+          { to: '/cases?f=review', label: t('nav.review'), icon: I(FolderCheck), count: c?.review },
+          { to: '/cases?f=closed', label: t('nav.closed'), icon: I(Archive), count: c?.closed },
         ]} />
-        {s?.roles.some((r) => r === 'IO' || r === 'SV') && <><Group>Start</Group><Rows roles={s.roles} rows={[{ to: '/cases/new', label: 'New case', icon: I(ClipboardList) }]} /></>}
+        {s?.roles.some((r) => r === 'IO' || r === 'SV') && <><Group>Start</Group><Rows roles={s.roles} rows={[{ to: '/cases/new', label: t('nav.newCase'), icon: I(ClipboardList) }]} /></>}
       </nav>
     </>
   );
@@ -124,23 +165,22 @@ function CasePanel({ caseId }: { caseId: string }) {
         }
       />
       <nav aria-label="Case">
-        <Group>Case</Group>
+        <Group>{t('nav.grpCase')}</Group>
         <Rows roles={roles} rows={[
           { to: b, label: t('nav.overview'), icon: I(LayoutGrid), end: true },
           { to: `${b}/evidence`, label: t('nav.evidence'), icon: I(FileStack) },
-          { to: `${b}/records`, label: t('nav.records'), icon: I(Table2), roles: IASR, active: (x) => /\/(records|subjects|numbers|devices)/.test(x) },
+          { to: `${b}/records`, label: t('nav.records'), icon: I(Table2), roles: IASR },
         ]} />
         {roles.some((r) => IASR.includes(r)) && <>
-          <Group>Investigate</Group>
+          <Group>{t('nav.grpInvestigate')}</Group>
           <Rows roles={roles} rows={[
-            { to: `${b}/assistant`, label: 'Ask', icon: I(MessageSquare), end: true, active: (x) => /\/assistant/.test(x) },
-            { to: `${b}/analysis`, label: 'Analyse', icon: I(BarChart3), active: (x) => (/\/analysis/.test(x) && !/\/analysis\/location/.test(x)) || /\/network/.test(x) },
-            { to: `${b}/analysis/location`, label: 'Map', icon: I(Map) },
-            { to: `${b}/boards`, label: 'Board', icon: I(LayoutGrid) },
+            { to: `${b}/assistant`, label: t('nav.ask'), icon: I(MessageSquare), end: true },
+            { to: `${b}/analysis`, label: t('nav.analyse'), icon: I(BarChart3) },
+            { to: `${b}/analysis/location`, label: t('nav.map'), icon: I(Map) },
+            { to: `${b}/boards`, label: t('nav.board'), icon: I(LayoutGrid) },
           ]} />
-          {/\/assistant/.test(p) && <Threads caseId={caseId} />}
-          <Group>Outcome</Group>
-          <Rows roles={roles} rows={[{ to: `${b}/findings`, label: 'Findings and reports', icon: I(CheckSquare), active: (x) => /\/(findings|reports|storyboard|section63)/.test(x) }]} />
+          <Group>{t('nav.grpOutcome')}</Group>
+          <Rows roles={roles} rows={[{ to: `${b}/findings`, label: t('nav.outcome'), icon: I(CheckSquare) }]} />
         </>}
       </nav>
       {c && <div className="sp-foot">IO {officerName(q.data!.lead)}<br />{c.status}{p.includes('/notes') ? '' : <> · <span className="kbd">N</span> notes</>}</div>}
@@ -148,27 +188,24 @@ function CasePanel({ caseId }: { caseId: string }) {
   );
 }
 
-function Threads({ caseId }: { caseId: string }) {
-  const q = useQuery({ queryKey: [caseId, 'threads-panel'], queryFn: () => assistant.threads(caseId) });
-  const loc = useLocation();
-  if (!q.data?.length) return null;
-  return <div style={{ margin: '2px 0 4px 30px' }} aria-label="Earlier conversations">{q.data.map((t) => <Link key={t.id} to={`/cases/${caseId}/assistant/${t.id}`} className="plain small trunc" style={{ display: 'block', padding: '5px 10px', borderRadius: 10, color: loc.pathname.includes(t.id) ? 'var(--ink)' : 'var(--ink-2)', fontWeight: loc.pathname.includes(t.id) ? 600 : 400 }} title={t.title}>{t.title}</Link>)}</div>;
-}
 
 function SettingsPanel() {
+  useLang();
   const s = useSession();
   const roles = s?.roles || [];
   return (
     <>
+      <ProductHead />
+      <SideSearch />
       <PanelHead title="Settings" sub="Your account" />
       <nav aria-label="Settings">
-        <Group>Account</Group>
+        <Group>{t('nav.account')}</Group>
         <Rows roles={roles} rows={[
           { to: '/account/profile', label: t('nav.profile'), icon: I(User) },
           { to: '/account/security', label: t('nav.security'), icon: I(Shield) },
           { to: '/account/preferences', label: t('nav.preferences'), icon: I(SlidersHorizontal) },
         ]} />
-        {roles.some((r) => r === 'AD' || r === 'AU' || r === 'SV') && <Group>Unit</Group>}
+        {roles.some((r) => r === 'AD' || r === 'AU' || r === 'SV') && <Group>{t('nav.unit')}</Group>}
         <Rows roles={roles} rows={[
           { to: '/admin', label: 'Unit overview', icon: I(Settings2), roles: ['AD'], end: true },
           { to: '/admin/users', label: 'Users', icon: I(Users), roles: ['AD'] },
@@ -183,7 +220,7 @@ function SettingsPanel() {
           { to: '/admin/audit/verify', label: 'Audit verification', icon: I(ShieldCheck), roles: ['AD', 'AU'] },
           { to: '/admin/system', label: 'System health', icon: I(ServerCog), roles: ['AD'] },
           { to: '/admin/backups', label: 'Backups', icon: I(HardDrive), roles: ['AD'] },
-          { to: '/admin/system?tab=ai', label: 'AI service', icon: I(Cpu), roles: ['AD'], active: (p, sp) => p === '/admin/system' && sp.get('tab') === 'ai' },
+          { to: '/admin/system?tab=ai', label: 'AI service', icon: I(Cpu), roles: ['AD'] },
         ]} />
         {roles.some((r) => r === 'IO' || r === 'AN') && <><Group>Reference</Group><Rows roles={roles} rows={[
           { to: '/reference/towers', label: 'Cell towers', icon: I(RadioTower) },
@@ -199,6 +236,8 @@ function HelpPanel() {
   const s = useSession();
   return (
     <>
+      <ProductHead />
+      <SideSearch />
       <PanelHead title={t('nav.help')} sub="How TRINETRA works" />
       <nav aria-label="Help">
         <Rows roles={s?.roles || []} rows={[
@@ -215,6 +254,9 @@ function BoardsPanel() {
   const s = useSession();
   return <><PanelHead title="Boards" sub="All boards across your cases" /><nav><Rows roles={s?.roles || []} rows={[{ to: '/boards', label: 'All boards', icon: I(LayoutGrid), end: true }]} /></nav></>;
 }
+
+/** Pages whose section panel would only repeat filters already on the page: rail and content only, like StoreEnv Projects. */
+export const noPanel = (path: string) => /^\/cases\/?$/.test(path) || /^\/boards\/?$/.test(path) || /^\/inbox(\/|$)/.test(path);
 
 function panelFor(path: string): ReactNode {
   const m = path.match(/^\/cases\/(CR-[\d-]+)/);
@@ -235,14 +277,21 @@ export function Frame({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(() => panelPref(officer));
   const [narrowOpen, setNarrowOpen] = useState(false);
   useEffect(() => setNarrowOpen(false), [loc.pathname]);
-  const toggle = () => { if (window.innerWidth <= 1100) { setNarrowOpen(!narrowOpen); return; } setOpen(!open); setPanelPref(officer, !open); };
+  const [peek, setPeek] = useState(false);
+  const toggle = () => { if (window.innerWidth <= 1100) { setNarrowOpen(!narrowOpen); return; } const next = !open; setOpen(next); setPanelPref(officer, next); setPeek(false); };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { const el = e.target as HTMLElement; if (e.key === '[' && !e.ctrlKey && !e.metaKey && !(el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.tagName === 'SELECT' || el?.isContentEditable)) { e.preventDefault(); toggle(); } };
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
+  });
+  useEffect(() => setPeek(false), [loc.pathname]);
+  useEffect(() => { const h = () => toggle(); window.addEventListener('trinetra:toggle-panel', h); return () => window.removeEventListener('trinetra:toggle-panel', h); });
   const caseId = loc.pathname.match(/^\/cases\/(CR-[\d-]+)/)?.[1];
   return (
     <>
       <a href="#main" className="sr-only">Skip to content</a>
-      <div className={`app ${open ? '' : 'collapsed'} ${narrowOpen ? 'panel-open' : ''}`}>
-        <Rail onTogglePanel={toggle} panelOpen={open} unread={unread} />
-        <aside className="secpanel" aria-label="Section">{panelFor(loc.pathname)}</aside>
+      <div className={`app ${noPanel(loc.pathname) ? 'nopanel' : ''} ${open ? '' : 'collapsed'} ${narrowOpen ? 'panel-open' : ''} ${peek && !open ? 'peek' : ''}`}>
+        <div onMouseEnter={() => !open && setPeek(true)} style={{ display: 'contents' }}><Rail onTogglePanel={toggle} panelOpen={open} unread={unread} /></div>
+        {!noPanel(loc.pathname) && <aside className="secpanel" aria-label="Section" onMouseLeave={() => setPeek(false)} aria-hidden={!open && !peek ? true : undefined}>{panelFor(loc.pathname)}</aside>}
         <div className="content" id="main">
           <div className="bell"><Bell /></div>
           <OfflineBar />
@@ -250,6 +299,7 @@ export function Frame({ children }: { children: ReactNode }) {
         </div>
       </div>
       <CommandPalette />
+      <AccentLab />
       {caseId && <NotesDrawer caseId={caseId} />}
     </>
   );
@@ -298,8 +348,11 @@ export function LegalNotice() {
   return <p className="under">Authorised use only. Every action is recorded.</p>;
 }
 export function DeviceLine() {
-  return <span className="device"><span className="dot" />This computer: <span className="mono">STN-JPR-DESK-04</span>, certificate valid</span>;
+  const d = devicesRegistry().find((x) => x.id === 'STN-JPR-DESK-04');
+  const ok = d?.status !== 'Revoked';
+  return <span className="device"><span className="dot" style={ok ? undefined : { background: 'var(--danger)' }} />This computer: <span className="mono">STN-JPR-DESK-04</span>, {ok ? 'certificate valid' : 'certificate revoked'}</span>;
 }
+const devicesRegistry = () => db.devices;
 export function SystemLayout({ children }: { children: ReactNode }) {
   return <div className="system-page"><div className="box enter">{children}</div></div>;
 }

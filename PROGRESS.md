@@ -2,6 +2,49 @@
 
 Newest first. One line per commit: time, hash, summary.
 
+- 2026-11-27 18:38 8bf2d81 fix(a11y, ask): axe clean; answers chosen by the model hold up
+- 2026-11-27 17:53 b4fa8fd feat(board): Undo in the toast for removals, tidy and placing
+- 2026-11-27 17:47 ae83f7d feat(experience): back links on detail pages; re-level Overview and Evidence
+- 2026-11-27 17:45 a4227c1 fix(experience): demo case content and pages found by the full route sweep
+- 2026-11-27 17:31 02f9375 feat(board): evidence images, item tray, link types, tidy layouts, focus mode
+- 2026-11-27 17:00 15f9b96 feat(ai): Ask on the local Ollama model, warmed on open; make dev and make ai
+- 2026-11-27 16:38 c835b68 perf(analyse): board and tool pages open in under a second
+- 2026-11-27 16:35 ef03876 feat(network): who links the subjects, matrix, and a layered board
+- 2026-11-27 14:48 20b3b78 feat(map): offline Protomaps basemap through an in-house PMTiles reader
+- 2026-11-27 14:20 216f6d3 feat(ask): answers in three levels
+- 2026-11-27 14:11 d86b47d feat(home, cases): Home on the widget board; cases as folders with a Library panel
+- 2026-11-27 12:24 8017f3e chore(lint): main passes eslint again
+- 2026-11-27 12:23 eaf2192 feat(analyse): customisable widget board replaces the third navigation column
+- 2026-11-27 12:11 a662d31 docs: morning summary and progress for the PS03 switch
+- 2026-11-27 12:10 28312da test(ps03): Python analyses on the PS03 files checked against the oracle
+- 2026-11-27 12:10 ca6fc8c feat(ps03): co-travel from tower dumps and the PS03 demo journey
+- 2026-11-27 12:04 af4bb2d chore(ps03): copy sweep to the Ajmer demo case; AI evaluation on the IO questions
+- 2026-11-27 12:02 de160db feat(board): drafted board for the PS03 case
+- 2026-11-27 12:01 59be943 feat(leads): Lead Hunter checks for extortion with a cash hand over
+- 2026-11-27 11:59 54c0ac7 feat(ask): the IO's five questions on the PS03 case, with tools for dumps, whereabouts, outside numbers and data quality
+- 2026-11-27 11:56 a624eb9 feat(ps03): tower dumps tool, SIM changes on IMEI evidence, case data quality, IPDR empty states
+- 2026-11-27 11:52 b5c89b6 feat(ps03): demo case CR-2026-0214 seeded from the organisers' dataset through the importer
+- 2026-11-27 11:49 9771daa feat(import): parsers for Airtel, Jio and Vodafone Idea exports by number, IMEI and cell
+- 2026-11-27 11:44 3360d57 chore(ps03): add the organisers' PS03 demo dataset read only, and an independent pandas oracle
+- 2026-11-27 11:43 242db66 feat(shell): hide panel collapses secondary navigation, peeks on rail hover, [ toggles
+- 2026-11-27 11:11 e17bea4 fix(nav): one nav map decides the selected item; Section 63 pack status as Level 1
+- 2026-11-27 11:04 aa87b85 style(hierarchy): three levels, quiet citations, light chrome and a testing accent switcher
+- 2026-11-27 10:14 eecc780 feat(supervision): cases by stage as a kanban, severity first
+- 2026-11-27 10:13 37c0853 docs: display principles, location, security, Section 63, QLoRA plan, bugs and morning summary
+- 2026-11-27 03:08 d49e5a7 fix(seed): file counter follows the seeded files; Hindi nav labels; perf page and budget
+- 2026-11-27 03:01 9c6275d fix(a11y): axe clean on every route
+- 2026-11-27 02:45 b284253 fix(analyse): one ranked contact table, Cytoscape network, narrow layout and overflow guards
+- 2026-11-27 02:38 eb5f370 feat(admin): device certificates page with issue and revoke; revoked stations cannot sign in
+- 2026-11-27 02:37 1c902f0 sec(mtls): unit CA scripts, Caddy mutual TLS, PostgreSQL RLS and isolated compose stack
+- 2026-11-27 02:36 4725d2d feat(backend): FastAPI unit server with Polars and DuckDB analytics, tool registry and permission matrix
+- 2026-11-27 02:30 7610ae9 feat(severity): suggested case severity with reasons, S1 approval, effects
+- 2026-11-27 02:27 5b68fab feat(outcome): findings and reports tabs, courtroom storyboard and Section 63 pack
+- 2026-11-27 02:24 2f82132 feat(boards): thumbnail grid with live mini renders and an all boards page
+- 2026-11-27 02:24 b97c1db feat(board): evidence wall with pinned prints, yarn strings, floating toolbar, minimap and hypothesis view
+- 2026-11-27 02:20 8debce9 feat(ask): fixed answer structure with key findings, evidence, why this data, method and limits
+- 2026-11-27 02:17 d8586dc feat(map): sector wedges, dotted gaps, authority range, coverage panel and location explainer
+- 2026-11-27 02:16 0a90a07 feat(analyse): tool picker with CGNAT resolver, co-travel replay, handover, dark calls and Lead Hunter
+- 2026-11-27 02:08 cb4e3cc feat(data): synthetic CGNAT IPDR, convoy and handover numbers, internet call bursts
 - 2026-11-27 02:03 2a52ee2 feat(records): virtualised rows, inline filter bar, record drawer and export dialog
 - 2026-11-27 01:59 1865aeb feat(case): overview tiles and key facts, evidence pipeline and file drawer
 - 2026-11-27 01:56 84c60b8 feat(home): sign in card, code entry, Home Today, inbox and case list per StoreEnv

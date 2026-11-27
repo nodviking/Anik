@@ -10,6 +10,7 @@ export function parseRecordParams(sp: URLSearchParams): RecordQuery {
     view: (sp.get('view') as RecordQuery['view']) || 'records', s: sp.get('s') ? sp.get('s')!.split(',') : undefined, from: num('from'), to: num('to'),
     tod: (sp.get('tod') as RecordQuery['tod']) || undefined, min: num('min'), number: sp.get('number') || undefined, cell: sp.get('cell') || undefined, imei: sp.get('imei') || undefined,
     types: sp.get('types') ? sp.get('types')!.split(',') : undefined,
+    op: sp.get('op') || undefined, req: (sp.get('req') as RecordQuery['req']) || undefined, party: (sp.get('party') as RecordQuery['party']) || undefined,
   };
 }
 export function describeFilters(q: RecordQuery, night: string): string {
@@ -20,6 +21,7 @@ export function describeFilters(q: RecordQuery, night: string): string {
   if (q.from) p.push(`from ${fmtDate(q.from)}`); if (q.to) p.push(`to ${fmtDate(q.to)}`);
   if (q.number) p.push(`with ${fmtMsisdn(q.number)}`); if (q.cell) p.push(`at tower ${q.cell}`); if (q.imei) p.push(`handset ${q.imei}`);
   if (q.types) p.push(`types ${q.types.join(', ')}`); if (q.min) p.push(`at least ${q.min} records`);
+  if (q.op) p.push(q.op); if (q.req) p.push(q.req === 'cell' ? 'tower dump rows' : q.req === 'imei' ? 'IMEI wise CDRs' : 'CDRs by number'); if (q.party) p.push(q.party === 'sender_id' ? 'service senders' : q.party === 'short_code' ? 'short codes' : 'phone numbers');
   return p.join(', ');
 }
 export function FilterChips({ q, night, set, clear, onAdd }: { q: RecordQuery; night: string; set: (k: string, v: string | null) => void; clear: () => void; onAdd?: () => void }) {
@@ -33,6 +35,9 @@ export function FilterChips({ q, night, set, clear, onAdd }: { q: RecordQuery; n
   if (q.imei) items.push({ key: 'imei', label: `IMEI ${q.imei}` });
   if (q.types) items.push({ key: 'types', label: `Types ${q.types.join(', ')}` });
   if (q.min) items.push({ key: 'min', label: `At least ${q.min} records` });
+  if (q.op) items.push({ key: 'op', label: `Operator ${q.op}` });
+  if (q.req) items.push({ key: 'req', label: q.req === 'cell' ? 'Tower dump rows' : q.req === 'imei' ? 'IMEI wise CDRs' : 'CDRs by number' });
+  if (q.party) items.push({ key: 'party', label: q.party === 'sender_id' ? 'Service senders' : q.party === 'short_code' ? 'Short codes' : 'Phone numbers' });
   if (!items.length && !onAdd) return null;
   return <Chips items={items} onRemove={(k) => set(k, null)} onAdd={onAdd} onClear={clear} />;
 }

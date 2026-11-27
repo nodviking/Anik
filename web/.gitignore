@@ -23,3 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 .e2e-out
+
+# Offline basemap (make maps); large binary, not in git
+public/maps/

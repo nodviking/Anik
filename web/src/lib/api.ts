@@ -3,15 +3,16 @@
 export * as server from '../server/api';
 export { auth, me, home, inbox, tasks, search, cases, legal, members, links, notes, activity, settings, recogniseType, nextStepFor, lead } from '../server/api';
 export { evidence, records, subjects, analysis, assistant, boards, findings, reports, TEMPLATES, WORD_WARN } from '../server/api2';
-export { recordsCheck, requisitions, lookup, playbooks, reference, supervision, admin, system, PERMISSIONS } from '../server/api3';
+export { recordsCheck, requisitions, lookup, playbooks, reference, supervision, admin, system, devices, PERMISSIONS } from '../server/api3';
 export { ApiError } from '../server/session';
-export { analyse, severity } from '../server/api4';
+export { analyse, severity, ps03, board as analyseBoard } from '../server/api4';
 export { outcome } from '../server/api5';
+export { unitCheck, type UnitKind, type UnitCheck } from '../server/unitCheck';
 export { ready, seeded } from '../server/core';
 export { officerName } from '../server/store';
 export { citeName } from '../server/ingest';
 import { db } from '../server/store';
-import { startSeed } from '../server/seed';
+import { startSeed } from '../server/ps03/seed';
 import type { Citation } from '../server/types';
 export type * from '../server/types';
 
