@@ -1,0 +1,131 @@
+// Board drafting rules (PDF Chapter 16.2) and typed instructions (16.3).
+import { db } from './store';
+import * as A from './analytics';
+import type { BoardCard, BoardLine, BoardState, Citation } from './types';
+import { fmtMsisdn, fmtDateTime, fmtShortDM, fmtInt } from '../lib/format';
+
+const W = 200, H = 96, GRID = 24;
+const snap = (v: number) => Math.round(v / GRID) * GRID;
+const cites = (rs: { file_id: string; row_no: number; record_id?: string }[]): Citation[] => rs.map((r) => ({ fileId: r.file_id, row: r.row_no, recordId: r.record_id }));
+
+export function draftBoard(caseId: string): BoardState {
+  const cards: BoardCard[] = [];
+  const lines: BoardLine[] = [];
+  const subs = A.subjectsOf(caseId);
+  const recs = A.caseRecords(caseId);
+  const colW = 312;
+  const x0 = 48;
+  // 1. subjects in a row at the top
+  subs.forEach((s, i) => {
+    const rs = recs.filter((r) => r.subject === s.letter);
+    const from = rs.length ? Math.min(...rs.map((r) => r.start_ts)) : 0, to = rs.length ? Math.max(...rs.map((r) => r.start_ts)) : 0;
+    cards.push({ id: `subj-${s.letter}`, kind: 'subject', x: snap(x0 + i * colW + 48), y: 48, w: W, h: H, title: `Subject ${s.letter}`, lines: [fmtMsisdn(s.number), `${fmtInt(rs.length)} records, ${fmtShortDM(from)} to ${fmtShortDM(to)}`], citations: cites(rs.slice(0, 3)), ref: s.letter });
+  });
+  // 2. shared numbers below, connected to each subject
+  const com = A.common(caseId, { hideService: true });
+  com.slice(0, 6).forEach((c, i) => {
+    const id = `shared-${c.number}`;
+    cards.push({ id, kind: 'shared', x: snap(x0 + i * 232), y: 264, w: W, h: H, title: fmtMsisdn(c.number), lines: [`Shared by ${c.subjects.join(', ')}`, `${c.total} records, ${c.night} at night`], citations: cites(c.records), ref: c.number });
+    for (const s of c.subjects) lines.push({ id: `l-${s}-${c.number}`, from: `subj-${s}`, to: id, label: String(c.per[s]), citations: cites(c.records.filter((r) => r.subject === s)) });
+  });
+  // 3. direct links between subjects
+  for (const d of A.directLinks(caseId)) lines.push({ id: `l-direct-${d.a}${d.b}`, from: `subj-${d.a}`, to: `subj-${d.b}`, label: `${d.count} direct`, citations: cites(d.records) });
+  // 4. co-location, usual night towers, device changes, patterns near the subject
+  let yRow = 480;
+  const placeY: Record<string, number> = {};
+  const nextY = (s: string) => { placeY[s] = (placeY[s] ?? yRow) + 120; return placeY[s] - 120; };
+  const colOf = (s: string) => x0 + subs.findIndex((x) => x.letter === s) * colW;
+  for (const s of subs) {
+    const u = A.usualTowers(caseId, s.letter).night[0];
+    if (u) { const id = `place-${s.letter}-${u.cell}`; cards.push({ id, kind: 'place', x: snap(colOf(s.letter)), y: snap(nextY(s.letter)), w: W, h: H, title: u.area, lines: [`Usual night tower of ${s.letter}`, `${u.cell}, ${u.count} records`], citations: cites(u.records), ref: u.cell }); lines.push({ id: `l-${id}`, from: `subj-${s.letter}`, to: id, label: 'night', citations: [] }); }
+  }
+  const occ = A.colocation(caseId, { gap: 45, tod: 'night' }).slice(0, 2);
+  occ.forEach((o, i) => {
+    const id = `coloc-${o.id}`;
+    cards.push({ id, kind: 'place', x: snap(x0 + subs.length * colW + 24), y: snap(264 + i * 120), w: W + 24, h: H, title: `${o.area} (${o.cell})`, lines: [`Co-location ${o.a.subject} and ${o.b.subject}`, `${fmtDateTime(o.a.start_ts)}, gap ${o.gapMin} min`], citations: cites([o.a, o.b]), ref: o.cell });
+    lines.push({ id: `l-${id}-a`, from: `subj-${o.a.subject}`, to: id, citations: cites([o.a]) });
+    lines.push({ id: `l-${id}-b`, from: `subj-${o.b.subject}`, to: id, citations: cites([o.b]) });
+  });
+  A.deviceChanges(caseId).changes.forEach((d, di) => {
+    const id = `dev-${d.subject}-${d.to}-${di}`;
+    cards.push({ id, kind: 'device', x: snap(colOf(d.subject)), y: snap(nextY(d.subject)), w: W, h: H, title: d.kind, lines: [`${d.subject}: ${d.from.slice(-6)} to ${d.to}`, fmtDateTime(d.at)], citations: cites([d.before, d.after]), ref: d.to });
+    lines.push({ id: `l-${id}`, from: `subj-${d.subject}`, to: id, citations: [] });
+  });
+  for (const p of A.patterns(caseId).filter((x) => x.kind === 'Burst then silence').slice(0, 3)) {
+    const id = `pat-${p.id}`;
+    cards.push({ id, kind: 'pattern', x: snap(colOf(p.subject)), y: snap(nextY(p.subject)), w: W + 24, h: H, title: 'Pattern to check', lines: [p.sentence], citations: cites(p.records), ref: p.id });
+    lines.push({ id: `l-${id}`, from: `subj-${p.subject}`, to: id, citations: [] });
+  }
+  yRow = Math.max(...Object.values(placeY), 480) + 24;
+  // 5. identifiers shared with linked cases
+  A.crossCaseIdentifiers(caseId).slice(0, 2).forEach((x, i) => {
+    const id = `linked-${x.otherCase}`;
+    cards.push({ id, kind: 'linked', x: snap(x0 + subs.length * colW + 24), y: snap(528 + i * 120), w: W + 24, h: H, title: `Also in ${x.otherCase}`, lines: [`${fmtMsisdn(x.identifier)}: ${x.count} times there`, x.linked ? 'Linked case' : 'Suggestion, not linked'], citations: [], ref: x.otherCase });
+    const target = cards.find((c) => c.ref === x.identifier);
+    if (target) lines.push({ id: `l-${id}`, from: target.id, to: id, dashed: true, citations: [] });
+  });
+  // 6. persons of interest from records checks, context only
+  for (const k of db.checks.filter((c) => c.caseId === caseId && c.outcome === 'Attached')) for (const d of k.decisions.filter((x) => x.choice === 'attached')) {
+    const p = db.persons.find((x) => x.id === d.personId)!;
+    const id = `person-${p.id}`;
+    cards.push({ id, kind: 'person', x: snap(x0 + 6 * 232), y: 264, w: W, h: H, title: p.name, lines: ['Records check: context only', p.records.map((r) => r.status).join(', ')], citations: [], ref: p.id });
+    const t = cards.find((c) => p.numbers.includes(c.ref || ''));
+    if (t) lines.push({ id: `l-${id}`, from: t.id, to: id, dashed: true, label: 'context only', citations: [] });
+  }
+  // 7. summary card and draft note
+  const s = A.caseSummary(caseId);
+  cards.push({ id: 'summary', kind: 'summary', x: snap(x0), y: snap(yRow + 24), w: 432, h: 120, title: 'Automatic case summary', lines: [`${s.subs.length} subjects, ${fmtInt(s.recs.length)} usable records`, s.top[0] ? `Strongest shared contact ${fmtMsisdn(s.top[0].number)}` : 'No shared contact', s.gaps[0] ? `Gap: ${s.gaps[0]}` : ''].filter(Boolean), citations: s.top[0] ? cites(s.top[0].records.slice(0, 20)) : [] });
+  cards.push({ id: 'draft-note', kind: 'note', x: snap(x0 + 480), y: snap(yRow + 24), w: 312, h: 120, title: 'Draft board', lines: ['Drafted by the system from current data.', 'Officers decide what stays. No ranking is shown.'], citations: [], officerNote: false });
+  return { cards, lines };
+}
+
+export interface Edit { op: 'add_line' | 'remove_card' | 'mark' | 'move_group' | 'add_note' | 'label_line'; text: string; from?: string; to?: string; label?: string; cardId?: string; marker?: BoardCard['marker']; ids?: string[]; dx?: number; dy?: number }
+
+/** Converts a typed instruction into a list of edits shown for confirmation before applying. */
+export function parseInstruction(state: BoardState, input: string): Edit[] | { error: string } {
+  const q = input.trim();
+  const find = (tok: string) => {
+    const t = tok.trim().replace(/^subject\s+/i, '');
+    if (/^[A-Z]$/i.test(t)) return state.cards.find((c) => c.id === `subj-${t.toUpperCase()}`);
+    const d = t.replace(/\D/g, '');
+    if (d.length >= 6) return state.cards.find((c) => (c.ref || '').replace(/\D/g, '').endsWith(d.slice(-10)));
+    return state.cards.find((c) => c.title.toLowerCase().includes(t.toLowerCase()));
+  };
+  const edits: Edit[] = [];
+  for (const part of q.split(/;|\band then\b/i)) {
+    const p = part.trim();
+    if (!p) continue;
+    let m = p.match(/^(?:connect|link|jodo)\s+(.+?)\s+(?:and|to|with|aur)\s+(.+?)(?:\s+as\s+(.+))?$/i);
+    if (m) { const a = find(m[1]), b = find(m[2]); if (!a || !b) return { error: `Card not found for "${!a ? m[1] : m[2]}".` }; edits.push({ op: 'add_line', from: a.id, to: b.id, label: m[3], text: `Add line ${a.title} to ${b.title}${m[3] ? ` labelled "${m[3]}"` : ''}` }); continue; }
+    m = p.match(/^(?:remove|hatao|delete)\s+(.+)$/i);
+    if (m) { const a = find(m[1]); if (!a) return { error: `Card not found for "${m[1]}".` }; edits.push({ op: 'remove_card', cardId: a.id, text: `Remove card ${a.title} from this board (data is not deleted)` }); continue; }
+    m = p.match(/^mark\s+(.+?)\s+(?:as\s+)?(to check|checked|ruled out|needs requisition)$/i);
+    if (m) { const a = find(m[1]); if (!a) return { error: `Card not found for "${m[1]}".` }; const mk = (m[2][0].toUpperCase() + m[2].slice(1).toLowerCase()) as BoardCard['marker']; edits.push({ op: 'mark', cardId: a.id, marker: mk, text: `Mark ${a.title} as ${mk}` }); continue; }
+    m = p.match(/^group\s+(?:the\s+)?(place|device|shared|pattern)\s*cards?$/i);
+    if (m) { const kind = m[1].toLowerCase(); const ids = state.cards.filter((c) => c.kind === kind).map((c) => c.id); edits.push({ op: 'move_group', ids, text: `Move ${ids.length} ${kind} cards into one column on the right` }); continue; }
+    m = p.match(/^(?:add\s+)?note\s*:?\s+(.+)$/i);
+    if (m) { edits.push({ op: 'add_note', label: m[1], text: `Add officer note "${m[1]}"` }); continue; }
+    return { error: `Instruction not understood: "${p}". Try "connect A and C as handler", "mark +91 98293 01930 as to check", "group the place cards", "remove pattern", "note: check ATM footage".` };
+  }
+  return edits;
+}
+
+export function applyEdits(state: BoardState, edits: Edit[]): BoardState {
+  const s: BoardState = { cards: state.cards.map((c) => ({ ...c })), lines: state.lines.map((l) => ({ ...l })) };
+  for (const e of edits) {
+    if (e.op === 'add_line') s.lines.push({ id: `l-${Date.now()}-${s.lines.length}`, from: e.from!, to: e.to!, label: e.label, citations: [] });
+    if (e.op === 'remove_card') { s.cards = s.cards.filter((c) => c.id !== e.cardId); s.lines = s.lines.filter((l) => l.from !== e.cardId && l.to !== e.cardId); }
+    if (e.op === 'mark') { const c = s.cards.find((x) => x.id === e.cardId); if (c) c.marker = e.marker; }
+    if (e.op === 'move_group') { const maxX = Math.max(...s.cards.map((c) => c.x + c.w)) + 48; e.ids!.forEach((id, i) => { const c = s.cards.find((x) => x.id === id); if (c) { c.x = snap(maxX); c.y = snap(48 + i * 120); } }); }
+    if (e.op === 'add_note') { const maxY = Math.max(...s.cards.map((c) => c.y + c.h)) + 24; s.cards.push({ id: `note-${Date.now()}`, kind: 'note', x: 48, y: snap(maxY), w: 240, h: 96, title: 'Officer note', lines: [e.label!], citations: [], officerNote: true }); }
+  }
+  return s;
+}
+
+export function autoArrange(state: BoardState): BoardState {
+  const order: Record<string, number> = { subject: 0, shared: 1, number: 1, linked: 1, person: 1, place: 2, device: 2, pattern: 2, record: 2, finding: 3, most_connected: 3, timeline: 3, note: 3, summary: 3 };
+  const rows: BoardCard[][] = [[], [], [], []];
+  for (const c of state.cards) rows[order[c.kind] ?? 3].push({ ...c });
+  rows.forEach((r, i) => r.forEach((c, j) => { c.x = snap(48 + j * 240); c.y = snap(48 + i * 192); }));
+  return { cards: rows.flat(), lines: state.lines };
+}

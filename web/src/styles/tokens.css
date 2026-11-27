@@ -1,0 +1,64 @@
+/* Design tokens. Two colour families: Ink and Accent (maroon), on cream. Layout language after storeenv.app:
+   rounded sheets on a soft page, floating nav, tight display type, pill controls. */
+:root {
+  --ink: #111111;
+  --ink-2: #0b0b0b;
+  --ink-65: rgba(17, 17, 17, 0.62);
+  --ink-45: rgba(17, 17, 17, 0.45);
+  --ink-30: rgba(17, 17, 17, 0.22);
+  --ink-15: rgba(17, 17, 17, 0.1);
+  --ink-8: rgba(17, 17, 17, 0.06);
+  --ink-4: rgba(17, 17, 17, 0.035);
+  --accent: #7a1630;
+  --accent-dark: #5c0f23;
+  --accent-12: rgba(122, 22, 48, 0.1);
+  --accent-7: rgba(122, 22, 48, 0.06);
+  --accent-30: rgba(122, 22, 48, 0.28);
+  --paper: #efebe3;
+  --sheet: #fbfaf7;
+  --card: #ffffff;
+  --white: #ffffff;
+  --cream-on-accent: #f4eee2;
+  --on-dark-65: rgba(255, 255, 255, 0.62);
+  --on-dark-15: rgba(255, 255, 255, 0.12);
+
+  --font-ui: 'Inter', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  --font-head: 'Inter Tight', 'Inter', 'Noto Sans Devanagari', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-display: 'Inter Tight', 'Inter', sans-serif;
+  --font-hi: 'Noto Sans Devanagari', 'Inter', sans-serif;
+
+  --base: 16px;
+  --fs-page: 44px;
+  --fs-section: 22px;
+  --fs-body: 16px;
+  --fs-table: 15px;
+  --fs-label: 13px;
+
+  --pad: 24px;
+  --gap: 16px;
+  --nav-w: 248px;
+  --panel-w: 380px;
+  --top-h: 76px;
+  --row-h: 44px;
+  --radius: 12px;
+  --radius-lg: 24px;
+  --radius-xl: 28px;
+  --rule: 1px solid var(--ink-15);
+  --rule-soft: 1px solid var(--ink-8);
+  --shadow-soft: 0 1px 2px rgba(17, 17, 17, 0.04), 0 12px 32px rgba(17, 17, 17, 0.08);
+  --shadow-float: 0 10px 40px rgba(17, 17, 17, 0.12);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --t-fast: 150ms;
+  --t-mid: 220ms;
+  --t-reveal: 800ms;
+}
+
+html[data-text='18'] { --base: 18px; --fs-page: 48px; --fs-section: 24px; --fs-body: 18px; --fs-table: 17px; --fs-label: 14px; }
+html[data-text='20'] { --base: 20px; --fs-page: 52px; --fs-section: 26px; --fs-body: 20px; --fs-table: 18px; --fs-label: 15px; }
+html[data-density='Compact'] { --row-h: 36px; --fs-table: 14px; --pad: 18px; }
+
+html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-motion='reduce'] *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) *, html:not([data-motion='full']) *::before, html:not([data-motion='full']) *::after { animation: none !important; transition: none !important; }
+}

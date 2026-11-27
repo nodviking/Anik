@@ -1,0 +1,143 @@
+import { lazy, Suspense, useEffect, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ROUTES, roleOk, type RouteDef } from './routeTable';
+import { AccessLayout, AccountShell, AdminShell, CaseShell, GlobalShell, SystemLayout, helpFor } from './shells/Shells';
+import { applyPrefs, bumpSession, useSession } from './shells/session';
+import { ToastProvider, Skeleton, NoAccess } from './components/ui';
+import { EvidenceProvider } from './components/evidence';
+import { auth, system } from './lib/api';
+import { db } from './server/store';
+
+export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 5000, refetchOnWindowFocus: false } } });
+
+const modules = import.meta.glob<{ default: ComponentType }>('./routes/*.tsx');
+const lazyFor = (file: string) => lazy(modules[`./routes/${file}.tsx`] as () => Promise<{ default: ComponentType }>);
+const DevComponents = lazy(() => import('./dev/Components'));
+
+function Guard({ r, children }: { r: RouteDef; children: ReactNode }) {
+  const s = useSession();
+  const loc = useLocation();
+  const pending = auth.pending();
+  useEffect(() => { if (s && !roleOk(r, s.roles)) system.denied(loc.pathname); }, [s, r, loc.pathname]);
+  if (r.roles === 'public') return <>{children}</>;
+  if (r.id === 'A4') return pending ? <>{children}</> : <Navigate to="/login" replace />;
+  if (r.id === 'A3') return pending?.mfa ? <>{children}</> : <Navigate to="/login" replace />;
+  if (!pending) { auth.setIntended?.(loc.pathname + loc.search); return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />; }
+  if (!pending.mfa) return <Navigate to="/login/verify" replace />;
+  if (pending.locked) return <Navigate to={`/session/locked?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  if (!s) return <Navigate to="/logout?reason=expired" replace />;
+  if (!pending.unitId && s.officer.postings.length > 1) return <Navigate to="/login/unit" replace />;
+  if (!roleOk(r, s.roles)) return <NoAccess message={`The page ${r.title} (${r.id}) needs one of these roles: ${(r.roles as string[]).join(', ')}. Your roles: ${s.roles.join(', ')}.`} />;
+  return <>{children}</>;
+}
+
+function Shortcuts() {
+  const nav = useNavigate();
+  const loc = useLocation();
+  const params = useParams();
+  const g = useRef(0);
+  const s = useSession();
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement)?.isContentEditable;
+      if (e.ctrlKey && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); auth.lock(); bumpSession(); nav(`/session/locked?next=${encodeURIComponent(loc.pathname + loc.search)}`); return; }
+      if (e.key === 'F1') { e.preventDefault(); nav(helpFor(loc.pathname)); return; }
+      if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === '/') { e.preventDefault(); document.getElementById('global-search')?.focus(); return; }
+      if (e.key === '?') { nav('/help/shortcuts'); return; }
+      const caseId = loc.pathname.match(/^\/cases\/(CR-[\d-]+)/)?.[1];
+      if (Date.now() - g.current < 1200) {
+        g.current = 0;
+        const map: Record<string, string> = { d: '/dashboard', c: '/cases', i: '/inbox' };
+        if (map[e.key]) nav(map[e.key]);
+        if (e.key === 'a' && caseId) nav(`/cases/${caseId}/assistant`);
+        if (e.key === 'o' && caseId) nav(`/cases/${caseId}`);
+        return;
+      }
+      if (e.key === 'g') { g.current = Date.now(); return; }
+      if ((e.key === 'n' || e.key === 'N') && (loc.pathname === '/dashboard' || loc.pathname === '/cases') && s?.roles.some((r) => r === 'IO' || r === 'SV')) nav('/cases/new');
+      if (e.key === 'f' && caseId) { const el = document.querySelector<HTMLElement>('[data-filters]'); el?.focus(); }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [nav, loc, s, params]);
+  return null;
+}
+
+/** Idle lock after the unit's idle time (default 15 minutes). */
+function IdleLock() {
+  const nav = useNavigate();
+  const loc = useLocation();
+  const s = useSession();
+  useEffect(() => {
+    if (!s || s.locked) return;
+    const mins = db.units.find((u) => u.id === s.unitId)?.idleMinutes || 15;
+    let last = Date.now();
+    const bump = () => { last = Date.now(); };
+    const ev = ['mousemove', 'keydown', 'mousedown', 'scroll', 'touchstart'];
+    ev.forEach((x) => window.addEventListener(x, bump, { passive: true }));
+    const id = setInterval(() => { if (Date.now() - last > mins * 60000) { auth.lock(); bumpSession(); nav(`/session/locked?next=${encodeURIComponent(loc.pathname + loc.search)}`); } }, 15000);
+    return () => { ev.forEach((x) => window.removeEventListener(x, bump)); clearInterval(id); };
+  }, [s, nav, loc]);
+  return null;
+}
+
+function Prefs() {
+  const s = useSession();
+  useEffect(() => { if (s) applyPrefs(s.officer.prefs); }, [s, s?.officer.prefs.textSize, s?.officer.prefs.language, s?.officer.prefs.density, s?.officer.prefs.reduceMotion]);
+  useEffect(() => { const off = () => system.offline(true), on = () => system.offline(false); window.addEventListener('offline', off); window.addEventListener('online', on); return () => { window.removeEventListener('offline', off); window.removeEventListener('online', on); }; }, []);
+  return null;
+}
+
+function Root() {
+  const loc = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+  return <ToastProvider><EvidenceProvider><Shortcuts /><IdleLock /><Prefs /><Suspense fallback={<div style={{ padding: 32 }}><Skeleton /></div>}><Outlet /></Suspense></EvidenceProvider></ToastProvider>;
+}
+
+function wrap(r: RouteDef) {
+  const C = lazyFor(r.file);
+  const inner = <Suspense fallback={<Skeleton />}><C /></Suspense>;
+  const L: Record<string, (c: ReactNode) => ReactNode> = {
+    access: (c) => c, print: (c) => c, system: (c) => <SystemLayout>{c}</SystemLayout>,
+    global: (c) => <GlobalShell>{c}</GlobalShell>, account: (c) => <AccountShell>{c}</AccountShell>, admin: (c) => <AdminShell>{c}</AdminShell>, case: (c) => c,
+  };
+  return <Guard r={r}>{L[r.layout](inner)}</Guard>;
+}
+
+function CaseLayout() {
+  return <CaseShell><Outlet /></CaseShell>;
+}
+
+export default function App() {
+  const router = useMemo(() => {
+    const caseRoutes = ROUTES.filter((r) => r.layout === 'case');
+    const other = ROUTES.filter((r) => r.layout !== 'case');
+    return createBrowserRouter([{
+      element: <Root />,
+      children: [
+        { path: '/', element: <Navigate to="/dashboard" replace /> },
+        ...other.map((r) => ({ path: r.path, element: wrap(r) })),
+        { path: '/cases/:caseId', element: <CaseGate />, children: caseRoutes.map((r) => ({ path: r.path, element: wrap(r) })) },
+        { path: '/dev/components', element: <Suspense fallback={<Skeleton />}><GlobalShell><DevComponents /></GlobalShell></Suspense> },
+        { path: '*', element: wrap(ROUTES.find((r) => r.id === 'Q2')!) },
+      ],
+    }]);
+  }, []);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
+}
+
+function CaseGate() {
+  const pending = auth.pending();
+  const loc = useLocation();
+  if (!pending) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  if (!pending.mfa) return <Navigate to="/login/verify" replace />;
+  if (pending.locked) return <Navigate to={`/session/locked?next=${encodeURIComponent(loc.pathname)}`} replace />;
+  return <CaseLayout />;
+}

@@ -1,0 +1,31 @@
+// Usage: node tools/shot.mjs <officerId> <outDir> <url> [url...]
+// Signs in on the training server, visits each URL, saves a screenshot and reports console errors.
+import { chromium } from 'playwright';
+const [officer, out, ...urls] = process.argv.slice(2);
+const base = 'http://localhost:5173';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${page.url()}] ${m.text()}`); });
+page.on('pageerror', (e) => errors.push(`[${page.url()}] PAGEERROR ${e.message}`));
+await page.goto(base + '/login');
+await page.fill('#oid', officer);
+await page.fill('#pw', 'Trinetra@2026');
+await page.click('button[type=submit]');
+await page.waitForURL('**/login/verify');
+await page.waitForTimeout(800);
+const txt = await page.textContent('body');
+const code = (txt.match(/current code (\d{3}) (\d{3})/) || []).slice(1).join('');
+if (code) { for (let i = 0; i < 6; i++) await page.fill(`[aria-label="Digit ${i + 1}"]`, code[i]); }
+else await page.click('text=Use security key').catch(() => {});
+await page.waitForTimeout(1500);
+if (page.url().includes('/login/unit')) { await page.click('text=Continue'); await page.waitForTimeout(800); }
+for (const [i, u] of urls.entries()) {
+  await page.goto(base + u);
+  await page.waitForTimeout(u.includes('location') || u.includes('board') ? 2500 : 1400);
+  const name = `${String(i).padStart(2, '0')}-${u.replace(/[^a-z0-9]+/gi, '_').slice(0, 60)}.png`;
+  await page.screenshot({ path: `${out}/${name}`, fullPage: process.env.FULL === '1' });
+  console.log('shot', name, '|', (await page.title()));
+}
+console.log(errors.length ? 'ERRORS:\n' + [...new Set(errors)].join('\n') : 'no console errors');
+await browser.close();

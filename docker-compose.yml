@@ -1,0 +1,9 @@
+# Single unit server. This build ships the web client with the in-page unit server module and the
+# synthetic training case. Service slots for the full architecture (PDF Part V) are listed for the next stage.
+services:
+  web:
+    build: ./web
+    image: trinetra/web:1.0.0
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
