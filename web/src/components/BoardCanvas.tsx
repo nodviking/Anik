@@ -4,6 +4,8 @@
 // evidence files (scans, screenshots, stills), drawn from the stored bytes. Prints in ink plus greys.
 import type { BoardCard, BoardLine, BoardState } from '../server/types';
 import { evidenceImage } from '../lib/evidenceImage';
+import { usePlaceThumb } from '../design/placeThumb';
+import { db } from '../server/store';
 
 const pin = (c: BoardCard) => [c.x + c.w / 2, c.y + 6] as const;
 /** Deterministic tilt between -2 and +2 degrees from the card id. */
@@ -22,6 +24,28 @@ function Pushpin({ x, y }: { x: number; y: number }) {
 }
 function Clip({ x, y }: { x: number; y: number }) {
   return <path aria-hidden d={`M${x} ${y + 18} V${y - 6} a5 5 0 0 1 10 0 V${y + 14} a3 3 0 0 1 -6 0 V${y - 2}`} fill="none" stroke="var(--ink-2)" strokeWidth={1.6} />;
+}
+
+/** Place card: a map tile of the tower area from the offline basemap, or the sector sketch when no basemap is installed. */
+function PlaceCard({ c, ring, sources }: { c: BoardCard; ring: React.ReactNode; sources: string }) {
+  const t = db.towers.find((x) => x.area === c.ref || x.site_id === c.ref || x.area === c.title || (c.ref && x.area.startsWith(c.ref)));
+  const url = usePlaceThumb(t ? { lat: t.lat, lon: t.lon, azimuth: t.azimuth, beamwidth: t.beamwidth, radius: t.radius } : undefined);
+  const s = Math.min(76, c.h - 16);
+  return (
+    <g>
+      {ring}
+      <rect x={2} y={3} width={c.w} height={c.h} fill="var(--ink-a10)" rx={4} />
+      <rect width={c.w} height={c.h} fill="var(--surface)" rx={4} />
+      <clipPath id={`pc-${c.id}`}><rect x={8} y={8} width={s} height={s} rx={3} /></clipPath>
+      {url ? <image href={url} x={8} y={8} width={s} height={s} preserveAspectRatio="xMidYMid slice" clipPath={`url(#pc-${c.id})`} />
+        : <><rect x={8} y={8} width={s} height={s} fill="var(--surface-2)" stroke="var(--border)" /><path d={`M${8 + s / 2} ${8 + s / 2} L${8 + s / 2 - s * 0.32} ${8 + s * 0.1} A${s * 0.42} ${s * 0.42} 0 0 1 ${8 + s / 2 + s * 0.32} ${8 + s * 0.1} Z`} fill="var(--accent)" opacity={0.35} /></>}
+      <rect x={8} y={8} width={s} height={s} rx={3} fill="none" stroke="var(--border)" />
+      <text x={s + 18} y={28} fontSize="14" fontWeight="600" fontFamily="Inter" fill="var(--ink)">{trunc(c.title, (c.w - s - 26) / 7.6)}</text>
+      {c.lines.slice(0, 2).map((ln, i) => <text key={i} x={s + 18} y={48 + i * 17} fontSize="12" fontFamily="Inter" fill="var(--ink-2)">{trunc(ln, (c.w - s - 26) / 6.4)}</text>)}
+      <text x={c.w - 10} y={c.h - 10} textAnchor="end" fontSize="12" fontFamily="JetBrains Mono" fill="var(--ink-2)">{sources}</text>
+      <Pushpin x={c.w / 2} y={4} />
+    </g>
+  );
 }
 
 function Card({ c, on }: { c: BoardCard; on: boolean }) {
@@ -77,24 +101,7 @@ function Card({ c, on }: { c: BoardCard; on: boolean }) {
       </g>
     );
   }
-  if (c.kind === 'place') {
-    const s = Math.min(64, c.h - 20);
-    return (
-      <g>
-        {ring}
-        <rect x={2} y={3} width={c.w} height={c.h} fill="var(--ink-a10)" rx={4} />
-        <rect width={c.w} height={c.h} fill="var(--surface)" rx={4} />
-        <rect x={10} y={10} width={s} height={s} fill="var(--surface-2)" stroke="var(--border)" />
-        <line x1={10} y1={10 + s * 0.6} x2={10 + s} y2={10 + s * 0.35} stroke="var(--border-strong)" strokeWidth={2} />
-        <path d={`M${10 + s / 2} ${10 + s / 2} L${10 + s / 2 - s * 0.32} ${10 + s * 0.1} A${s * 0.42} ${s * 0.42} 0 0 1 ${10 + s / 2 + s * 0.32} ${10 + s * 0.1} Z`} fill="var(--accent)" opacity={0.35} />
-        <circle cx={10 + s / 2} cy={10 + s / 2} r={2.5} fill="var(--ink)" />
-        <text x={s + 20} y={28} fontSize="14" fontWeight="600" fontFamily="Inter" fill="var(--ink)">{trunc(c.title, (c.w - s - 28) / 7.6)}</text>
-        {c.lines.slice(0, 2).map((ln, i) => <text key={i} x={s + 20} y={48 + i * 17} fontSize="12" fontFamily="Inter" fill="var(--ink-2)">{trunc(ln, (c.w - s - 28) / 6.4)}</text>)}
-        <text x={c.w - 10} y={c.h - 10} textAnchor="end" fontSize="12" fontFamily="JetBrains Mono" fill="var(--ink-2)">{sources}</text>
-        <Pushpin x={c.w / 2} y={4} />
-      </g>
-    );
-  }
+  if (c.kind === 'place') return <PlaceCard c={c} ring={ring} sources={sources} />;
   if (c.kind === 'note') {
     return (
       <g>

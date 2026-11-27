@@ -10,8 +10,8 @@ make maps                         # or: PROTOMAPS_BUILD=20261101 make maps
 
 `ops/maps/fetch.sh` does four things:
 
-1. Extracts the bounding box `69.4,23.0,78.3,30.2` from the Protomaps daily build into `ops/maps/corridor.pmtiles`. The box covers Rajasthan, so the Jaipur to Ajmer corridor and New Delhi are inside. Zoom levels go up to 15, and the file is about 300 to 400 MB.
-2. Verifies the archive and writes its SHA-256 to `corridor.pmtiles.sha256`.
+1. Extracts the bounding box `74.4,26.2,77.5,28.9` (the Jaipur to Ajmer corridor and New Delhi) from the latest Protomaps daily build into `ops/maps/corridor.pmtiles`, zoom levels up to 15.
+2. Verifies the archive and records its SHA-256, the build and the box in `ops/maps/MANIFEST` (committed; the archive is not).
 3. Fetches the Noto Sans glyphs used for labels from `protomaps/basemaps-assets`.
 4. Copies the archive and the fonts to `web/public/maps/` for development. That folder is git-ignored.
 
