@@ -520,7 +520,7 @@ export const assistant = {
     const { answer, allowed } = AS.run(caseId, question, f);
     if (routed) audit({ officer: c.officer.id, caseId, route: 'G2', event: 'assistant.tool_choice', object: t.id, detail: `${routed.choice} by ${routed.by}${routed.ms ? `, ${routed.ms} ms` : ''}${routed.model_error ? `; model error: ${routed.model_error}` : ''}${byModel && !viaModel ? '; not a composer tool, parser used' : ''}` });
     if (answer.call) audit({ officer: c.officer.id, caseId, route: 'G2', event: 'assistant.tool_call', object: t.id, detail: `${answer.call.tool} ${JSON.stringify(answer.call.params)}; ${answer.call.rows} rows` });
-    let errs = AS.validate(answer as Answer, allowed);
+    let errs = [...AS.validate(answer as Answer, allowed), ...AS.validateChart(caseId, answer as Answer)];
     let final = answer;
     if (errs.length && answer.kind === 'answer') {
       // one retry with the validator message, then the template answer built only from the tool output
@@ -746,6 +746,15 @@ export const reports = {
     r.blocks = blocks; if (title) r.title = title; r.updatedAt = now();
     if (now() - r.versions[r.versions.length - 1].at > 60000) r.versions.push({ at: now(), by: c.officer.id });
     audit({ officer: c.officer.id, caseId, route: 'I5', event: 'report.edited', object: id });
+  }, 20),
+  /** Adds a chart's finding from an Ask answer to the latest draft report, as text that names its source. */
+  addFromAnswer: (caseId: string, text: string) => rt(() => {
+    const c = ctx(); requireEdit(c, caseId);
+    const r = db.reports.filter((x) => x.caseId === caseId && (x.status === 'Draft' || x.status === 'Changes requested')).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    if (!r) throw new ApiError(404, 'No draft report in this case. Start a report first.');
+    r.blocks.push({ id: `b${Date.now()}`, kind: 'text', text, proposed: true, insertedAt: now() }); r.updatedAt = now();
+    audit({ officer: c.officer.id, caseId, route: 'G2', event: 'report.block.added', object: r.id, detail: 'from an Ask chart' });
+    return { id: r.id, title: r.title };
   }, 20),
   propose: (caseId: string) => rt(() => {
     const vf = db.findings.filter((f) => f.caseId === caseId && f.status === 'Verified');

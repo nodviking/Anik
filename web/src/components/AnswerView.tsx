@@ -7,12 +7,13 @@ import { Button, Dialog, Field, MoreMenu, useToast } from './ui';
 import { Cites, PinButton } from './evidence';
 import { fmtDateTime, fmtInt, fmtMsisdn, fmtWhen } from '../lib/format';
 import type { Answer } from '../server/types';
+import { AskChart } from '../viz/AskChart';
 
 /** Figures for the one row under the answer: the first result row's counts and durations, up to three. */
 function figuresOf(a: Answer): { v: string; l: string }[] {
   const d = a.details; if (!d || !d.rows.length || a.kind !== 'answer') return [];
   const r = d.rows[0];
-  return d.cols.map((c, i) => ({ c, v: r[i] })).slice(1).filter(({ c, v }) => !/label|number|subject|tower|area|first|last|time \(ist\)/i.test(c) && v !== '' && v != null && (typeof v === 'number' || /^\d+( h)?( \d+ min)?|^\d+ s$|^\d+ min/.test(String(v))))
+  return d.cols.map((c, i) => ({ c, v: r[i] })).slice(1).filter(({ c, v }) => !/label|number|subject|tower|area|first|last|time \(ist\)/i.test(c) && v !== '' && v != null && (typeof v === 'number' ? v < 1e8 : /^(\d+ h)?( ?\d+ min)?( ?\d+ s)?$/.test(String(v)) && /\d/.test(String(v))))
     .slice(0, 3).map(({ c, v }) => ({ v: typeof v === 'number' ? fmtInt(v) : String(v), l: ({ out: 'outgoing', in: 'incoming' } as Record<string, string>)[c.toLowerCase()] || c.toLowerCase() }));
 }
 /** The ranked list under the answer: rows 2 to 5 of the result, with a bar on the first count column. */
@@ -63,6 +64,7 @@ export function AnswerView({ caseId, threadId, a, canAct, onChoice, frozen, show
       {showQuestion && <p className="aq" lang={lang}>{a.question}</p>}
       <p className="alead" lang={lang} title={lead !== a.lead ? a.lead : undefined}>{lead}</p>
       {figs.length > 0 && <div className="afigs">{figs.map((f) => <div key={f.l}><span className="n">{f.v}</span><span className="l">{f.l}</span></div>)}</div>}
+      {a.chart && a.kind === 'answer' && <AskChart c={a.chart} caseId={caseId} canAct={canAct && !frozen} />}
       {a.choices && <div className="row">{a.choices.map((c) => <button key={c} className="chip plain" disabled={!onChoice} onClick={() => onChoice?.(c)}>{c}</button>)}</div>}
       {a.helpRoute && <p><Link to={a.helpRoute.href}>{a.helpRoute.label}</Link></p>}
       {rank.length > 0 ? (

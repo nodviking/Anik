@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { seedPs03, K } from './seed';
 import * as AS from '../assistant';
+import oracle from './oracle.json';
 
 beforeAll(async () => { await seedPs03(); }, 120000);
 const run = (q: string) => AS.run(K, q).answer;
@@ -83,5 +84,59 @@ describe('answers when the local model chose the tool', () => {
     const r = AS.run(K, 'Where was S1 on 24-09-2026?', { tool: 'whereabouts' });
     expect(r.answer.call?.tool).toBe('tower_sequence');
     expect(r.answer.lead).toMatch(/^S1 /);
+  });
+});
+
+describe('charts in answers to the seven suggested questions', () => {
+  const chart = (q: string) => run(q).chart;
+  it('Q1 main contacts: ranked bars per subject with 9772650381 highlighted at the oracle counts', () => {
+    const c = chart('Who are the main contacts of each suspect, and is there a common number?')!;
+    expect(c.kind).toBe('rank-multiples');
+    if (c.kind !== 'rank-multiples') return;
+    const hub = Object.fromEntries(c.groups.map((g) => [g.key, g.rows.find((r) => r.highlight)?.value]));
+    expect(hub).toEqual(oracle.hub_voice_records);
+  });
+  it('Q2 where each subject was and who was at the spot: route chart in the window with the hand over line', () => {
+    const c = chart('Where was each subject on 24-09-2026 between 13:00 and 17:00? Who was at the hand over spot?')!;
+    expect(c.kind).toBe('route');
+    if (c.kind !== 'route') return;
+    expect(c.handover).toBeTruthy();
+    expect(c.data.sites.some((s) => /Vaishali Nagar, Ajmer/.test(s))).toBe(true);
+  });
+  it('Q3 handset or SIM: handset ribbon with both new SIMs', () => {
+    const c = chart('Did anyone change handset or SIM?')!;
+    expect(c.kind).toBe('ribbon');
+    if (c.kind !== 'ribbon') return;
+    const sims = c.lanes.flatMap((l) => l.spans.map((s) => s.sim));
+    expect(sims).toEqual(expect.arrayContaining(['+917023849156', '+919785517093']));
+  });
+  it('Q4 numbers outside the list: route chart for 8107354926 beside S1', () => {
+    const c = chart('Which numbers outside the list matter to the case?')!;
+    expect(c.kind).toBe('route');
+    if (c.kind !== 'route') return;
+    expect(c.highlight).toBe('+918107354926');
+    expect(c.data.series.map((s) => s.points.length > 0)).toEqual([true, true]);
+  });
+  it('Q5 unreliable records: file bars with the damaged copy at 3,574 rows', () => {
+    const c = chart('Which records are unreliable, duplicated or incomplete?')!;
+    expect(c.kind).toBe('filebars');
+    if (c.kind !== 'filebars') return;
+    expect(c.bars.some((b) => b.damaged === oracle.damaged_copy.rows)).toBe(true);
+  });
+  it('Hinglish window question: presence dot plot with 8107354926 flagged', () => {
+    const c = chart('24 tarikh ko 3 se 4 baje Vaishali Nagar Ajmer mein kaun kaun tha?')!;
+    expect(c.kind).toBe('presence');
+    if (c.kind !== 'presence') return;
+    expect(c.dots.some((d) => d.number === '+918107354926' && d.kind === 'flagged')).toBe(true);
+  });
+  it('Hinglish top contacts: ranked bars led by the top contact', () => {
+    const r = run('S1 ne sabse zyada kisko call kiya?');
+    expect(r.chart?.kind).toBe('rank');
+    if (r.chart?.kind !== 'rank') return;
+    expect(r.lead).toContain(r.chart.rows[0].label.slice(3, 8));
+  });
+  it('every chart cites only rows of the case', async () => {
+    const { validateChart } = await import('../assistant');
+    for (const q of ['Did anyone change handset or SIM?', 'Which numbers outside the list matter to the case?']) expect(validateChart(K, run(q) as never)).toEqual([]);
   });
 });

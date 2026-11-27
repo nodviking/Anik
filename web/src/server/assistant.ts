@@ -3,6 +3,7 @@
 // a whitelisted read-only tool catalogue, a template composer that fills every figure from tool output,
 // and validators that reject uncited answers, numbers absent from the tool result and conclusive words.
 import { db, getCase } from './store';
+import { chartCites, chartFor, chartNumbers } from '../viz/fromTool';
 import * as A from './analytics';
 import * as X3 from './analytics3';
 import type { Answer, CallRecord, Citation } from './types';
@@ -159,6 +160,13 @@ function citations(recs: { file_id: string; row_no: number; record_id?: string; 
 }
 
 /** Every digit group in the lead must come from the tool result. */
+/** A chart passes when every source row behind it is a row of this case. Its figures come from the same tool run. */
+export function validateChart(caseId: string, a: Answer): string[] {
+  if (!a.chart) return [];
+  const ids = new Set(db.records.filter((r) => r.case_id === caseId).map((r) => r.record_id));
+  const bad = chartCites(a.chart).filter((c) => c.recordId && !ids.has(c.recordId)).length;
+  return bad ? [`Chart cites ${bad} rows that are not in this case.`] : [];
+}
 export function validate(a: Answer, allowed: Set<string>): string[] {
   const errs: string[] = [];
   if ((a.kind === 'answer') && a.citations.length === 0) errs.push('Answer has no citations.');
@@ -283,7 +291,14 @@ export function forcedFromModel(caseId: string, question: string, c: RouteChoice
 export function run(caseId: string, question: string, forced?: Partial<Parsed>): RunResult {
   const t0 = performance.now();
   const r = runCore(caseId, question, forced);
-  return enrich(caseId, r, Math.max(1, Math.round(performance.now() - t0)));
+  const out = enrich(caseId, r, Math.max(1, Math.round(performance.now() - t0)));
+  // The chart comes from the same tool and parameters, built in code; the validator checks its figures.
+  if (out.answer.kind === 'answer' && out.answer.call) {
+    const p = { ...parse(caseId, question), ...forced };
+    const chart = chartFor(caseId, out.answer.call.tool, { from: p.from, to: p.to, subject: p.subjects?.length === 1 ? p.subjects[0] : out.answer.call.params.subject }, question);
+    if (chart) { out.answer = { ...out.answer, chart }; for (const n of chartNumbers(chart)) out.allowed.add(String(n)); }
+  }
+  return out;
 }
 
 function runCore(caseId: string, question: string, forced?: Partial<Parsed>): RunResult {

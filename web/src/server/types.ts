@@ -111,6 +111,8 @@ export interface Answer {
   datasetVersion: number; model: string; choices?: string[]; context: string[]; feedback?: { by: string; at: number; text: string }; supervisor?: boolean;
   helpRoute?: { label: string; href: string }; followUps?: string[]; openAs?: string;
   /** Fixed answer structure (v3 section 6.7), generated from the tool call plan, never by the model. */
+  /** A chart built from the tool output (src/viz/fromTool.ts), never from the model. */
+  chart?: import('../viz/fromTool').ChartSpec;
   keyFindings?: { text: string; cites: Citation[] }[]; why?: { datasets: string[]; filters: string[]; fit: string; excluded: string[] }; limits?: string; runMs?: number; scanned?: number; fallback?: boolean;
   /** Who chose the tool: the local model, the safety guard, the in-page parser (fallback) or the officer (a chip or choice). */
   chosenBy?: 'model' | 'guard' | 'parser' | 'officer'; routeMs?: number;
