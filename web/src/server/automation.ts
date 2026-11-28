@@ -43,6 +43,12 @@ export interface Briefing {
 }
 export interface AutoPrefs { language: 'en' | 'hi'; digest: boolean }
 
+export type WatchKind = 'number' | 'imei' | 'imsi' | 'ip';
+export interface WatchEntry {
+  id: string; case_id: string; kind: WatchKind; value: string; reason: string; owner: string; created_at: number; expires_at: number; status: 'active' | 'expired';
+  expired_at: number | null; expired_by: string | null; hits: { case_id: string | null; version: number | null; rows: number | null; at: number; note?: string }[];
+}
+
 export const auto = {
   jobs: (caseId?: string, status?: string, limit = 50) => send<Job[]>(`/api/jobs${q({ case: caseId, status, limit })}`),
   job: (id: string) => send<Job>(`/api/jobs/${encodeURIComponent(id)}`),
@@ -55,6 +61,9 @@ export const auto = {
   briefing: (caseId: string) => send<Briefing>(`/api/cases/${encodeURIComponent(caseId)}/briefing/latest`),
   prefs: () => send<AutoPrefs>('/api/automation/prefs'),
   setPrefs: (p: Partial<AutoPrefs>) => send<AutoPrefs>('/api/automation/prefs', p),
+  watchlist: (caseId?: string) => send<WatchEntry[]>(`/api/watchlist${q({ case: caseId })}`),
+  watch: (b: { case_id: string; kind: WatchKind; value: string; reason: string; expires_in_days: number }) => send<WatchEntry>('/api/watchlist', b),
+  expire: (id: string) => send<WatchEntry>(`/api/watchlist/${encodeURIComponent(id)}/expire`, {}),
   items: (caseId?: string, kind?: string) => send<AutoItem[]>(`/api/automation/items${q({ case: caseId, kind })}`),
   decide: (id: string, what: 'read' | 'accept' | 'dismiss') => send<AutoItem>(`/api/automation/items/${encodeURIComponent(id)}/${what}`, {}),
 };

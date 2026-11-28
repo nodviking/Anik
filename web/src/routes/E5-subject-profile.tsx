@@ -2,6 +2,7 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MessageSquare, LayoutGrid, UserSearch } from 'lucide-react';
 import { subjects } from '../lib/api';
+import { AddWatch } from '../components/AddWatch';
 import { Button, HourChart, KV, Load, PageHead, Status, Table, Tabs, useApi, Bars } from '../components/ui';
 import { Cites, citesOf, Imei, Num, TowerLink } from '../components/evidence';
 import { fmtDate, fmtDuration, fmtInt, fmtMsisdn } from '../lib/format';
@@ -18,6 +19,7 @@ export default function SubjectProfile() {
       <>
         <PageHead back={{ to: `/cases/${caseId}/subjects`, label: 'Subjects' }} title={`Subject ${d.s.letter}`} sub={<>{fmtMsisdn(d.s.number)} · {d.s.label}</>} actions={<>
           {s?.roles.includes('IO') && <Link className="btn plain" to={`/records-check?case=${caseId}&number=${encodeURIComponent(d.s.number)}`}><UserSearch size={16} />Link a person</Link>}
+          {s?.roles.some((r) => r === 'IO' || r === 'AN' || r === 'SV') && <AddWatch caseId={caseId} kind="number" value={d.s.number} small={false} />}
           {s?.roles.some((r) => r === 'IO' || r === 'AN') && <Button icon={<LayoutGrid size={16} />} onClick={() => nav(`${base}/boards`)}>Open on board</Button>}
           {s?.roles.some((r) => r === 'IO' || r === 'AN') && <Button kind="primary" icon={<MessageSquare size={16} />} onClick={() => nav(`${base}/assistant?q=${encodeURIComponent(`Who did ${d.s.letter} contact most often?`)}`)}>Ask about this subject</Button>}
         </>} />

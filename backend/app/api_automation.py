@@ -28,6 +28,14 @@ class PrefsIn(BaseModel):
     digest: bool | None = None
 
 
+class WatchIn(BaseModel):
+    case_id: str
+    kind: str
+    value: str
+    reason: str
+    expires_in_days: int = 30
+
+
 class Resolve(BaseModel):
     sha256: str
     seen_at: float
@@ -174,6 +182,35 @@ def mount(app: Any, officer: Any) -> None:
         if body.digest is not None:
             settings.set_pref(o.id, "digest", "on" if body.digest else "off")
         return prefs_get(o)
+
+    # ---------------------------------------------------------------- watchlists
+    from .automation import watchlist
+
+    @router.get("/api/watchlist")
+    def watch_list(case: str | None = None, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        if case and not (allowed(o, "watchlist.edit", case) or allowed(o, "watchlist.supervise")):
+            raise HTTPException(403, "Watchlists are open to IOs, analysts and supervisors of the case.")
+        if not case and not allowed(o, "watchlist.supervise") and not any(allowed(o, "watchlist.edit", c) for c in o.cases):
+            raise HTTPException(403, "Watchlists are open to IOs, analysts and supervisors.")
+        return [v for e in watchlist.entries(case) if (v := watchlist.visible(o, e))]
+
+    @router.post("/api/watchlist")
+    def watch_add(body: WatchIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        try:
+            return watchlist.add(o, body.case_id, body.kind, body.value, body.reason, body.expires_in_days)
+        except PermissionError as e:
+            raise HTTPException(403, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @router.post("/api/watchlist/{entry_id}/expire")
+    def watch_expire(entry_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        try:
+            return watchlist.expire(o, entry_id)
+        except PermissionError as e:
+            raise HTTPException(403, str(e)) from e
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
 
     # ---------------------------------------------------------------- Inbox items
     @router.get("/api/automation/items")

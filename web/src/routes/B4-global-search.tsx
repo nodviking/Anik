@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { search, recogniseType } from '../lib/api';
 import type { SearchType } from '../server/api';
+import { AddWatch, watchKindOf } from '../components/AddWatch';
 import { Button, Dialog, Empty, Field, Load, PageHead, useApi } from '../components/ui';
 
 const TYPES: SearchType[] = ['number', 'imei', 'ip', 'case', 'person', 'tower'];
@@ -37,7 +38,7 @@ export default function GlobalSearch() {
             {d.groups.map((g) => (
               <section key={g.kind} className="panel enter">
                 <div className="panel-head"><h2>{g.kind}</h2><span className="small muted">{g.items.length}</span></div>
-                <ul className="list-ruled">{g.items.map((i) => <li key={i.href} className="item"><div className="grow"><Link to={i.href} className="t">{i.title}</Link><div className="small muted">{i.sub}</div></div><span className="small">{i.why}</span></li>)}</ul>
+                <ul className="list-ruled">{g.items.map((i) => <li key={i.href} className="item"><div className="grow"><Link to={i.href} className="t">{i.title}</Link><div className="small muted">{i.sub}</div></div><span className="small">{i.why}</span>{(() => { const k = watchKindOf(q); const cid = i.href.match(/^\/cases\/(CR-[\d-]+)/)?.[1]; return k && cid ? <AddWatch caseId={cid} kind={k} value={q} /> : null; })()}</li>)}</ul>
               </section>
             ))}
             {d.restricted > 0 && <div className="panel"><p>{d.restricted} more case{d.restricted === 1 ? '' : 's'} in your unit (restricted). Only the count is shown.</p><Button onClick={() => setReqOpen(true)}>Request access</Button></div>}

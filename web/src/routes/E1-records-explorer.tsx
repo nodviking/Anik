@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { records, officerName } from '../lib/api';
+import { AddWatch } from '../components/AddWatch';
 import { Button, Dialog, Field, KV, Load, MoreMenu, PageHead, SidePanel, Table, Tabs, useApi, Empty } from '../components/ui';
 import { VirtualRecords } from '../components/VirtualRecords';
 import { ExportDialog } from '../components/ExportDialog';
@@ -82,12 +83,12 @@ export function Explorer({ caseId, title, sub, extraActions }: { caseId: string;
               { key: 'day', label: 'Day', get: (r) => r.day, render: (r) => <span className="nowrap">{fmtDate(r.day)}</span> }, { key: 'count', label: 'Records', num: true, bar: true, get: (r) => r.count }, { key: 'night', label: 'Night', num: true, get: (r) => r.night }, { key: 'duration', label: 'Talk time', num: true, get: (r) => r.duration, render: (r) => fmtDuration(r.duration) },
             ]} />}
           </>}
-          {selC && <SidePanel title={`${selC.subject} and ${fmtMsisdn(selC.number)}`} onClose={() => setPanel(null)} footer={<Link className="btn plain" to={`/cases/${caseId}/numbers/${selC.number.replace('+', '')}`}>Open number in case</Link>}>
+          {selC && <SidePanel title={`${selC.subject} and ${fmtMsisdn(selC.number)}`} onClose={() => setPanel(null)} footer={<><Link className="btn plain" to={`/cases/${caseId}/numbers/${selC.number.replace('+', '')}`}>Open number in case</Link><AddWatch caseId={caseId} kind="number" value={selC.number} small={false} /></>}>
             <p>{selC.count} records, {fmtDuration(selC.duration)} talk time, {selC.night} at night, {selC.days} distinct days. First {fmtDateTime(selC.first)}, last {fmtDateTime(selC.last)}.</p>
             <Cites cites={citesOf(selC.records)} title={`Records of ${selC.subject} with ${fmtMsisdn(selC.number)}`} />
             <ul className="list-ruled small" style={{ marginTop: 12 }}>{selC.records.slice(0, 30).map((r) => <li key={r.record_id} style={{ padding: '6px 0' }}><Link to={`/cases/${caseId}/records/${r.record_id}`} className="nowrap">{fmtDateTime(r.start_ts)}</Link> {r.call_type} {fmtDuration(r.duration_s)}</li>)}</ul>
           </SidePanel>}
-          {curRec && <SidePanel title={`Record ${curRec.record_id}`} onClose={() => setRec(null)} footer={<><Link className="btn plain primary" style={{ color: 'var(--ink-inv)' }} to={`/cases/${caseId}/records/${curRec.record_id}`}>Open record</Link><Link className="btn plain" to={`/cases/${caseId}/evidence/${curRec.file_id}/preview?row=${curRec.row_no}`}>Row as received</Link></>}>
+          {curRec && <SidePanel title={`Record ${curRec.record_id}`} onClose={() => setRec(null)} footer={<><Link className="btn plain primary" style={{ color: 'var(--ink-inv)' }} to={`/cases/${caseId}/records/${curRec.record_id}`}>Open record</Link><Link className="btn plain" to={`/cases/${caseId}/evidence/${curRec.file_id}/preview?row=${curRec.row_no}`}>Row as received</Link><AddWatch caseId={caseId} kind="number" value={curRec.b_party} small={false} />{curRec.imei && <AddWatch caseId={caseId} kind="imei" value={curRec.imei} small={false} />}</>}>
             <KV rows={[['Time (IST)', <span className="nowrap">{fmtDateTime(curRec.start_ts, true)}</span>], ['Subject', <Subj caseId={caseId} l={curRec.subject} />], ['Type', curRec.call_type], ['Number', <Num caseId={caseId} n={curRec.b_party} />], ['Talk time', fmtDuration(curRec.duration_s)], ['Tower', <TowerLink caseId={caseId} cell={curRec.cell_first} />], ['IMEI', <span className="mono">{curRec.imei}</span>], ['Source', <Cites cites={citesOf([curRec])} max={1} />]]} />
             <div className="label" style={{ marginTop: 16 }}>Row as received</div>
             <div className="code noprompt" style={{ marginTop: 6 }}>{curRec.row_text}</div>

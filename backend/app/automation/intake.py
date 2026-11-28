@@ -123,7 +123,7 @@ def intake_file(ctx: runner.JobCtx) -> dict[str, Any]:
 def after_new_version(case_id: str, v: int, on_behalf: str, why: str) -> list[str]:
     """Queues the work that follows every new dataset version (manual or automatic). One job per version and kind."""
     out = []
-    for t in ("case.refresh",):
+    for t in ("case.refresh", "watchlist.check"):
         if t in runner.TYPES:
             out.append(runner.enqueue(t, on_behalf=on_behalf, trigger=why, case_id=case_id, inputs={"version": v}, key=f"{t}:{case_id}:v{v}")["id"])
     return out

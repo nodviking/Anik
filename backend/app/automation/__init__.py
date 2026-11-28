@@ -5,5 +5,5 @@ scheduled jobs. Each module registers its job types and hooks when imported."""
 def load_all() -> None:
     import importlib
 
-    for m in ("jobs_basic", "intake", "refresh", "briefing"):
+    for m in ("jobs_basic", "intake", "refresh", "briefing", "watchlist"):
         importlib.import_module(f"{__name__}.{m}")
