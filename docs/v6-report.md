@@ -1,0 +1,129 @@
+# ANIK v6 report
+
+## 1.1 Route inventory and decisions
+
+Every route of `web/tools/allroutes.txt` and `web/tools/v5routes.txt` (121 routes in `web/src/routeTable.ts`). Keep: 43. Merge into another page: 39. Delete: 39.
+
+| Route | Title | Path | Decision | Where it goes |
+|---|---|---|---|---|
+| A1 | Sign in | `/login` | Keep | Sign-in, redesigned as a split card (4.3) |
+| A2 | Second factor | `/login/verify` | Keep | Second factor on the same card |
+| A3 | Choose working unit | `/login/unit` | Keep | Working unit |
+| A4 | Screen locked | `/session/locked` | Keep | Screen locked |
+| A5 | Access help | `/access-help` | Keep | Access help |
+| A6 | Signed out | `/logout` | Keep | Signed out |
+| B1 | Home | `/home` | Keep | Home: greeting, Continue, four counts, Today |
+| B1d | Home | `/dashboard` | Merge | Alias of Home |
+| B2 | Inbox | `/inbox` | Merge | Inbox: replaced by the activity panel and Home "Today" |
+| B3 | My tasks | `/tasks` | Delete | My tasks: not used by the v5 path |
+| B4 | Global search | `/search` | Keep | Global search, rebuilt on the v5 store with inline answers (4.4) |
+| B5 | My profile | `/account/profile` | Keep | My profile |
+| B6 | Sign-in and security | `/account/security` | Keep | Sign-in and security |
+| B7 | Preferences | `/account/preferences` | Keep | Preferences |
+| B8 | Help centre | `/help` | Keep | Help centre |
+| S1 | Security | `/security` | Merge | Security status: into System health (P10) |
+| B10 | Keyboard shortcuts | `/help/shortcuts` | Keep | Keyboard shortcuts |
+| B9 | Help article | `/help/:articleId` | Keep | Help article |
+| C1 | Case list | `/cases` | Keep | Case list |
+| C2 | New case | `/cases/new` | Keep | New case |
+| C3 | Case overview | `/cases/:caseId` | Keep | Case workspace (Overview), rebuilt after the reference dashboard (4.2) |
+| C4 | Edit case details | `/cases/:caseId/edit` | Merge | Edit case details: into the workspace |
+| C5 | Legal authority and scope | `/cases/:caseId/legal` | Merge | Legal authority: entered in New case, shown in the workspace |
+| C6 | Case members | `/cases/:caseId/members` | Merge | Members: shown in the workspace |
+| C7 | Linked cases | `/cases/:caseId/linked` | Delete | Linked cases |
+| C8 | Case notes | `/cases/:caseId/notes` | Delete | Case notes |
+| C9 | Case tasks | `/cases/:caseId/tasks` | Delete | Case tasks |
+| C10 | Case activity | `/cases/:caseId/activity` | Merge | Case activity: the workspace activity panel |
+| C11 | Case settings and closure | `/cases/:caseId/settings` | Delete | Case settings and closure |
+| D1 | Evidence files | `/cases/:caseId/evidence` | Keep | Evidence files |
+| D2 | Add evidence files | `/cases/:caseId/evidence/upload` | Keep | Add evidence, with custody details |
+| D3 | File detail and chain of custody | `/cases/:caseId/evidence/:fileId` | Keep | File detail and chain of custody, rebuilt on v5 (validation report, custody log, hashes) |
+| D4 | Column mapping | `/cases/:caseId/evidence/:fileId/mapping` | Keep | Column mapping |
+| D5 | Data quality report | `/cases/:caseId/evidence/:fileId/quality` | Merge | Data quality: into File detail |
+| D6 | Rows as received | `/cases/:caseId/evidence/:fileId/preview` | Merge | Rows as received: Records, original view |
+| D7 | Certificate details draft | `/cases/:caseId/evidence/:fileId/certificate` | Keep | Court certificate draft (Sec. 63 BSA), rebuilt on v5 custody |
+| E1 | Records explorer | `/cases/:caseId/records` | Keep | Records |
+| E3 | Saved view | `/cases/:caseId/records/views/:viewId` | Delete | Saved views |
+| E2 | Record detail | `/cases/:caseId/records/:recordId` | Merge | Record detail: Records side panel |
+| E4 | Subjects | `/cases/:caseId/subjects` | Merge | Subjects: the workspace subject strip |
+| E5 | Subject profile | `/cases/:caseId/subjects/:subjectId` | Merge | Subject profile: the workspace |
+| E6 | Number in case | `/cases/:caseId/numbers/:msisdn` | Merge | Number in case: global search and Records filter |
+| E7 | Device in case | `/cases/:caseId/devices/:imei` | Merge | Device in case: handset and SIM changes |
+| F1 | Analysis home | `/cases/:caseId/analysis` | Keep | Analyse: one card per question |
+| F2 | Contact frequency | `/cases/:caseId/analysis/contacts` | Merge | Contact frequency: Analyse question "Who talks to whom" |
+| F3 | Common numbers | `/cases/:caseId/analysis/common` | Merge | Common numbers: Analyse question |
+| F4 | Activity timeline | `/cases/:caseId/analysis/timeline` | Merge | Activity timeline: the workspace timeline |
+| F5 | Location and movement | `/cases/:caseId/analysis/location` | Keep | Map, rebuilt on v5 with the scrubber and co-location |
+| F6 | Co-location | `/cases/:caseId/analysis/colocation` | Merge | Co-location: Map and Analyse |
+| F7 | Handset and SIM changes | `/cases/:caseId/analysis/devices` | Merge | Handset and SIM changes: Analyse question |
+| F8 | IPDR sessions and IP attribution | `/cases/:caseId/analysis/ipdr` | Merge | IPDR: Analyse question "Internet sessions" |
+| F9 | Patterns and anomalies | `/cases/:caseId/analysis/patterns` | Merge | Patterns: Analyse, "Who talks to whom" tab |
+| F10 | Tower in case | `/cases/:caseId/analysis/towers/:cellId` | Delete | Tower in case: tower detail in the Map side panel |
+| F11 | Contact network | `/cases/:caseId/network` | Keep | Network graph, rebuilt on v5 with Explain |
+| F19 | Tower dumps | `/cases/:caseId/analysis/dumps` | Merge | Tower dumps: Records (one file) and Analyse |
+| D8 | Data quality | `/cases/:caseId/quality` | Merge | Case data quality: File detail |
+| F12 | CGNAT resolver | `/cases/:caseId/analysis/cgnat` | Merge | CGNAT resolver: Analyse, Internet sessions |
+| F13 | Co-travel and convoy | `/cases/:caseId/analysis/cotravel` | Delete | Co-travel: replaced by co-location |
+| F14 | Silent handover | `/cases/:caseId/analysis/handover` | Delete | Silent handover |
+| F15 | Dark calls | `/cases/:caseId/analysis/darkcalls` | Delete | Dark calls: service indicators in Internet sessions |
+| F16 | Lead Hunter | `/cases/:caseId/analysis/leads` | Delete | Lead Hunter |
+| F17 | Calls between subjects | `/cases/:caseId/analysis/direct` | Merge | Calls between subjects: Ask and Analyse |
+| F20 | Analysis question | `/cases/:caseId/analysis/q/:tool` | Keep | Analysis question |
+| F21 | Compare files | `/cases/:caseId/analysis/compare` | Keep | Compare files |
+| F18 | Night activity | `/cases/:caseId/analysis/night` | Merge | Night activity: Analyse question |
+| G1 | Assistant: new conversation | `/cases/:caseId/assistant` | Keep | Ask |
+| G2 | Assistant conversation | `/cases/:caseId/assistant/:threadId` | Merge | Assistant conversation: Ask |
+| G3 | Answer evidence view | `/cases/:caseId/assistant/:threadId/answers/:answerId` | Merge | Answer evidence: citations open Records |
+| H0 | All boards | `/boards` | Delete | All boards |
+| H1 | Boards | `/cases/:caseId/boards` | Delete | Boards |
+| H2 | Board editor | `/cases/:caseId/boards/:boardId` | Delete | Board editor |
+| H3 | Board versions | `/cases/:caseId/boards/:boardId/versions` | Delete | Board versions |
+| H4 | Board print layout | `/cases/:caseId/boards/:boardId/print` | Delete | Board print |
+| I1 | Findings | `/cases/:caseId/findings` | Keep | Findings and report |
+| I2 | Finding detail and verification | `/cases/:caseId/findings/:findingId` | Merge | Finding detail: the checklist in Findings |
+| I8 | Courtroom storyboard | `/cases/:caseId/storyboard` | Delete | Courtroom storyboard |
+| I9 | Court certificate (Sec. 63 BSA) | `/cases/:caseId/section63` | Merge | Section 63 pack: Court certificate draft (D7) |
+| I3 | Reports | `/cases/:caseId/reports` | Merge | Reports: Findings and report |
+| I4 | New report | `/cases/:caseId/reports/new` | Merge | New report: Findings and report |
+| I5 | Report editor | `/cases/:caseId/reports/:reportId` | Merge | Report editor: Findings and report |
+| I6 | Report review | `/cases/:caseId/reports/:reportId/review` | Delete | Report review workflow |
+| I7 | Report preview and issue | `/cases/:caseId/reports/:reportId/export` | Merge | Report preview: PDF and Excel export |
+| J1 | Records check | `/records-check` | Delete | Records check |
+| J3 | Records check history | `/records-check/history` | Delete | Records check history |
+| J2 | Records check result | `/records-check/:requestId` | Delete | Records check result |
+| K1 | Requisitions | `/requisitions` | Delete | Requisitions |
+| K2 | New requisition | `/requisitions/new` | Delete | New requisition |
+| K3 | Requisition detail | `/requisitions/:requisitionId` | Delete | Requisition detail |
+| L1 | Number lookup | `/lookup/number/:msisdn` | Merge | Number lookup: global search |
+| L2 | IMEI lookup | `/lookup/imei/:imei` | Merge | IMEI lookup: global search |
+| L3 | IP address lookup | `/lookup/ip/:ip` | Merge | IP lookup: global search and Internet sessions |
+| M1 | Playbooks | `/playbooks` | Delete | Playbooks |
+| M2 | Playbook detail | `/playbooks/:playbookId` | Delete | Playbook detail |
+| M3 | Edit playbook | `/playbooks/:playbookId/edit` | Delete | Edit playbook |
+| N1 | Cell towers | `/reference/towers` | Keep | Cell towers: tower list import (2.4) |
+| N2 | Import tower list | `/reference/towers/import` | Merge | Import tower list: Cell towers |
+| N3 | Operator file formats | `/reference/operator-formats` | Delete | Operator file formats: the layout registry is automatic |
+| N4 | Operator format detail | `/reference/operator-formats/:formatId` | Delete | Operator format detail |
+| N5 | IP ranges and service numbers | `/reference/ip-ranges` | Delete | IP ranges and service numbers |
+| T3 | Enrichment lists | `/reference/enrichment` | Delete | Enrichment lists |
+| O1 | Unit supervision | `/supervision` | Delete | Unit supervision: supervisors use the case list |
+| T2 | Unit automation | `/supervision/automation` | Delete | Unit automation |
+| O2 | Review queue | `/supervision/reviews` | Delete | Review queue |
+| P1 | Administration overview | `/admin` | Keep | Administration overview |
+| P2 | Users | `/admin/users` | Keep | Users (read-only from the unit server) |
+| P4 | Add user | `/admin/users/new` | Delete | Add user: done on the unit server |
+| P3 | User detail | `/admin/users/:userId` | Delete | User detail |
+| P5 | Roles and permissions | `/admin/roles` | Keep | Roles and permissions |
+| P6 | Units | `/admin/units` | Delete | Units |
+| P7 | Retention and deletion | `/admin/retention` | Keep | Retention and deletion |
+| P8 | Audit log | `/admin/audit` | Keep | Audit log |
+| P9 | Audit chain verification | `/admin/audit/verify` | Merge | Audit chain verification: System health |
+| P10 | System health and jobs | `/admin/system` | Keep | System health |
+| P12 | Devices | `/admin/devices` | Delete | Devices: device certificates stay in ops scripts |
+| P11 | Backups | `/admin/backups` | Keep | Backups |
+| T1 | Automatic job | `/automation/jobs/:jobId` | Delete | Automatic job |
+| Q1 | Not permitted | `/403` | Keep | Not permitted |
+| Q2 | Page not found | `/404` | Keep | Page not found |
+| Q3 | Something went wrong | `/500` | Keep | Something went wrong |
+| Q4 | Maintenance | `/maintenance` | Keep | Maintenance |
+| Q5 | Connection lost | `/offline` | Keep | Connection lost |
