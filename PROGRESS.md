@@ -2,6 +2,7 @@
 
 Newest first. One line per commit: time, hash, summary.
 
+- 2026-11-28 20:36 (this commit) feat(import): layout registry and DuckDB engine; every layout of the organisers' index reads, never a silent zero
 - 2026-11-28 17:30 (this commit) docs(security): VAPT retest; F1 to F5 fixed, F6 and F10 open, new F11; risk Low
 - 2026-11-28 17:05 dd7cf7e feat(evidence): Add evidence runs the same automation as the intake folder
 - 2026-11-28 16:40 ddb233b sec(surface): dev server serves web/ only; public health is status ok; docs and detail for admins (VAPT F4 to F6)

@@ -1,0 +1,154 @@
+{
+ "files": [
+  {
+   "file": "7000100001_1.csv",
+   "layout": "AIRTEL26",
+   "operator": "Airtel",
+   "kind": "cdr",
+   "rows": 440
+  },
+  {
+   "file": "404_70_1518_11004_01.csv",
+   "layout": "AIRTEL26",
+   "operator": "Airtel",
+   "kind": "tower",
+   "rows": 147
+  },
+  {
+   "file": "IP 7000100001.csv",
+   "layout": "AIRTEL28",
+   "operator": "Airtel",
+   "kind": "ipdr",
+   "rows": 180
+  },
+  {
+   "file": "public_ip4_106.0.0.10_1.csv",
+   "layout": "AIRTEL28",
+   "operator": "Airtel",
+   "kind": "ipdr",
+   "rows": 18
+  },
+  {
+   "file": "private_ip6_2401.4900.0000.0000.0000.0000.f000.0001_1.csv",
+   "layout": "AIRTEL18",
+   "operator": "Airtel",
+   "kind": "ipdr",
+   "rows": 12
+  },
+  {
+   "file": "7000300003_100000001_INC202608011000.csv",
+   "layout": "DOT22",
+   "operator": "Vodafone Idea",
+   "kind": "cdr",
+   "rows": 369
+  },
+  {
+   "file": "356900000030016_100000003_INC202608011002__Voice.csv",
+   "layout": "DOT22",
+   "operator": "Vodafone Idea",
+   "kind": "cdr",
+   "rows": 381
+  },
+  {
+   "file": "404601000011004_100000004_INC202608011003_CH_1_1_H.csv",
+   "layout": "DOT22",
+   "operator": "Vodafone Idea",
+   "kind": "tower",
+   "rows": 63
+  },
+  {
+   "file": "7000300003_100000005_INC202608011004.csv",
+   "layout": "VIL18_GPRS",
+   "operator": "Vodafone Idea",
+   "kind": "ipdr",
+   "rows": 200
+  },
+  {
+   "file": "7000300003_100000006_INC202608011005.csv",
+   "layout": "VIL27",
+   "operator": "Vodafone Idea",
+   "kind": "ipdr",
+   "rows": 150
+  },
+  {
+   "file": "LEA00000000000000000001_VVM_7000200002_100.csv",
+   "layout": "DOT22",
+   "operator": "Jio",
+   "kind": "cdr",
+   "rows": 386
+  },
+  {
+   "file": "LEA00000000000000000002_VVM_405868A1B2C04_101.csv",
+   "layout": "DOT22",
+   "operator": "Jio",
+   "kind": "tower",
+   "rows": 80
+  },
+  {
+   "file": "7000200002.csv",
+   "layout": "DOT15",
+   "operator": "Jio",
+   "kind": "cdr",
+   "rows": 386
+  },
+  {
+   "file": "10000001_10000002_0_1.csv",
+   "layout": "DOT35",
+   "operator": "Jio",
+   "kind": "ipdr",
+   "rows": 240
+  },
+  {
+   "file": "10000003_1_10000004_CELL ID_IPDRNAT_405868A1B2C01_20260701000000_20260731235959.csv",
+   "layout": "DOT31",
+   "operator": "Jio",
+   "kind": "ipdr",
+   "rows": 180
+  },
+  {
+   "file": "10000005_10000006_1_1.csv",
+   "layout": "JIO30",
+   "operator": "Jio",
+   "kind": "ipdr",
+   "rows": 160
+  },
+  {
+   "file": "7000400004_cdr.csv",
+   "layout": "BSNL22_XLQ",
+   "operator": "BSNL",
+   "kind": "cdr",
+   "rows": 206
+  },
+  {
+   "file": "6000001_40459C7ED1000004_20-JUL-26_20-JUL-26.csv",
+   "layout": "BSNL22_XLQ",
+   "operator": "BSNL",
+   "kind": "tower",
+   "rows": 50
+  }
+ ],
+ "expect": {
+  "subjects": {
+   "SA": "7000100001",
+   "SJ": "7000200002",
+   "SV": "7000300003",
+   "SB": "7000400004"
+  },
+  "common_all": "7000900001",
+  "common_sa_sj": "7000900002",
+  "sj_imeis": [
+   "35690000002001",
+   "35690000002002"
+  ],
+  "sv_imei": "35690000003001",
+  "sv_sim2": "7000300099",
+  "dump_cell_airtel": "404-70-1518-11004",
+  "cgnat_ip": "106.0.0.10",
+  "lookup": {
+   "ip": "106.0.0.10",
+   "port": 40001,
+   "at": "2026-07-20 10:15:30",
+   "subscriber": "7000100001"
+  }
+ }
+}
