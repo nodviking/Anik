@@ -9,12 +9,14 @@ import { fmtDateTime, fmtInt, fmtMsisdn, fmtWhen } from '../lib/format';
 import type { Answer } from '../server/types';
 import { AskChart } from '../viz/AskChart';
 
-/** Figures for the one row under the answer: the first result row's counts and durations, up to three. */
+/** Figures for the one row under the answer: the first result row's counts and durations. */
 function figuresOf(a: Answer): { v: string; l: string }[] {
   const d = a.details; if (!d || !d.rows.length || a.kind !== 'answer') return [];
   const r = d.rows[0];
   return d.cols.map((c, i) => ({ c, v: r[i] })).slice(1).filter(({ c, v }) => !/label|number|subject|tower|area|first|last|time \(ist\)/i.test(c) && v !== '' && v != null && (typeof v === 'number' ? v < 1e8 : /^(\d+ h)?( ?\d+ min)?( ?\d+ s)?$/.test(String(v)) && /\d/.test(String(v))))
-    .slice(0, 3).map(({ c, v }) => ({ v: typeof v === 'number' ? fmtInt(v) : String(v), l: ({ out: 'outgoing', in: 'incoming' } as Record<string, string>)[c.toLowerCase()] || c.toLowerCase() }));
+    // per-subject counts show every subject (UI review, bug 8); other figures up to three. Codes keep their capitals.
+    .slice(0, d.cols.filter((c) => /^(S\d|N\d|V)$/.test(c)).length >= 3 ? 8 : 3)
+    .map(({ c, v }) => ({ v: typeof v === 'number' ? fmtInt(v) : String(v), l: ({ out: 'outgoing', in: 'incoming' } as Record<string, string>)[c.toLowerCase()] || (/^(S\d|N\d|V|[A-E])$/.test(c) ? `subject ${c}` : c.toLowerCase()) }));
 }
 /** The ranked list under the answer: rows 2 to 5 of the result, with a bar on the first count column. */
 function rankOf(a: Answer): { label: string; value: number; text: string }[] {

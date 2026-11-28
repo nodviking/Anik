@@ -38,6 +38,8 @@ export default function NewCase() {
   const [sev, setSev] = useState<Severity>(existing?.severity || 'S3');
   const [sevReason, setSevReason] = useState('');
   useEffect(() => { setMax((m) => Math.max(m, step)); }, [step]);
+  // each step opens at the top of the page, so the layout never appears to jump (UI review, bug 5)
+  useEffect(() => { window.scrollTo({ top: 0 }); document.getElementById('main')?.scrollTo?.({ top: 0 }); }, [step]);
 
   const validate = (n: number) => {
     const e: Record<string, string> = {};

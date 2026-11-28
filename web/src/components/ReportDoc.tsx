@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import type { Board, EvidenceFile, Finding, Report, ReportBlock } from '../server/types';
 import { BoardScene, bounds } from './BoardCanvas';
 import { Cites } from './evidence';
+import { CopyBtn } from './ui';
 import { fmtBytes, fmtDate, fmtDateTime } from '../lib/format';
 import { officerName } from '../lib/api';
 
@@ -17,7 +18,7 @@ export function BlockView({ b, findings, boards, files, live, quoteHl }: { b: Re
     const text = live ? f.statement : b.snapshot || f.statement;
     return <div className="live">{live && <span className="tag">Live until issue</span>}<p style={{ margin: 0 }}>{hl(text)}</p><div className="small" style={{ marginTop: 4 }}>Finding {f.id}, {f.status.toLowerCase()}{f.verifier ? ` by ${officerName(f.verifier)} on ${fmtDate(f.verifiedAt)}` : ''}. Sources: <Cites cites={f.citations} max={3} /></div></div>;
   }
-  if (b.kind === 'hashes') return <div className="live">{live && <span className="tag">Live until issue</span>}<table className="t hashtab"><thead><tr><th>File</th><th>Size</th><th>Received</th></tr></thead><tbody>{files.filter((f) => f.status !== 'Excluded').map((f) => <Fragment key={f.id}><tr className="hrow"><td>{f.id} {f.name}</td><td className="nowrap">{fmtBytes(f.size)}</td><td className="nowrap">{fmtDate(f.provenance.receivedOn)}</td></tr><tr className="hsha"><td colSpan={3}><span className="small muted">SHA-256 </span><span className="mono wrap">{f.sha256}</span></td></tr></Fragment>)}</tbody></table></div>;
+  if (b.kind === 'hashes') return <div className="live">{live && <span className="tag">Live until issue</span>}<table className="t hashtab"><thead><tr><th>File</th><th>Size</th><th>Received</th></tr></thead><tbody>{files.filter((f) => f.status !== 'Excluded').map((f) => <Fragment key={f.id}><tr className="hrow"><td>{f.id} {f.name}</td><td className="nowrap">{fmtBytes(f.size)}</td><td className="nowrap">{fmtDate(f.provenance.receivedOn)}</td></tr><tr className="hsha"><td colSpan={3}><span className="small muted">SHA-256 </span>{live ? <span className="row" style={{ display: 'inline-flex', gap: 6, flexWrap: 'nowrap' }}><span className="mono" title={f.sha256}>{f.sha256.slice(0, 16)}…</span><CopyBtn text={f.sha256} label="Copy hash" /></span> : <span className="mono hashfull">{f.sha256}</span>}</td></tr></Fragment>)}</tbody></table></div>;
   if (b.kind === 'board') {
     const bd = boards.find((x) => x.id === b.ref);
     if (!bd) return null;

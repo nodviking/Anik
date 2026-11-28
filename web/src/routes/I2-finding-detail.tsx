@@ -71,8 +71,8 @@ function Detail({ caseId, findingId }: { caseId: string; findingId: string }) {
               <Table rows={d.rows} rowKey={(x) => x.ct.fileId + x.ct.row} onRow={(x) => nav(`/cases/${caseId}/evidence/${x.ct.fileId}/preview?row=${x.ct.row}`)} defaultSort={{ key: 't', dir: 'asc' }} cols={[
                 { key: 'c', label: 'Citation', get: (x) => x.ct.row, render: (x) => <span className="cite" title={citeName(x.ct.fileId)}>{x.ct.fileId} : {x.ct.row}</span> },
                 { key: 't', label: 'Time (IST)', get: (x) => x.r?.start_ts || x.s?.start_ts || 0, render: (x) => <span className="nowrap small">{fmtDateTime(x.r?.start_ts || x.s?.start_ts, true)}</span> },
-                { key: 'w', label: 'Record', get: (x) => x.r?.subject || '', render: (x) => x.r ? `${x.r.subject} ${x.r.call_type} ${fmtMsisdn(x.r.b_party)} ${fmtDuration(x.r.duration_s)}` : `${x.s?.public_ip}:${x.s?.public_port}` },
-                { key: 'o', label: 'Original row', get: (x) => (x.r || x.s)?.row_text || '', render: (x) => <span className="mono small">{(x.r || x.s)?.row_text}</span> },
+                { key: 'w', label: 'Record', get: (x) => x.r?.subject || '', render: (x) => <span className="nowrap">{x.r ? `${x.r.subject} ${x.r.call_type} ${fmtMsisdn(x.r.b_party)} ${fmtDuration(x.r.duration_s)}` : `${x.s?.public_ip}:${x.s?.public_port}`}</span> },
+                { key: 'o', label: 'Original row', get: (x) => (x.r || x.s)?.row_text || '', render: (x) => <details className="rowtext" onClick={(e) => e.stopPropagation()}><summary className="mono small">{(x.r || x.s)?.row_text}</summary><div className="mono small">{(x.r || x.s)?.row_text}</div></details> },
               ]} />
             </section>
           </div>

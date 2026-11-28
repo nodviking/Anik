@@ -90,7 +90,7 @@ export default function AddEvidence() {
               <Field label="Medium" required id="pm"><select id="pm" className="input" value={prov.medium} onChange={(e) => setProv({ ...prov, medium: e.target.value })}><option>Official email (nodal officer)</option><option>Operator portal download</option><option>Sealed CD or DVD</option><option>Pen drive handed over</option></select></Field>
               <p className="small muted">These go into the chain-of-custody record and the certificate draft. Files never leave the unit server.</p>
             </aside>
-            <div className="span-12"><SampleFiles /></div>
+            <div className="span-12"><SampleFiles caseId={caseId} /></div>
           </div>
         )}
         {zipPw && <Dialog title={`Password for ${zipPw.name}?`} onClose={() => setZipPw(null)} actions={<><Button onClick={() => setZipPw(null)}>Cancel</Button><Button kind="primary" onClick={() => setZipPw(null)}>Open archive</Button></>}><p>The password is used once to open the archive and is not stored.</p><Field label="Archive password" id="zp"><input id="zp" type="password" className="input" /></Field><p className="small muted">Archives in this training build hold no files; extract operator files before adding them.</p></Dialog>}
@@ -99,10 +99,12 @@ export default function AddEvidence() {
   );
 }
 
-/** Sample operator files from the synthetic training case, for demonstrating the importer by drag and drop. */
-export function SampleFiles() {
+/** Sample operator files of this case's synthetic training set, for demonstrating the importer by drag and drop.
+ *  Hidden in a case with no samples of its own (UI review, bug 3). */
+export function SampleFiles({ caseId, emptyText }: { caseId: string; emptyText?: string }) {
   const [list, setList] = useState<{ name: string; bytes: Uint8Array; mime: string; caseId: string; note: string }[] | null>(null);
-  useEffect(() => { evidence.samples().then(setList); }, []);
+  useEffect(() => { evidence.samples().then((l) => setList(l.filter((f) => f.caseId === caseId))); }, [caseId]);
+  if (list && list.length === 0) return emptyText ? <p className="muted">{emptyText}</p> : null;
   return (
     <section className="panel">
       <div className="panel-head"><h2>Sample files, training case</h2><span className="small muted">Synthetic data. Download, then drag into the drop area above.</span></div>

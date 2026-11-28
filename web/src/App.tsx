@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ROUTES, roleOk, type RouteDef } from './routeTable';
@@ -16,6 +16,16 @@ export const queryClient = new QueryClient({ defaultOptions: { queries: { staleT
 
 const modules = import.meta.glob<{ default: ComponentType }>('./routes/*.tsx');
 const lazyFor = (file: string) => lazy(modules[`./routes/${file}.tsx`] as () => Promise<{ default: ComponentType }>);
+// Sign-in is the first page most people see: start loading it at once, and show the plain page colour (not the grey
+// loading shimmer) while it arrives (UI review 28-11-2026, bug 9).
+if (typeof window !== 'undefined' && /^\/(login|logout)?$/.test(window.location.pathname)) void modules['./routes/A1-sign-in.tsx']?.();
+
+/** The loading shimmer, shown only when loading takes longer than 400 ms, so quick loads never flash grey. */
+function SlowSkeleton() {
+  const [show, setShow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setShow(true), 400); return () => clearTimeout(t); }, []);
+  return show ? <Skeleton /> : null;
+}
 const DevComponents = lazy(() => import('./dev/Components'));
 const DevPerf = lazy(() => import('./dev/Perf'));
 
@@ -118,12 +128,12 @@ function Prefs() {
 function Root() {
   const loc = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
-  return <ToastProvider><EvidenceProvider><Shortcuts /><IdleLock /><ShellNotices /><TestTour /><Prefs /><Suspense fallback={<div style={{ padding: 32 }}><Skeleton /></div>}><Outlet /></Suspense></EvidenceProvider></ToastProvider>;
+  return <ToastProvider><EvidenceProvider><Shortcuts /><IdleLock /><ShellNotices /><TestTour /><Prefs /><Suspense fallback={<div style={{ padding: 32 }}><SlowSkeleton /></div>}><Outlet /></Suspense></EvidenceProvider></ToastProvider>;
 }
 
 function wrap(r: RouteDef) {
   const C = lazyFor(r.file);
-  const inner = <Suspense fallback={<Skeleton />}><C /></Suspense>;
+  const inner = <Suspense fallback={r.layout === 'access' || r.layout === 'system' ? null : <SlowSkeleton />}><C /></Suspense>;
   const L: Record<string, (c: ReactNode) => ReactNode> = {
     access: (c) => c, print: (c) => c, system: (c) => <SystemLayout>{c}</SystemLayout>,
     global: (c) => <GlobalShell>{c}</GlobalShell>, account: (c) => <AccountShell>{c}</AccountShell>, admin: (c) => <AdminShell>{c}</AdminShell>,

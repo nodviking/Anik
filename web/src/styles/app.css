@@ -1165,3 +1165,23 @@ a.auto-tag:hover { border-color: var(--border-strong); color: var(--ink); }
 .codebox { background: var(--surface-2); border-radius: var(--r-input); padding: 12px; overflow: auto; max-height: 360px; margin-top: 8px; white-space: pre-wrap; word-break: break-word; }
 .briefing { margin-top: 24px; }
 .brief-sub { font-size: 15px; font-weight: 600; margin: 4px 0 4px; }
+
+/* Section panels with many items (Settings for administrators): the list scrolls inside the panel; the title and the
+   officer block stay in place, so the last item is never cut off by the panel edge (UI review, bug 4). */
+.secpanel { overflow: hidden; }
+.secpanel > nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; margin-right: -6px; padding-right: 6px; padding-bottom: 8px; }
+.secpanel > .sp-foot2, .secpanel > .ms-foot, .secpanel > .sp-foot { flex: none; }
+
+/* UI review 28-11-2026, bugs 6 and 7: hashes and original rows never spill out of their column */
+.hashtab { table-layout: fixed; width: 100%; }
+.hashtab .hrow td:first-child { overflow-wrap: anywhere; }
+.hashfull { word-break: break-all; }
+.rowtext { max-width: 460px; }
+.rowtext summary { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; list-style: none; }
+.rowtext summary::-webkit-details-marker { display: none; }
+.rowtext[open] summary { display: none; }
+.rowtext > div { white-space: pre-wrap; word-break: break-all; }
+
+/* Sign-in and unit choice appear at once: no entrance animation on the access pages (UI review, bug 9). */
+.access-form, .access-split, .access-split.enter { animation: none; }
+.hashtab th:first-child { width: 60%; } .hashtab th:nth-child(2), .hashtab th:nth-child(3) { width: 20%; }

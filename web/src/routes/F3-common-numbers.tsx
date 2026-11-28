@@ -1,4 +1,5 @@
 // F3 Common numbers: shared contacts and direct links. Facts only; interpretation stays with the officer.
+import { useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { analysis } from '../lib/api';
 import { Chips, Load, PageHead, Table, useApi, sum, Empty } from '../components/ui';
@@ -18,6 +19,16 @@ export default function CommonNumbers() {
   const nav = useNavigate();
   const s = useSession();
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); };
+  // A link from an older case or seed may name subjects this case does not have: keep the known ones, and open on
+  // every subject when fewer than two remain, so the first view always shows the overlap (UI review, bug 2).
+  const known = q.data?.subs.map((x) => x.letter);
+  useEffect(() => {
+    if (!known || !subjects) return;
+    const ok = subjects.filter((x) => known.includes(x));
+    if (ok.length === subjects.length) return;
+    set('subjects', ok.length >= 2 ? ok.join(',') : null);
+    if (region) set('region', null);
+  }, [known?.join(','), subjects?.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Load q={q}>{(d) => {
       const subs = subjects || d.subs.map((x) => x.letter);

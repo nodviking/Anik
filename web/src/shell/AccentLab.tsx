@@ -35,8 +35,8 @@ export function AccentLab() {
   useEffect(() => { const h = (e: KeyboardEvent) => { if (e.ctrlKey && e.shiftKey && (e.key === 'A' || e.key === 'a')) { e.preventDefault(); setOpen((o) => !o); } }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
   if (!accentLabAllowed(s?.roles)) return null;
   return (
-    <div style={{ position: 'fixed', left: 108, bottom: 20, zIndex: 65 }}>
-      {open && <div className="menu" style={{ position: 'absolute', bottom: 52, left: 0, top: 'auto', right: 'auto', width: 520, padding: 16 }} role="dialog" aria-label="Accent colour (testing)"><div className="l2" style={{ marginBottom: 8 }}>Accent colour (testing)</div><AccentControl /></div>}
+    <div style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 65 }}>
+      {open && <div className="menu" style={{ position: 'absolute', bottom: 52, right: 0, top: 'auto', left: 'auto', width: 520, padding: 16 }} role="dialog" aria-label="Accent colour (testing)"><div className="l2" style={{ marginBottom: 8 }}>Accent colour (testing)</div><AccentControl /></div>}
       <button className="iconbtn" style={{ width: 40, height: 40, background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: '50%' }} aria-label="Accent colour (testing), Ctrl Shift A" aria-expanded={open} onClick={() => setOpen(!open)}><Palette size={18} color="var(--accent)" /></button>
     </div>
   );

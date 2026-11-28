@@ -7,7 +7,7 @@ const OUT = new URL('../../ss/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 for (const f of readdirSync(OUT)) if (f.endsWith('.png')) unlinkSync(OUT + f);
 const BASE = 'http://localhost:5173';
-const K = '/cases/CR-2026-0142';
+const K = '/cases/CR-2026-0214';
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 const page = await ctx.newPage();
@@ -59,7 +59,7 @@ await page1('A5-access-help', '/access-help');
 
 // ---------- B: home and personal (IO) ----------
 await page1('B1-dashboard', '/dashboard');
-await step('B1-user-menu', async () => { await page.click('.topbtn.dark'); await wait(400); await shot('B1-feature-user-menu', false); await esc(); await page.mouse.click(700, 500); });
+await step('B1-user-menu', async () => { await page.click('text=Device verified'); await wait(400); await shot('B1-feature-user-menu', false); await esc(); await page.mouse.click(700, 500); });
 await page1('B2-inbox', '/inbox');
 await step('B2-reading-pane', async () => { await page.click('.inboxrow >> nth=0'); await wait(600); await shot('B2-feature-reading-pane', false); });
 await page1('B3-my-tasks', '/tasks');
@@ -80,11 +80,11 @@ await page1('C1-case-list-closed', '/cases?status=closed');
 await page1('C2-new-case-step1', '/cases/new?step=1');
 await step('C2-new-case-steps', async () => {
   await page.fill('#title', 'Fake job offer fraud, Mansarovar'); await page.fill('#fir', '0171/2026');
-  await page.click('text=Save and continue to Legal authority'); await wait(1000); await shot('C2-new-case-step2-legal');
-  await page.click('text=Save and continue to Team'); await wait(700); await shot('C2-feature-validation-errors');
+  await page.click('button:has-text("Save and continue")'); await wait(1000); await shot('C2-new-case-step2-legal');
+  await page.click('button:has-text("Save and continue")'); await wait(700); await shot('C2-feature-validation-errors');
   await page.fill('#ref', 'REQ/CYB/2026/131'); await page.fill('#rd', '2026-11-25'); await page.fill('#ab', 'DCP Cyber, Jaipur'); await page.fill('#nums', '+91 99280 11223'); await page.fill('#pf', '2026-10-01'); await page.fill('#pt', '2026-11-20');
-  await page.click('label.check:has-text("I confirm")'); await page.click('text=Save and continue to Team'); await wait(1000); await shot('C2-new-case-step3-team');
-  await page.click('text=Save and continue to Playbook'); await wait(1000); await shot('C2-new-case-step4-playbook');
+  await page.click('label.check:has-text("I confirm")'); await page.click('button:has-text("Save and continue")'); await wait(1000); await shot('C2-new-case-step3-team');
+  await page.click('button:has-text("Save and continue")'); await wait(1000); await shot('C2-new-case-step4-playbook');
 });
 await page1('C3-case-overview', K, 1600);
 await step('C3-citation-panel', async () => { await page.click('.cite >> nth=1'); await wait(700); await shot('C3-feature-citation-evidence-panel', false); await esc(); });
@@ -95,7 +95,7 @@ await page1('C6-case-members', `${K}/members`);
 await step('C6-add-member', async () => { await page.click('text=Add member'); await wait(500); await shot('C6-feature-add-member-dialog', false); await esc(); });
 await page1('C7-linked-cases', `${K}/linked`);
 await page1('C8-case-notes', `${K}/notes`);
-await step('C8-new-note', async () => { await page.click('text=New note'); await wait(400); await page.fill('textarea[aria-label=Note]', '**Call with Operator X:** reply for RQ-0451 expected by Friday. See @opX_A #265'); await wait(3800); await shot('C8-feature-note-autosave-and-citation'); });
+await step('C8-new-note', async () => { await page.click('text=New note'); await wait(400); await page.fill('textarea[aria-label=Note]', '**Call with Operator X:** reply for RQ-0601 expected by Friday. See @opX_A #265'); await wait(3800); await shot('C8-feature-note-autosave-and-citation'); });
 await page1('C9-case-tasks', `${K}/tasks`);
 await page1('C10-case-activity', `${K}/activity`);
 await page1('C11-case-settings', `${K}/settings`);
@@ -139,8 +139,8 @@ await page1('F1-analysis-home', `${K}/analysis`);
 await step('F1-pin', async () => { await page.click('text=Pin to board >> nth=0'); await wait(500); await shot('F1-feature-pin-to-board-dialog', false); await esc(); });
 await page1('F2-contact-frequency', `${K}/analysis/contacts?subject=A`);
 await page1('F2-contact-frequency-talk-time', `${K}/analysis/contacts?subject=B&measure=duration`);
-await page1('F3-common-numbers', `${K}/analysis/common?subjects=A,B,C`);
-await page1('F3-common-numbers-night', `${K}/analysis/common?subjects=A,B,C&tod=night&hide=1`);
+await page1('F3-common-numbers', `${K}/analysis/common?subjects=S1,S2,S3`);
+await page1('F3-common-numbers-night', `${K}/analysis/common?subjects=S1,S2,S3&tod=night&hide=1`);
 await page1('F4-activity-timeline-night-14-10', `${K}/analysis/timeline`);
 await page1('F4-activity-timeline-october', `${K}/analysis/timeline?from=${Date.UTC(2026, 9, 1)}&to=${Date.UTC(2026, 9, 31, 23, 59)}`);
 await page1('F5-location-movement', `${K}/analysis/location?subject=A`, 3000);
@@ -158,7 +158,7 @@ await step('F11-node', async () => { await page.click('svg[aria-label="Contact n
 
 // ---------- G: assistant ----------
 await page1('G1-assistant-new', `${K}/assistant`);
-await page1('G2-assistant-conversation', `${K}/assistant/T-0021`);
+await page1('G2-assistant-conversation', `${K}/assistant/T-0001`);
 await step('G2-questions', async () => {
   const ask = async (q) => { await page.fill('#askq', q); await page.keyboard.press('Enter'); await wait(2200); };
   await ask('14 अक्टूबर की रात ए कहाँ था?'); await shot('G2-feature-hindi-question', false);
@@ -169,11 +169,11 @@ await step('G2-questions', async () => {
   await ask('Where was he?'); await shot('G2-feature-clarifying-question', false);
   await ask('Which subscriber used 49.36.112.12 port 40112 at 2026-10-23T15:44:05Z?'); await shot('G2-feature-ipdr-question', false);
 });
-await page1('G3-answer-evidence', `${K}/assistant/T-0021/answers/1`);
+await page1('G3-answer-evidence', `${K}/assistant/T-0001/answers/1`);
 
 // ---------- H: boards ----------
 await page1('H1-boards', `${K}/boards`);
-await page1('H2-board-editor', `${K}/boards/BD-03`, 2000);
+await page1('H2-board-editor', `${K}/boards/BD-01`, 2000);
 await step('H2-features', async () => {
   await page.click('svg[aria-label="Board canvas"] [role=button] >> nth=3'); await wait(600); await shot('H2-feature-card-inspector', false); await esc();
   await page.fill('#instr', 'connect A and C as handler; mark +91 98293 01930 as checked; note: check ATM footage at Raja Park'); await page.click('text=Preview edits'); await wait(500);
@@ -181,26 +181,26 @@ await step('H2-features', async () => {
   await page.click('text=Apply edits'); await wait(1500); await page.click('text=Fit (Ctrl+0)'); await wait(600); await shot('H2-feature-instruction-applied', false);
   await page.click('text=Add data card'); await wait(600); await shot('H2-feature-add-data-card', false); await esc();
 });
-await page1('H3-board-versions', `${K}/boards/BD-03/versions`);
-await page1('H4-board-print-layout', `${K}/boards/BD-03/print?size=A3`, 1800);
+await page1('H3-board-versions', `${K}/boards/BD-01/versions`);
+await page1('H4-board-print-layout', `${K}/boards/BD-01/print?size=A3`, 1800);
 
 // ---------- I: findings and reports ----------
 await page1('I1-findings', `${K}/findings`);
-await page1('I2-finding-detail-verification', `${K}/findings/F-07?mode=verify`);
+await page1('I2-finding-detail-verification', `${K}/findings/F-02?mode=verify`);
 await step('I2-verified', async () => { for (const c of await page.$$('section.panel input[type=checkbox]')) await c.check(); await wait(300); await shot('I2-feature-checklist-ticked'); await page.click('text=Verify finding'); await wait(1200); await shot('I2-feature-verified'); });
-await page1('I2-finding-rejected', `${K}/findings/F-05`);
+await page1('I2-finding-rejected', `${K}/findings/F-01`);
 await page1('I3-reports', `${K}/reports`);
 await page1('I4-new-report', `${K}/reports/new`);
-await page1('I5-report-editor', `${K}/reports/RP-02`);
-await page1('I7-report-preview', `${K}/reports/RP-02/export`, 1500);
+await page1('I5-report-editor', `${K}/reports/RP-01`);
+await page1('I7-report-preview', `${K}/reports/RP-01/export`, 1500);
 
 // ---------- J, K, L, M, N: tools ----------
 await page1('J1-records-check', '/records-check');
 await page1('J2-records-check-result', '/records-check/RC-1182');
 await page1('J3-records-check-history', '/records-check/history');
 await page1('K1-requisitions', '/requisitions');
-await page1('K2-new-requisition', `/requisitions/new?case=CR-2026-0142&imei=864712090388903`);
-await page1('K3-requisition-detail', '/requisitions/RQ-0451');
+await page1('K2-new-requisition', `/requisitions/new?case=CR-2026-0214&imei=864712090388903`);
+await page1('K3-requisition-detail', '/requisitions/RQ-0601');
 await page1('L1-number-lookup', '/lookup/number/919829301930');
 await page1('L2-imei-lookup', '/lookup/imei/864712090388903');
 await page1('L3-ip-lookup', '/lookup/ip/49.36.112.12');
@@ -219,14 +219,14 @@ await step('Hindi', async () => { await go('/account/preferences'); await page.s
 await as('RJ-CYB-1102');
 await page1('O1-unit-supervision', '/supervision');
 await page1('O2-review-queue', '/supervision/reviews');
-await page1('I6-report-review', `${K}/reports/RP-02/review`, 1500);
+await page1('I6-report-review', `${K}/reports/RP-01/review`, 1500);
 await step('I6-approve', async () => { await page.click('text=Approve report'); await wait(500); await shot('I6-feature-approve-dialog', false); await page.fill('#confirm-reason', 'Checked against cited rows.'); await page.click('.dialog .btn.primary'); await wait(1000); });
 await page1('M3-edit-playbook', '/playbooks/online-financial-fraud/edit');
 await page1('C1-case-list-supervisor', '/cases');
 
 // IO issues the approved report
 await as('RJ-CYB-2231');
-await step('I7-issue', async () => { await go(`${K}/reports/RP-02/export`, 1500); await page.click('.settings >> text=Issue report'); await wait(400); await shot('I7-feature-issue-dialog', false); await page.click('.dialog .btn.primary'); await wait(1500); await shot('I7-feature-issued-locked-hashed'); });
+await step('I7-issue', async () => { await go(`${K}/reports/RP-01/export`, 1500); await page.click('.settings >> text=Issue report'); await wait(400); await shot('I7-feature-issue-dialog', false); await page.click('.dialog .btn.primary'); await wait(1500); await shot('I7-feature-issued-locked-hashed'); });
 
 // ---------- P: administration ----------
 await as('RJ-CYB-2690');

@@ -120,7 +120,7 @@ export default function EvidenceFiles() {
           {tab === 'intake' && <IntakePanel caseId={caseId} canAct={!!s?.roles.some((r) => r === 'IO' || r === 'AN')} />}
           {tab === 'coverage' && <Coverage files={cdr.map((f) => ({ id: f.id, label: `${f.subject || ''} ${f.type} ${f.name}`, days: f.coverage!.days }))} />}
           {cur && <FileDrawer caseId={caseId} f={cur} stages={stagesFor(cur.id)} onClose={() => setOpen(null)} onExclude={() => setEx(cur.id)} canEx={canEx(cur)} />}
-          {samples && <Dialog title="Training samples" wide onClose={() => setSamples(false)} actions={<Button onClick={() => setSamples(false)}>Close</Button>}><SampleFiles /></Dialog>}
+          {samples && <Dialog title="Training samples" wide onClose={() => setSamples(false)} actions={<Button onClick={() => setSamples(false)}>Close</Button>}><SampleFiles caseId={caseId} emptyText="This case has no training sample files. Its operator files are already in Evidence." /></Dialog>}
           {ex && <Confirm title={`Exclude ${ex} from analysis?`} body={<p>The file stays stored and listed with its hash. Its rows stop counting in every analysis, and verified findings that cite it return to Unverified.</p>} action="Exclude file" reason onClose={() => setEx(null)} onConfirm={async (r) => { await evidence.exclude(caseId, ex, r); qc.invalidateQueries({ queryKey: [caseId] }); }} />}
         </div>
       );

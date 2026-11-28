@@ -1,5 +1,5 @@
 // API surface, part 1 (PDF Chapter 41): auth, account, home, search, cases, legal, members, notes, tasks, settings.
-import { db, getCase, nextId, officerName, touchData, UNIT } from './store';
+import { db, DEFAULT_THRESHOLDS, getCase, nextId, officerName, touchData, UNIT } from './store';
 import { audit, describe } from './audit';
 import { ApiError, caseAccess, ctx, hasRole, memberOf, requireEdit, saveStored, stored } from './session';
 import { addRecent, notify, now, rt } from './core';
@@ -456,7 +456,7 @@ export const cases = {
     let k = draft.id ? getCase(draft.id) : undefined;
     if (!k) {
       const n = Math.max(...db.cases.filter((x) => x.id.startsWith('CR-2026-')).map((x) => +x.id.slice(-4))) + 1;
-      k = { id: `CR-2026-${String(n).padStart(4, '0')}`, unitId: c.unitId, title: '', fir: '', ps: (db.units.find((u) => u.id === c.unitId)?.name || 'Cyber PS').replace('Cyber Police Station', 'Cyber PS'), crimeHead: 'Online financial fraud', description: '', complainantRef: '', status: 'Draft', createdAt: now(), createdBy: c.officer.id, members: [{ officerId: c.officer.id, caseRole: 'Lead IO', addedAt: now(), addedBy: c.officer.id }], crossCase: true, instructions: '', thresholds: { ...getCase('CR-2026-0142')!.thresholds, nightStart: 22, nightEnd: 6 }, nextSteps: [], datasetVersion: 0, dismissedSuggestions: [] };
+      k = { id: `CR-2026-${String(n).padStart(4, '0')}`, unitId: c.unitId, title: '', fir: '', ps: (db.units.find((u) => u.id === c.unitId)?.name || 'Cyber PS').replace('Cyber Police Station', 'Cyber PS'), crimeHead: 'Online financial fraud', description: '', complainantRef: '', status: 'Draft', createdAt: now(), createdBy: c.officer.id, members: [{ officerId: c.officer.id, caseRole: 'Lead IO', addedAt: now(), addedBy: c.officer.id }], crossCase: true, instructions: '', thresholds: { ...DEFAULT_THRESHOLDS }, nextSteps: [], datasetVersion: 0, dismissedSuggestions: [] };
       db.cases.push(k);
     }
     const { authority, members, step, id: _id, ...rest } = draft;
