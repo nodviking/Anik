@@ -3,7 +3,7 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Bot } from 'lucide-react';
-import { PAUSED, type Outcome } from '../server/automation';
+import { PAUSED, auto, type Outcome } from '../server/automation';
 import { Banner } from './ui';
 
 /** Runs an automation call; data is null and down is true when the unit server is not reachable. */
@@ -25,3 +25,8 @@ export function AutoTag({ job, label = 'Automatic' }: { job?: string | null; lab
 }
 
 export const JOB_STATUS: Record<string, string> = { queued: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', skipped: 'Skipped' };
+
+/** Automation items for the signed-in officer, refreshed every 15 seconds; null while the unit server is down. */
+export function useAutoItems(opts: { caseId?: string; kind?: string } = {}) {
+  return useAuto(['items', opts.caseId || '', opts.kind || ''], () => auto.items(opts.caseId, opts.kind), { refetchMs: 15000 });
+}

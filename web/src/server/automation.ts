@@ -23,8 +23,23 @@ export const auto = {
   cancel: (id: string) => send<Job>(`/api/jobs/${encodeURIComponent(id)}/cancel`, {}),
   rerun: (id: string) => send<Job>(`/api/jobs/${encodeURIComponent(id)}/rerun`, {}),
   status: () => send<RunnerStatus>('/api/automation/status'),
+  intake: (caseId: string) => send<Intake>(`/api/cases/${encodeURIComponent(caseId)}/intake`),
+  resolve: (caseId: string, f: IntakeFile, action: 'import_day_first' | 'dismiss') => send<{ status: string }>(`/api/cases/${encodeURIComponent(caseId)}/intake/resolve`, { sha256: f.sha256, seen_at: f.seen_at, action }),
+  items: (caseId?: string, kind?: string) => send<AutoItem[]>(`/api/automation/items${q({ case: caseId, kind })}`),
+  decide: (id: string, what: 'read' | 'accept' | 'dismiss') => send<AutoItem>(`/api/automation/items/${encodeURIComponent(id)}/${what}`, {}),
 };
 
-/** Seconds since epoch (unit server) to milliseconds (page). */
-export const ms = (s: number | null | undefined) => (s ? Math.round(s * 1000) : 0);
+/** Seconds since epoch (unit server) to the page's time values, which hold IST wall clock time (lib/format ist()). */
+export const ms = (s: number | null | undefined) => (s ? Math.round(s * 1000) + 19800000 : 0);
 export type { Outcome };
+
+export interface IntakeFile {
+  sha256: string; name?: string; size: number; status: 'imported' | 'needs_mapping' | 'ambiguous_dates' | 'duplicate'; status_text: string; reason?: string | null;
+  duplicate_of?: string | null; operator?: string | null; req?: string | null; rows?: number | null; damaged?: number | null; dataset_version: number | null; job_id: string | null;
+  seen_at: number; placed_by?: string; custody?: { at: number; by: string; what: string; hashOk: boolean }[];
+}
+export interface Intake { folder: string; files: IntakeFile[]; version: number | null; version_files: number; metadata_only: boolean }
+export interface AutoItem {
+  id: string; to_officer: string; case_id: string | null; kind: string; category: string; title: string; body: Record<string, unknown>; href: string | null; action: string | null;
+  job_id: string | null; created_at: number; read: boolean; state: 'open' | 'accepted' | 'dismissed';
+}

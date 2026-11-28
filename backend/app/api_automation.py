@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from .auditlog import audit
 from .auth.officers import is_lead_or_supervisor
@@ -76,5 +77,57 @@ def mount(app: Any, officer: Any) -> None:
         s["failures"] = [{k: f[k] for k in ("id", "type", "label", "finished_at")} | {"case_id": f["case_id"] if "SV" in o.roles else None,
                          "error": f["error"].splitlines()[0][:200] if f["error"] and "SV" in o.roles else "Details are open to case members."} for f in s["failures"]]
         return s
+
+    # ---------------------------------------------------------------- intake and evidence
+    from .automation import casestore as cs
+    from .automation import intake, items
+
+    def _case(o: Officer, case_id: str, action: str = "case.read") -> None:
+        if not allowed(o, action, case_id):
+            audit(o.id, "access.denied", o.device, case=case_id, action=action)
+            raise HTTPException(403, "You are not a member of this case.")
+
+    @router.get("/api/cases/{case_id}/intake")
+    def intake_list(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _case(o, case_id)
+        meta_only = "AU" in o.roles
+        files = cs.originals(case_id)
+        if meta_only:
+            files = [{k: f[k] for k in ("sha256", "status", "status_text", "seen_at", "dataset_version", "job_id", "size")} for f in files]
+        else:
+            for f in files:
+                f.pop("path", None)
+        cur = cs.latest_version(case_id)
+        return {"folder": str(cs.intake_dir(case_id)), "files": files, "version": cur["version"] if cur else None, "version_files": len(cur["files"]) if cur else 0,
+                "metadata_only": meta_only}
+
+    class Resolve(BaseModel):
+        sha256: str
+        seen_at: float
+        action: str
+
+    @router.post("/api/cases/{case_id}/intake/resolve")
+    def intake_resolve(case_id: str, body: Resolve, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _case(o, case_id, "evidence.upload")
+        try:
+            return intake.resolve(case_id, body.sha256, body.seen_at, body.action, o.id)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
+    # ---------------------------------------------------------------- Inbox items
+    @router.get("/api/automation/items")
+    def items_mine(case: str | None = None, kind: str | None = None, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        return items.for_officer(o.id, case_id=case, kind=kind)
+
+    @router.post("/api/automation/items/{item_id}/{what}")
+    def items_decide(item_id: str, what: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        try:
+            return items.decide(item_id, o.id, what)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
 
     app.include_router(router)

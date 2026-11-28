@@ -21,3 +21,4 @@ desktop/node_modules/
 desktop/touchid/touchid
 desktop/test/winid
 backend/data/state/
+backend/data/intake/

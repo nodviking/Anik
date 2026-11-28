@@ -35,9 +35,14 @@ def tick(now: float, last: dict[str, float]) -> None:
 
 
 async def loop() -> None:
-    from ..automation import load_all
+    import os
+
+    from ..automation import intake, load_all
 
     load_all()
+    hold = tuple(x for x in os.environ.get("ANIK_DEMO_HOLDBACK", "").split(",") if x)
+    if os.environ.get("ANIK_SEED", "1") != "0":
+        intake.seed_training(hold_back=hold)
     runner.recover()
     last: dict[str, float] = {}
     while True:

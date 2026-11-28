@@ -6,10 +6,13 @@ pair statistics count a call seen from both ends once. Mirrors web/src/server/ps
 
 from __future__ import annotations
 
+import contextvars
 import csv
 import io
 import os
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -18,6 +21,62 @@ import polars as pl
 
 DATA = Path(os.environ.get("ANIK_PS03_DIR") or Path(__file__).resolve().parents[3] / "data" / "ps03")
 SUBJECTS = {"S1": "9001472836", "S2": "7340512998", "S3": "9784031562", "S4": "9667204418", "S5": "9799163240", "S6": "6377912045", "V": "9829563104"}
+
+
+# The files a query reads. None means the whole shipped PS03 folder (the training case as seeded); automation sets
+# it to the files of one dataset version, so every named query runs unchanged on that version.
+_FILES: contextvars.ContextVar[tuple[str, ...] | None] = contextvars.ContextVar("ps03_files", default=None)
+
+
+@contextmanager
+def using(files: list[Path] | tuple[Path, ...]) -> Iterator[None]:
+    tok = _FILES.set(tuple(sorted(str(p) for p in files)))
+    try:
+        yield
+    finally:
+        _FILES.reset(tok)
+
+
+def default_files() -> tuple[str, ...]:
+    return tuple(str(p) for p in sorted((DATA / "02_cdr").rglob("*.csv")) + sorted((DATA / "05_tower_dump").rglob("*.csv")))
+
+
+def detect(text: str) -> tuple[str, str] | None:
+    """Operator and request kind from the file banner, or None for a format with no saved layout.
+    Mirrors detect() in web/src/server/ps03/parse.ts."""
+    head = text[:3000].replace("\r\n", "\n")
+    if head.startswith("BHARTI AIRTEL LIMITED"):
+        return "Airtel", "cell" if "Call Details of CELL ID" in head else "number"
+    if head.startswith("Ticket Number :"):
+        if "Subscriber Name:" in head:
+            return "Jio", "number"
+        lines = head.split("\n")
+        inp = (lines[1].split(",")[1] if len(lines) > 1 and "," in lines[1] else "").strip().strip("'").strip()
+        return "Jio", "imei" if re.fullmatch(r"\d{14,15}", inp) else "cell"
+    if "Vodafone Idea Call Data Records" in head:
+        return "Vodafone Idea", "imei" if "IMEI : -" in head else "cell" if "CELL ID : -" in head else "number"
+    return None
+
+
+def date_readings(path: Path, limit: int | None = None) -> list[str]:
+    """Which date orders the file's dates allow (DMY, MDY). The rule of dateReadings() in web/src/server/ingest.ts;
+    automation reads every date (limit None), the page reads the first 400 (docs/decisions.md, item 22)."""
+    first = second = False
+    seen = 0
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = re.search(r"(?<!\d)(\d{2})[/-](\d{2})[/-](\d{4})(?!\d)", line)
+        if not m:
+            continue
+        first |= int(m[1]) > 12
+        second |= int(m[2]) > 12
+        seen += 1
+        if limit and seen >= limit:
+            break
+    if first and not second:
+        return ["DMY"]
+    if second and not first:
+        return ["MDY"]
+    return ["DMY", "MDY"]
 
 
 def _num(v: str) -> str:
@@ -56,14 +115,23 @@ def _rows(path: Path) -> list[dict[str, Any]]:
         ct, sv = d[f["ct"]].strip().upper(), d[f["sv"]].strip().upper()
         out.append({"file": path.name, "row_no": n, "line": hdr + 2 + i, "op": op, "req": req, "target": _num(d[f["t"]]), "other": _num(d[f["o"]]),
                     "out": ct in ("OUT", "SMO", "VDO-OUT", "OUT-CC", "OUTGOING"), "sms": sv in ("SMS", "A2P", "P2P"), "ts": f"{date} {d[f['tm']].strip()}",
-                    "dur": d[f["du"]].strip(), "cell": d[f["c"]].strip().strip("'"), "imei": d[f["im"]].strip().strip("'"), "damaged": any("E+" in str(x) for x in r)})
+                    "dur": d[f["du"]].strip(), "cell": d[f["c"]].strip().strip("'"), "imei": "" if "E+" in d[f["im"]].upper() else d[f["im"]].strip().strip("'"), "damaged": any("E+" in str(x) for x in r)})
     return out
 
 
-@lru_cache(maxsize=1)
 def load() -> pl.DataFrame:
-    files = sorted((DATA / "02_cdr").rglob("*.csv")) + sorted((DATA / "05_tower_dump").rglob("*.csv"))
-    df = pl.DataFrame([row for p in files for row in _rows(p)])
+    """Every row of the current file set (the shipped folder, or one dataset version inside using())."""
+    return _load(_FILES.get() or default_files())
+
+
+@lru_cache(maxsize=8)
+def _load(files: tuple[str, ...]) -> pl.DataFrame:
+    rows = [row for p in files for row in _rows(Path(p))]
+    if not rows:
+        return pl.DataFrame(schema={"file": pl.String, "row_no": pl.Int64, "line": pl.Int64, "op": pl.String, "req": pl.String, "target": pl.String, "other": pl.String,
+                                    "out": pl.Boolean, "sms": pl.Boolean, "ts": pl.Datetime, "dur": pl.String, "cell": pl.String, "imei": pl.String, "damaged": pl.Boolean,
+                                    "caller": pl.String, "callee": pl.String})
+    df = pl.DataFrame(rows)
     return df.with_columns(pl.col("ts").str.strptime(pl.Datetime, "%d/%m/%Y %H:%M:%S"),
                            pl.when(pl.col("out")).then(pl.col("target")).otherwise(pl.col("other")).alias("caller"),
                            pl.when(pl.col("out")).then(pl.col("other")).otherwise(pl.col("target")).alias("callee"))

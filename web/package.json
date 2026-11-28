@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run src",
+    "test": "vitest run src test-node",
     "check:copy": "node tools/lint-copy.mjs",
     "check:flows": "node tools/flows.mjs ./.e2e-out",
     "check:offline": "node tools/offline-check.mjs",

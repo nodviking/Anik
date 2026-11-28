@@ -6,6 +6,7 @@ import { Upload } from 'lucide-react';
 import { evidence, officerName, type EvidenceFile as FullFile } from '../lib/api';
 type EvidenceFile = Omit<FullFile, 'rawLines' | 'bytes'>;
 import type { Stage } from '../server/api2';
+import { IntakePanel } from '../components/IntakePanel';
 import { Button, Confirm, Dialog, Empty, LinkButton, Load, MoreMenu, PageHead, SidePanel, Status, Table, Tabs, useApi } from '../components/ui';
 import { fmtBytes, fmtDate, fmtDateTime, fmtInt, ist } from '../lib/format';
 import { db } from '../server/store';
@@ -87,7 +88,7 @@ export default function EvidenceFiles() {
             return <section className="ev-hero" data-level="1" aria-label="Pipeline health"><div className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span className="eyebrow" style={{ margin: 0 }}>Pipeline health</span><p className="ev-hero-t">{parts.join(', ')}.</p></div><LinkButton kind={hasGaps ? 'primary' : undefined} to={`/cases/${caseId}/quality`}>Review data quality</LinkButton></section>;
           })()}
           <div className="row" style={{ marginBottom: 4 }}>
-            <Tabs active={tab} onChange={setTab} items={[{ key: 'files', label: 'Files', count: files.length }, { key: 'processing', label: 'Processing' }, { key: 'coverage', label: 'Coverage' }]} />
+            <Tabs active={tab} onChange={setTab} items={[{ key: 'files', label: 'Files', count: files.length }, { key: 'processing', label: 'Processing' }, { key: 'coverage', label: 'Coverage' }, { key: 'intake', label: 'Intake folder' }]} />
             {oos > 0 && <Link to={`/cases/${caseId}/legal`} className="chip plain" style={{ marginBottom: 20 }}>{fmtInt(oos)} rows out of scope</Link>}
           </div>
           {tab === 'files' && (files.length === 0 ? (
@@ -116,6 +117,7 @@ export default function EvidenceFiles() {
               </section>
             ))}{d.jobs.length > 0 && <p className="small muted">{d.jobs.length} job{d.jobs.length === 1 ? '' : 's'} running.</p>}</div>
           )}
+          {tab === 'intake' && <IntakePanel caseId={caseId} canAct={!!s?.roles.some((r) => r === 'IO' || r === 'AN')} />}
           {tab === 'coverage' && <Coverage files={cdr.map((f) => ({ id: f.id, label: `${f.subject || ''} ${f.type} ${f.name}`, days: f.coverage!.days }))} />}
           {cur && <FileDrawer caseId={caseId} f={cur} stages={stagesFor(cur.id)} onClose={() => setOpen(null)} onExclude={() => setEx(cur.id)} canEx={canEx(cur)} />}
           {samples && <Dialog title="Training samples" wide onClose={() => setSamples(false)} actions={<Button onClick={() => setSamples(false)}>Close</Button>}><SampleFiles /></Dialog>}
