@@ -1,6 +1,8 @@
 // End-to-end flows on the training server, using in-app navigation (a full reload resets the training data).
 // Usage: node tools/flows.mjs <outDir>
 import { chromium } from 'playwright';
+import { copyFileSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 
 const out = process.argv[2];
@@ -11,6 +13,8 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+// a repeat run re-watches the same number: the unit server answers 422 already on the watchlist, which is expected
+page.on('response', (r) => { if (r.status() === 422 && r.url().endsWith('/api/watchlist')) errors.push('__expected_422__'); });
 const go = async (path) => { await page.evaluate((p) => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')); }, path); await page.waitForTimeout(900); };
 const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
 const body = () => page.textContent('body');
@@ -62,6 +66,48 @@ const [cert] = await Promise.all([page.waitForEvent('download'), page.click('tex
 step('section 63 download: ' + cert.suggestedFilename());
 await shot('07-section63');
 
+// v4 automation: intake, refresh to Inbox, watchlist hit, drafted requisition, pause (needs the unit server)
+const unitUp = await fetch('http://127.0.0.1:8000/api/health').then((r) => r.ok).catch(() => false);
+if (!unitUp) step('automation flows skipped: the unit server is not running');
+else {
+  await go(K + '/subjects/S1'); await page.waitForTimeout(1200);
+  await page.click('button:has-text("Watch")'); await page.fill('#wr', 'E2E: subject S1, watch for new data'); await page.click('button:has-text("Add to watchlist")'); await page.waitForTimeout(800);
+  step('watchlist: ' + (((await body()).match(/On the watchlist as W-\d+|already on the watchlist/) || ['MISSING'])[0]));
+  await page.keyboard.press('Escape');
+  // a fresh export of a known operator layout, new hash every run (one marker line the parser skips)
+  const src = resolve('..', 'data/ps03/02_cdr/airtel/9001472836_2.csv');
+  const dir = resolve('..', 'backend/data/intake/CR-2026-0214'); mkdirSync(dir, { recursive: true });
+  const name = `e2e_9001472836_${Date.now()}.csv`;
+  writeFileSync(resolve(dir, name), readFileSync(src, 'utf8') + `\nE2E marker ${Date.now()}\n`);
+  const old = new Date(Date.now() - 5000); utimesSync(resolve(dir, name), old, old);
+  let imported = false;
+  for (let i = 0; i < 30 && !imported; i++) {
+    await go(K + '/evidence?tab=intake'); await page.waitForTimeout(1500);
+    imported = (await body()).includes(name) && (await page.locator(`tr:has-text("${name}") >> text=Imported automatically`).count()) > 0;
+  }
+  step('intake: ' + (imported ? `${name} imported automatically` : 'NOT IMPORTED'));
+  await shot('08-intake');
+  let changed = '', hit = '';
+  for (let i = 0; i < 30 && !(changed && hit); i++) {
+    await go('/inbox?filter=Automation'); await page.waitForTimeout(1500);
+    const t = await body();
+    changed = (t.match(/What changed in dataset version \d+[^.]*|Dataset version \d+ analysed[^.]*/) || [''])[0];
+    hit = (t.match(/Watchlist hit: Number 9001472836[^.]*/) || [''])[0];
+  }
+  step('refresh to inbox: ' + (changed || 'MISSING'));
+  step('watchlist hit: ' + (hit || 'MISSING'));
+  await shot('09-inbox-automation');
+  await go('/requisitions'); await page.waitForTimeout(1500);
+  step('drafted requisitions: ' + (((await body()).match(/(\d+) waiting for you/) || ['', 'MISSING'])[1]));
+  await go(K + '/settings#automation'); await page.waitForTimeout(800);
+  await page.click('a:has-text("Automation")').catch(() => {}); await page.waitForTimeout(1200);
+  await page.click('button:has-text("Pause all automation for this case")'); await page.waitForTimeout(1500);
+  step('pause: ' + (((await body()).match(/Paused\s*by RJ-CYB-2231/) || ['MISSING'])[0]));
+  await shot('10-automation-paused');
+  await page.click('button:has-text("Resume automation")'); await page.waitForTimeout(1200);
+  step('resume: ' + ((await body()).includes('Pause all automation for this case') ? 'automation on again' : 'MISSING'));
+}
+
 // Four eyes on the seeded finding, and the audit chain
 await go(K + '/findings/F-02?mode=verify'); await page.waitForTimeout(1200);
 for (const c of await page.$$('section.panel input[type=checkbox]')) await c.check();
@@ -69,5 +115,6 @@ await page.click('text=Verify finding').catch(() => {}); await page.waitForTimeo
 step('F-02: ' + ((await body()).match(/verified by|Unverified/i) || [''])[0]);
 await login('RJ-AUD-0207'); await go('/admin/audit/verify'); await page.waitForTimeout(1000); await page.click('text=Verify now'); await page.waitForTimeout(2000);
 step('chain: ' + ((await body()).match(/verified: the chain is intact|chain breaks at entry \d+/) || ['?'])[0]);
-console.log(errors.length ? 'ERRORS\n' + [...new Set(errors)].slice(0, 10).join('\n') : 'no console errors');
+const realErrors = errors.filter((e, i) => e !== '__expected_422__' && !(e.includes('status of 422') && errors.includes('__expected_422__')));
+console.log(realErrors.length ? 'ERRORS\n' + [...new Set(realErrors)].slice(0, 10).join('\n') : 'no console errors');
 await browser.close();

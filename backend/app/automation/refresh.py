@@ -238,6 +238,9 @@ def case_refresh(ctx: runner.JobCtx) -> dict[str, Any]:
         raise runner.Skip("This case has no unit server queries yet.")
     if not cs.version(case_id, v):
         raise runner.Skip(f"Dataset version {v} does not exist.")
+    newest = cs.latest_version(case_id)
+    if newest and newest["version"] > v:  # many files dropped at once: refresh only the newest version
+        raise runner.Skip(f"Dataset version {newest['version']} is newer; its refresh covers version {v}.")
     with cs.using_version(case_id, v):
         cur = run_queries(ctx.officer, case_id)
     if settings.enabled(case_id, "enrichment"):

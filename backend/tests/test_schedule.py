@@ -63,6 +63,6 @@ def test_digest_lists_what_automation_did_and_respects_the_switch(fresh_state) -
     runner.enqueue("unit.digest", on_behalf="AUTOMATION", trigger="test")
     runner.run_due()
     d = items.for_officer("RJ-CYB-2231", kind="digest")
-    assert d and "refreshes" in d[0]["title"] and "drafted requisitions waiting" in d[0]["title"]
+    assert d and "refresh" in d[0]["title"] and "drafted requisition" in d[0]["title"]
     assert not items.for_officer("RJ-CYB-3058", kind="digest")  # switched off in Preferences
     assert not items.for_officer("RJ-CYB-2690", kind="digest")  # administrators get no case digest

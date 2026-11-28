@@ -103,6 +103,10 @@ def nightly(ctx: runner.JobCtx) -> dict[str, Any]:
     return results
 
 
+SINGULAR = {"files imported": "file imported", "files waiting for you": "file waiting for you", "refreshes": "refresh", "watchlist hits": "watchlist hit",
+            "drafted requisitions waiting": "drafted requisition waiting"}
+
+
 def digest_for(officer_id: str, since: float) -> dict[str, int]:
     o = officers.get(officer_id)
     cases = sorted(o.cases)
@@ -125,7 +129,7 @@ def digest(ctx: runner.JobCtx) -> dict[str, Any]:
         if settings.pref(oid, "digest", "on") != "on" or not cases or not any(r in ("IO", "AN", "SV") for r in roles):
             continue
         d = digest_for(oid, since)
-        parts = [f"{v} {k}" for k, v in d.items() if v]
+        parts = [f"{v} {k}" if v != 1 else f"1 {SINGULAR.get(k, k)}" for k, v in d.items() if v]
         if not parts:
             continue
         items.deliver(oid, kind="digest", title="Since yesterday: " + ", ".join(parts) + ". Findings and approvals waiting are on Home.",
