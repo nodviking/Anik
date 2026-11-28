@@ -1,0 +1,106 @@
+// Client for the v5 unit-server API (backend/app/ingest/api.py): cases, chunked resumable upload, files and their
+// quality report, records in the normalised and the original view, row detail, exports, analyses and compare.
+// Files are sent in 8 MB slices read one at a time from disk: the browser never holds a whole file, and hashes it
+// chunk by chunk (the unit server hashes it again while it streams in, and refuses it when the two differ).
+import { apiBase, apiHeaders } from './desktop';
+import { ApiError } from '../server/session';
+import { Sha256 } from './sha256';
+import { downloadBlob } from './download';
+
+export interface Quality {
+  status: string; reason: string | null; lines: number; data_lines: number; rows: number; skipped: Record<string, number>; missing: Record<string, number>;
+  duplicates: number; damaged: number; outside_period: number | null; declared_total: number | null; period: [string, string] | null; first: string | null; last: string | null;
+  coverage: number; seconds: number; timings?: Record<string, number>;
+}
+export interface V5File {
+  id: string; case_id: string; name: string; size: number; operator: string | null; layout: string | null; label: string | null; family: string | null;
+  kind: 'cdr' | 'tower' | 'ipdr' | null; request: string | null; status: string; reason: string | null; quality: Quality | null;
+  progress: { stage?: string; rows?: number; part?: number; parts?: number; proposed?: Record<string, string | null>; key?: string } | null;
+  created_by: string; created_at: number; finished_at: number | null; header: string[] | null; header_line: number | null;
+  sha256?: string; meta?: Record<string, string>; preview?: { header: string[]; header_line: number; rows: { line: number; cells: string[] }[] }; candidates?: [string, number][];
+}
+export interface Subject { value: string; kind: 'number' | 'imei'; label: string; source: 'file' | 'officer'; file_id: string | null }
+export interface LayoutInCase { key: string; operator: string; layout: string; label: string; columns: number; files: number }
+export interface FilesUsed { id: string; name: string; operator: string; layout: string }
+export interface Cite { file_id: string; line: number }
+export interface Headline { key: string; values: Record<string, string | number> }
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(apiBase() + path, { credentials: 'same-origin', ...init, headers: { ...(init.body instanceof ArrayBuffer || init.body instanceof Blob ? {} : { 'content-type': 'application/json' }), ...apiHeaders(), ...(init.headers || {}) } });
+  } catch {
+    throw new ApiError(503, 'The unit server is not reachable. Check that it is running, then try again.');
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, (j && typeof j.detail === 'string' && j.detail) || `The unit server refused the request (${r.status}).`);
+  return j as T;
+}
+const post = <T,>(path: string, body: unknown) => call<T>(path, { method: 'POST', body: JSON.stringify(body) });
+const qs = (p: Record<string, unknown>) => new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v)])).toString();
+
+export const v5 = {
+  createCase: (id: string, title: string, members: [string, string][] = []) => post<{ id: string }>('/api/v5/cases', { id, title, members }),
+  files: (caseId: string) => call<{ files: V5File[]; subjects: Subject[]; layouts: LayoutInCase[]; limit_bytes: number; chunk: number }>(`/api/v5/cases/${encodeURIComponent(caseId)}/files`),
+  file: (caseId: string, fid: string) => call<V5File>(`/api/v5/cases/${encodeURIComponent(caseId)}/files/${encodeURIComponent(fid)}`),
+  mapping: (caseId: string, fid: string, body: { fields: Record<string, string | null>; operator: string; family: string; date_order: string }) =>
+    post<{ key: string }>(`/api/v5/cases/${encodeURIComponent(caseId)}/files/${encodeURIComponent(fid)}/mapping`, body),
+  subjects: (caseId: string) => call<Subject[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/subjects`),
+  addSubject: (caseId: string, value: string, label = '') => post<Subject[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/subjects`, { value, label }),
+  removeSubject: (caseId: string, value: string) => post<Subject[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/subjects/remove`, { value }),
+  records: (caseId: string, p: Record<string, unknown>) => call<RecordsPage>(`/api/v5/cases/${encodeURIComponent(caseId)}/records?${qs(p)}`),
+  row: (caseId: string, fid: string, line: number) => call<RowDetail>(`/api/v5/cases/${encodeURIComponent(caseId)}/records/${encodeURIComponent(fid)}/${line}`),
+  analyse: <T = AnalysisResult>(caseId: string, name: string, body: Record<string, unknown>) => post<T>(`/api/v5/cases/${encodeURIComponent(caseId)}/analyse/${name}`, body),
+  compare: (caseId: string, sides: Record<string, unknown>[]) => post<CompareResult>(`/api/v5/cases/${encodeURIComponent(caseId)}/compare`, { sides }),
+  async export(caseId: string, p: Record<string, unknown>, name: string) {
+    const r = await fetch(apiBase() + `/api/v5/cases/${encodeURIComponent(caseId)}/export?${qs(p)}`, { credentials: 'same-origin', headers: apiHeaders() });
+    if (!r.ok) throw new ApiError(r.status, ((await r.json().catch(() => ({}))) as { detail?: string }).detail || 'The export failed.');
+    downloadBlob(name, await r.blob());
+  },
+};
+
+export interface RecordsPage {
+  view: 'normalised' | 'original'; columns: string[]; total: number; offset: number; ms?: number; files_used: FilesUsed[]; layouts?: LayoutInCase[]; layout?: LayoutInCase; needs_layout?: boolean;
+  rows: { file_id: string; file: string; line: number; values?: Record<string, string | number | null>; cells?: string[]; damaged?: boolean }[];
+}
+export interface RowDetail { file: { id: string; name: string; operator: string; layout: string; label: string }; line: number; original: { column: string; value: string }[]; normalised: Record<string, unknown>; raw: string }
+export interface AnalysisResult { files_used: FilesUsed[]; rows: number; headline: Headline; ms?: number; [k: string]: unknown }
+export interface CompareSide { files_used: FilesUsed[]; rows: number; first: string | null; last: string | null; in: number; out: number; night: number; in_out: string; top: { number: string; events: number }[] }
+export interface CompareResult { sides: CompareSide[]; differences: { metric: string; values: number[] }[]; only_in: string[][]; common_numbers: string[]; common_towers: string[]; common_imeis: string[]; headline: Headline }
+
+export interface UploadProgress { sent: number; size: number; stage: 'hashing' | 'sending' | 'checking' | 'done'; retries: number }
+
+/** Sends one file in slices with a retry per slice, resuming the parts the unit server already has. */
+export async function uploadFile(caseId: string, file: File, onProgress: (p: UploadProgress) => void, signal?: AbortSignal): Promise<V5File> {
+  const start = await post<{ id: string; chunk: number; received: number[] }>(`/api/v5/cases/${encodeURIComponent(caseId)}/uploads`, { name: file.name, size: file.size, sha256: 'pending' });
+  const have = new Set(start.received);
+  const size = start.chunk;
+  const n = Math.ceil(file.size / size);
+  const hash = new Sha256();
+  let sent = have.size * size, retries = 0;
+  for (let k = 0; k < n; k++) {
+    if (signal?.aborted) throw new ApiError(499, 'Upload stopped. Add the file again to resume where it stopped.');
+    const bytes = new Uint8Array(await file.slice(k * size, Math.min(file.size, (k + 1) * size)).arrayBuffer());
+    hash.update(bytes);
+    if (!have.has(k)) {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await call(`/api/v5/uploads/${start.id}/chunks/${k}`, { method: 'POST', body: bytes.buffer as ArrayBuffer, headers: { 'content-type': 'application/octet-stream' } });
+          break;
+        } catch (e) {
+          if (attempt >= 5 || (e instanceof ApiError && e.status >= 400 && e.status < 500)) throw e;
+          retries++;
+          await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
+        }
+      }
+      sent += bytes.length;
+    }
+    onProgress({ sent: Math.min(sent, file.size), size: file.size, stage: 'sending', retries });
+  }
+  onProgress({ sent: file.size, size: file.size, stage: 'checking', retries });
+  const f = await post<V5File>(`/api/v5/uploads/${start.id}/complete`, { sha256: hash.hex() });
+  onProgress({ sent: file.size, size: file.size, stage: 'done', retries });
+  return f;
+}
+
+export const citeLabel = (c: Cite | null | undefined, files: Record<string, string>) => (c ? `${files[c.file_id] || c.file_id}, line ${c.line}` : '');

@@ -7,10 +7,11 @@ import {
   ListChecks, FileText, Eye, Settings2, FolderOpen, User, LayoutGrid, FileStack, Table2, MessageSquare, BarChart3, Map, CheckSquare,
   MoreHorizontal, SlidersHorizontal, PanelLeftClose, Users, KeyRound, Building2, RadioTower, FileCog, Hash, Trash2, ScrollText, ShieldCheck, ServerCog, HardDrive, Cpu, HelpCircle, Keyboard, MapPin, UserSearch, BookOpen, Inbox, Search, MonitorSmartphone, Lock, LogOut, ChevronUp, Plus, Settings, Home as HomeIcon, Tags, Bot,
 } from 'lucide-react';
-import { auth, cases } from '../lib/api';
+import { auth, cases, me } from '../lib/api';
+import { LangPicker } from '../components/v5/v5ui';
 import { db } from '../server/store';
 import { t, useLang, type Key } from '../i18n';
-import { bumpSession, useSession } from './session';
+import { applyPrefs, bumpSession, useSession } from './session';
 import { Banner } from '../components/ui';
 import { Rail, Logo } from '../shell/Rail';
 import { Bell, useUnread } from '../shell/Bell';
@@ -292,7 +293,7 @@ function TopUtility() {
   return (
     <div className="topbar-util">
       <OfflineBar />
-      <div className="topbar-right"><Bell /></div>
+      <div className="topbar-right"><LangPicker compact onPick={(l) => { void me.savePrefs({ language: l }).then((np) => { applyPrefs(np); bumpSession(); }).catch(() => undefined); }} /><Bell /></div>
     </div>
   );
 }

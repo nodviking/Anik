@@ -8,6 +8,7 @@ import { Button, Dialog, Field, Load, PageHead, Stats, useApi } from '../compone
 import { fmtDateTime, fmtInt } from '../lib/format';
 import { useSession } from '../shells/session';
 import type { Flag } from '../server/types';
+import { V5Quality } from '../components/v5/evidence';
 
 const L: Record<string, [string, string]> = {
   duplicate: ['Exact duplicates', 'The row repeats an earlier row byte for byte. Not counted unless kept.'],
@@ -18,7 +19,7 @@ const L: Record<string, [string, string]> = {
   imei_check_failed: ['IMEI check digit fails', 'The 15th digit does not validate. Flagged, not corrected.'],
   impossible_duration: ['Impossible duration', 'Negative or longer than six hours.'],
 };
-export default function DataQuality() {
+function LegacyDataQuality() {
   const { caseId = '', fileId = '' } = useParams();
   const q = useApi([caseId, 'quality', fileId], () => evidence.quality(caseId, fileId));
   const qc = useQueryClient();
@@ -69,4 +70,10 @@ function DecideDialog({ caseId, fileId, flag, choice, onClose, onDone }: { caseI
     {choice === 'correct' && <Field label="Corrected date (DD/MM/YY)" id="cd"><input id="cd" className="input mono" value={corr} onChange={(e) => setCorr(e.target.value)} /></Field>}
     <Field label="Reason" required id="dr" error={err}><textarea id="dr" className="input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
   </Dialog>;
+}
+
+export default function DataQuality() {
+  const { caseId = '', fileId = '' } = useParams();
+  if (/-F\d{3}-[0-9a-f]{4}$/.test(fileId)) return <V5Quality caseId={caseId} fileId={fileId} />;
+  return <LegacyDataQuality />;
 }

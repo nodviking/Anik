@@ -7,11 +7,14 @@ import { Logo } from '../shell/Rail';
 import { auth, ApiError } from '../lib/api';
 import { Button, Field } from '../components/ui';
 import { bumpSession } from '../shells/session';
+import { LangPicker } from '../components/v5/v5ui';
+import { t, useLang } from '../i18n';
 
 // training accounts and password: training builds only, loaded from the unit server (src/training)
 const TrainingAccounts = __ANIK_TRAINING__ ? lazy(() => import('../training/TrainingAids')) : null;
 
 export default function SignIn() {
+  useLang();
   const nav = useNavigate();
   const [sp] = useSearchParams();
   let remembered = '';
@@ -69,10 +72,10 @@ export default function SignIn() {
 
   return (
     <AccessLayout split={split} under={under}>
-      <h1>Sign in<span className="stop">.</span></h1>
-      <p className="body2" style={{ marginBottom: 24 }}>Officer ID and password, then a second factor.</p>
+      <div className="row-between"><h1>{t('signin.title')}<span className="stop">.</span></h1><LangPicker /></div>
+      <p className="body2" style={{ marginBottom: 24 }}>{t('signin.sub')}</p>
       <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
-        <Field label="Officer ID" id="oid" help="For example RJ-CYB-2231. Not your email address.">
+        <Field label={t('signin.id')} id="oid" help={t('signin.idHelp')}>
           <input ref={idRef} id="oid" className="input mono" autoComplete="username" value={id} onChange={(e) => setId(e.target.value.toUpperCase())} spellCheck={false} />
         </Field>
         <Field label="Password" id="pw">

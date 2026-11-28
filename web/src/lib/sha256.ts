@@ -59,3 +59,56 @@ export async function sha256Browser(data: Uint8Array): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', data as unknown as ArrayBuffer);
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+/** Incremental SHA-256 for files too large to hold in memory: feed it chunks in order, then read the digest. */
+export class Sha256 {
+  private H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+  private W = new Uint32Array(64);
+  private buf = new Uint8Array(64);
+  private n = 0; // bytes in buf
+  private total = 0;
+
+  private block(b: Uint8Array, off: number) {
+    const W = this.W, H = this.H;
+    for (let i = 0; i < 16; i++) { const j = off + i * 4; W[i] = ((b[j] << 24) | (b[j + 1] << 16) | (b[j + 2] << 8) | b[j + 3]) >>> 0; }
+    for (let i = 16; i < 64; i++) {
+      const w15 = W[i - 15], w2 = W[i - 2];
+      const s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
+      const s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
+      W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+    }
+    let a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let i = 0; i < 64; i++) {
+      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      const t1 = (h + S1 + ((e & f) ^ (~e & g)) + K[i] + W[i]) >>> 0;
+      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const t2 = (S0 + ((a & bb) ^ (a & c) ^ (bb & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = bb; bb = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + bb) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+
+  update(data: Uint8Array): this {
+    let i = 0;
+    this.total += data.length;
+    if (this.n) {
+      const take = Math.min(64 - this.n, data.length);
+      this.buf.set(data.subarray(0, take), this.n); this.n += take; i = take;
+      if (this.n === 64) { this.block(this.buf, 0); this.n = 0; }
+    }
+    for (; i + 64 <= data.length; i += 64) this.block(data, i);
+    if (i < data.length) { this.buf.set(data.subarray(i), 0); this.n = data.length - i; }
+    return this;
+  }
+
+  hex(): string {
+    const bits = this.total * 8;
+    const pad = new Uint8Array(((this.n + 9 + 63) >> 6) << 6);
+    pad.set(this.buf.subarray(0, this.n)); pad[this.n] = 0x80;
+    const dv = new DataView(pad.buffer);
+    dv.setUint32(pad.length - 8, Math.floor(bits / 0x100000000)); dv.setUint32(pad.length - 4, bits >>> 0);
+    for (let off = 0; off < pad.length; off += 64) this.block(pad, off);
+    return Array.from(this.H, (x) => x.toString(16).padStart(8, '0')).join('');
+  }
+}

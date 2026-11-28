@@ -7,13 +7,15 @@ import { evidence, officerName, type EvidenceFile as FullFile } from '../lib/api
 type EvidenceFile = Omit<FullFile, 'rawLines' | 'bytes'>;
 import type { Stage } from '../server/api2';
 import { IntakePanel } from '../components/IntakePanel';
-import { Button, Confirm, Dialog, Empty, LinkButton, Load, MoreMenu, PageHead, SidePanel, Status, Table, Tabs, useApi } from '../components/ui';
+import { Button, Confirm, Empty, LinkButton, Load, MoreMenu, PageHead, SidePanel, Status, Table, Tabs, useApi } from '../components/ui';
 import { fmtBytes, fmtDate, fmtDateTime, fmtInt, ist } from '../lib/format';
 import { db } from '../server/store';
 import { useSession } from '../shells/session';
 import { downloadBlob } from '../lib/download';
-import { SampleFiles } from './D2-add-evidence';
 import { SaathiTip } from '../components/Saathi';
+import { V5Evidence } from '../components/v5/evidence';
+import { hasV5, useV5Files } from '../components/v5/v5ui';
+import { Skeleton as V5Skeleton } from '../components/ui';
 
 export function Pipeline({ stages }: { stages: Stage[] }) {
   return (
@@ -48,7 +50,7 @@ function FileDrawer({ caseId, f, stages, onClose, onExclude, canEx }: { caseId: 
   );
 }
 
-export default function EvidenceFiles() {
+function LegacyEvidenceFiles() {
   const { caseId = '' } = useParams();
   const q = useApi([caseId, 'evidence'], () => evidence.list(caseId), {});
   const pq = useApi([caseId, 'pipeline'], () => evidence.pipeline(caseId));
@@ -60,7 +62,6 @@ export default function EvidenceFiles() {
   const setTab = (t: string) => { const n = new URLSearchParams(sp); n.set('tab', t); setSp(n, { replace: true }); };
   const [open, setOpen] = useState<string | null>(null);
   const [ex, setEx] = useState<string | null>(null);
-  const [samples, setSamples] = useState(false);
   const canAdd = s?.roles.some((r) => r === 'IO' || r === 'AN');
   return (
     <Load q={q}>{(d) => {
@@ -74,7 +75,7 @@ export default function EvidenceFiles() {
         <div className={cur ? 'with-panel' : ''}>
           <PageHead title="Evidence" sub="Every file as received, with its processing stage and data quality." actions={<>
             {canAdd && d.mode === 'edit' && <LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`} icon={<Upload size={18} />}>Add files</LinkButton>}
-            <MoreMenu label="More evidence actions" items={[{ label: 'Download hash report', onClick: () => hashReport(caseId) }, { label: 'Training samples', onClick: () => setSamples(true) }]} />
+            <MoreMenu label="More evidence actions" items={[{ label: 'Download hash report', onClick: () => hashReport(caseId) }]} />
           </>} />
           {(() => {
             // Hero: pipeline health in one sentence, with one action.
@@ -122,7 +123,6 @@ export default function EvidenceFiles() {
           {tab === 'intake' && <IntakePanel caseId={caseId} canAct={!!s?.roles.some((r) => r === 'IO' || r === 'AN')} />}
           {tab === 'coverage' && <Coverage files={cdr.map((f) => ({ id: f.id, label: `${f.subject || ''} ${f.type} ${f.name}`, days: f.coverage!.days }))} />}
           {cur && <FileDrawer caseId={caseId} f={cur} stages={stagesFor(cur.id)} onClose={() => setOpen(null)} onExclude={() => setEx(cur.id)} canEx={canEx(cur)} />}
-          {samples && <Dialog title="Training samples" wide onClose={() => setSamples(false)} actions={<Button onClick={() => setSamples(false)}>Close</Button>}><SampleFiles caseId={caseId} emptyText="This case has no training sample files. Its operator files are already in Evidence." /></Dialog>}
           {ex && <Confirm title={`Exclude ${ex} from analysis?`} body={<p>The file stays stored and listed with its hash. Its rows stop counting in every analysis, and verified findings that cite it return to Unverified.</p>} action="Exclude file" reason onClose={() => setEx(null)} onConfirm={async (r) => { await evidence.exclude(caseId, ex, r); qc.invalidateQueries({ queryKey: [caseId] }); }} />}
         </div>
       );
@@ -159,4 +159,12 @@ function hashReport(caseId: string) {
   const lines = [`Hash report for case ${caseId}`, `Generated ${fmtDateTime(Date.now() + 19800000)} IST`, '', 'File ID | File name | Size | SHA-256 | Uploaded by | Uploaded at', ...files.map((f) => `${f.id} | ${f.name} | ${f.size} bytes | ${f.sha256} | ${officerName(f.uploadedBy)} | ${fmtDateTime(f.uploadedAt)}`), '', 'Algorithm: SHA-256. Values computed in the browser and on the server at receipt; both matched.'];
   downloadBlob(`${caseId}-hash-report.txt`, new Blob([lines.join('\r\n')], { type: 'text/plain' }));
   void fmtDate;
+}
+
+export default function EvidenceFiles() {
+  const { caseId = '' } = useParams();
+  const v = useV5Files(caseId);
+  if (v.isLoading) return <V5Skeleton />;
+  if (hasV5(v.data)) return <V5Evidence caseId={caseId} files={v.data!.files} />;
+  return <LegacyEvidenceFiles />;
 }

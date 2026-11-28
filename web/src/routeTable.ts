@@ -77,6 +77,8 @@ export const ROUTES: RouteDef[] = [
   { id: 'F15', title: 'Dark calls', path: '/cases/:caseId/analysis/darkcalls', roles: R, layout: 'case', file: 'F15-dark-calls' },
   { id: 'F16', title: 'Lead Hunter', path: '/cases/:caseId/analysis/leads', roles: R, layout: 'case', file: 'F16-lead-hunter' },
   { id: 'F17', title: 'Calls between subjects', path: '/cases/:caseId/analysis/direct', roles: R, layout: 'case', file: 'F17-calls-between' },
+  { id: 'F20', title: 'Analysis question', path: '/cases/:caseId/analysis/q/:tool', roles: R, layout: 'case', nav: 'analysis', file: 'F20-analysis-question' },
+  { id: 'F21', title: 'Compare files', path: '/cases/:caseId/analysis/compare', roles: R, layout: 'case', nav: 'analysis', file: 'F21-compare-files' },
   { id: 'F18', title: 'Night activity', path: '/cases/:caseId/analysis/night', roles: R, layout: 'case', file: 'F18-night-activity' },
 
   { id: 'G1', title: 'Assistant: new conversation', path: '/cases/:caseId/assistant', roles: R, layout: 'case', nav: 'assistant', file: 'G1-assistant-new' },

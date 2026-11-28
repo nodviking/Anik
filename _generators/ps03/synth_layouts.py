@@ -321,14 +321,14 @@ def main() -> None:
     vv = sorted(v + v2, key=lambda e: e["ts"])
     put(f"{SV}_100000001_INC202608011000.csv", vi22(v, f"MSISDN : - 91{SV}"), "DOT22", "Vodafone Idea", "cdr", len(v), crlf=True)
     put(f"{IMEI[SV]}_100000003_INC202608011002__Voice.csv", vi22(vv, f"IMEI : - {IMEI[SV]}", "ALLINDIA Report"), "DOT22", "Vodafone Idea", "cdr", len(vv))
-    vd = [e for e in dump if e["target"] in (SV,)] + [{**e, "target": f"70007{k:05d}"} for k, e in enumerate(dump[:60])]
+    vd = [e for e in dump if e["target"] in (SV,)] + [{**e, "target": f"70007{k:05d}", "imei": imei(7500 + k), "imsi": f"4046000{k:08d}"} for k, e in enumerate(dump[:60])]
     vd.sort(key=lambda e: e["ts"])
     put(f"{CELLS[DUMP_CELL][2]}_100000004_INC202608011003_CH_1_1_H.csv", vi22(vd, f"CELLID : - {CELLS[DUMP_CELL][2]}"), "DOT22", "Vodafone Idea", "tower", len(vd))
     vs = [{**s, "target": SV} for s in ss[:200]]
     put(f"{SV}_100000005_INC202608011004.csv", vil18(vs), "VIL18_GPRS", "Vodafone Idea", "ipdr", len(vs))
     put(f"{SV}_100000006_INC202608011005.csv", vil27(vs[:150]), "VIL27", "Vodafone Idea", "ipdr", 150)
     put(f"LEA00000000000000000001_VVM_{SJ}_100.csv", jio22(j, SJ, True), "DOT22", "Jio", "cdr", len(j))
-    jd = [e for e in dump[:80]]
+    jd = [{**e, "target": f"70005{k:05d}", "imei": imei(7700 + k), "imsi": f"4058600{k:08d}"} for k, e in enumerate(dump[:80])]
     put(f"LEA00000000000000000002_VVM_{CELLS[DUMP_CELL][1]}_101.csv", jio22(jd, CELLS[DUMP_CELL][1], False), "DOT22", "Jio", "tower", len(jd))
     put(f"{SJ}.csv", jio15(j), "DOT15", "Jio", "cdr", len(j))
     js = [{**s, "target": SJ} for s in ss[:240]]
@@ -336,7 +336,7 @@ def main() -> None:
     put("10000003_1_10000004_CELL ID_IPDRNAT_405868A1B2C01_20260701000000_20260731235959.csv", jio_ipdr(js[:180], "DOT31"), "DOT31", "Jio", "ipdr", 180)
     put("10000005_10000006_1_1.csv", jio_ipdr(js[:160], "JIO30"), "JIO30", "Jio", "ipdr", 160)
     put(f"{SB}_cdr.csv", bsnl(b, "MSISDN", SB), "BSNL22_XLQ", "BSNL", "cdr", len(b))
-    bd = [{**e, "target": f"70006{k:05d}"} for k, e in enumerate(dump[:50])]
+    bd = [{**e, "target": f"70006{k:05d}", "imei": imei(7900 + k), "imsi": f"4045900{k:08d}"} for k, e in enumerate(dump[:50])]
     put(f"6000001_{CELLS[DUMP_CELL][3]}_20-JUL-26_20-JUL-26.csv", bsnl(bd, "FIRST_CELL_ID", CELLS[DUMP_CELL][3]), "BSNL22_XLQ", "BSNL", "tower", len(bd))
     expect = {"subjects": {"SA": SA, "SJ": SJ, "SV": SV, "SB": SB}, "common_all": C1, "common_sa_sj": C2, "sj_imeis": [IMEI[SJ][:14], SJ_NEW[:14]], "sv_imei": IMEI[SV][:14],
               "sv_sim2": SV_SIM2, "dump_cell_airtel": CELLS[DUMP_CELL][0], "cgnat_ip": "106.0.0.10", "lookup": {"ip": "106.0.0.10", "port": 40001, "at": "2026-07-20 10:15:30", "subscriber": SA}}

@@ -100,13 +100,13 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(400, str(e)) from e
 
     @router.post("/uploads/{uid}/complete")
-    def complete(uid: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+    def complete(uid: str, body: dict[str, Any] | None = None, o: Officer = Depends(officer)) -> dict[str, Any]:
         u = store.upload(uid)
         if not u:
             raise HTTPException(404, "No such upload.")
         _need(o, "evidence.upload", u["case_id"])
         try:
-            return _public(store.complete_upload(uid, o.id))
+            return _public(store.complete_upload(uid, o.id, str((body or {}).get("sha256") or "") or None))
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 

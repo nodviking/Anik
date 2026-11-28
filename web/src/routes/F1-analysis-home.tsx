@@ -11,6 +11,9 @@ import { MiniBars, RankBars, Spark, WidgetBoard, useRestoreScroll, type Slot, ty
 import { TOOLS, toolPath } from '../components/AnalyseFrame';
 import { fmtDate, fmtInt, fmtMsisdn, fmtWhen } from '../lib/format';
 import { SaathiTip } from '../components/Saathi';
+import { V5AnalysisHome } from '../components/v5/analysis';
+import { hasV5, useV5Files } from '../components/v5/v5ui';
+import { Skeleton as V5Skeleton } from '../components/ui';
 
 type D = Awaited<ReturnType<typeof analyseBoard.widgets>>;
 
@@ -144,7 +147,7 @@ function Tiers({ caseId }: { caseId: string }) {
   );
 }
 
-export default function AnalyseHome() {
+function LegacyAnalyseHome() {
   const { caseId = '' } = useParams();
   const q = useApi(['analyse-board', caseId], () => analyseBoard.widgets(caseId));
   const qc = useQueryClient();
@@ -176,4 +179,12 @@ export default function AnalyseHome() {
       </Load>
     </div>
   );
+}
+
+export default function AnalyseHome() {
+  const { caseId = '' } = useParams();
+  const v = useV5Files(caseId);
+  if (v.isLoading) return <V5Skeleton />;
+  if (hasV5(v.data)) return <V5AnalysisHome caseId={caseId} files={v.data!.files} subjects={v.data!.subjects} />;
+  return <LegacyAnalyseHome />;
 }

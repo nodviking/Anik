@@ -11,6 +11,8 @@ import { db, getCase } from '../server/store';
 import { useSession } from '../shells/session';
 import { fromInputDateTime, toE164, fmtMsisdn, nowIst, toInputDate } from '../lib/format';
 import type { CaseRole, Member } from '../server/types';
+import { v5 } from '../lib/v5';
+import { ApiError } from '../server/session';
 
 const STEPS = ['Case details', 'Legal authority', 'Team', 'Playbook', 'Severity'];
 const HEADS = ['Online financial fraud', 'Extortion', 'Sextortion', 'Identity theft', 'Other'];
@@ -74,7 +76,7 @@ export default function NewCase() {
   const create = async () => {
     const k = await save(5, 5);
     if (!k) return;
-    try { await cases.create(k.id, confirmed, dupReason || undefined); await severity.set(k.id, sev, sevReason.trim() || 'Set when the case was created', sevIn); qc.invalidateQueries(); nav(`/cases/${k.id}`); }
+    try { await cases.create(k.id, confirmed, dupReason || undefined); await v5.createCase(k.id, k.title || k.id, k.members.map((m) => [m.officerId, m.caseRole] as [string, string])).catch((e) => { if (!(e instanceof ApiError && e.status === 409)) throw e; }); await severity.set(k.id, sev, sevReason.trim() || 'Set when the case was created', sevIn); qc.invalidateQueries(); nav(`/cases/${k.id}`); }
     catch (e) { setErrs({ create: (e as Error).message }); }
   };
   const others = db.officers.filter((o) => o.postings.some((p) => p.unitId === s.unitId && !p.roles.includes('AD') && !p.roles.includes('AU')) && !members.some((m) => m.officerId === o.id));

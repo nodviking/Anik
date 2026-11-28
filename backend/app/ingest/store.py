@@ -87,6 +87,10 @@ def member_cases(officer_id: str) -> set[str]:
     return {r["case_id"] for r in state.query("SELECT case_id FROM v5_members WHERE officer = ?", (officer_id,))}
 
 
+def members(case_id: str) -> list[list[str]]:
+    return [[r["officer"], r["role"]] for r in state.query("SELECT officer, role FROM v5_members WHERE case_id = ?", (case_id,))]
+
+
 def lead_of(case_id: str) -> str | None:
     r = state.one("SELECT officer FROM v5_members WHERE case_id = ? AND role = 'Lead IO'", (case_id,))
     return r["officer"] if r else None
@@ -151,7 +155,8 @@ def put_chunk(uid: str, n: int, data: bytes) -> dict[str, Any]:
     return {"received": len(received), "chunks": chunks}
 
 
-def complete_upload(uid: str, by: str) -> dict[str, Any]:
+def complete_upload(uid: str, by: str, sha_final: str | None = None) -> dict[str, Any]:
+    """sha_final: the page's SHA-256, computed chunk by chunk while it sent the file (when it started with "pending")."""
     u = upload(uid)
     if not u:
         raise KeyError("No upload with this ID.")
@@ -165,7 +170,8 @@ def complete_upload(uid: str, by: str) -> dict[str, Any]:
     with _hash_lock:
         h = _hashers.pop(uid, None)
     sha = h[0].hexdigest() if h is not None and h[1] == chunks else cs.sha256_file(part)
-    if u["sha_client"] != "pending" and sha != u["sha_client"]:
+    want = u["sha_client"] if u["sha_client"] != "pending" else (sha_final or "").lower() or None
+    if want and sha != want:
         state.execute("UPDATE v5_uploads SET status = 'failed' WHERE id = ?", (uid,))
         part.unlink(missing_ok=True)
         raise ValueError("The file changed during transfer: the SHA-256 on the unit server differs from the page's. Please upload it again.")
@@ -226,7 +232,7 @@ def _import(fid: str, d: Detected, by: str) -> None:
     f = file(fid)
     if not f:
         return
-    out = root(f["case_id"]) / "parquet" / f"{fid}.parquet"
+    out = root(f["case_id"]) / "parquet" / fid
     with _parse_slots:
         _set(fid, status="reading", progress={"stage": "reading", "rows": 0})
         try:
@@ -235,7 +241,7 @@ def _import(fid: str, d: Detected, by: str) -> None:
             _set(fid, status="failed", reason=f"Recognised as {d.layout.operator if d.layout else 'unknown'}, but the import stopped: {type(e).__name__}: {str(e)[:160]}", finished_at=time.time())
             audit("Automation", "evidence.import.failed", None, case=f["case_id"], file_id=fid)
             return
-    _set(fid, status=q["status"], reason=q["reason"], quality=q, parquet=str(out) if q["rows"] else None, finished_at=time.time(),
+    _set(fid, status=q["status"], reason=q["reason"], quality=q, parquet=q["parquet"], finished_at=time.time(),
          progress={"stage": "done", "rows": q["rows"]})
     audit("Automation", "evidence.imported" if q["status"] == "imported" else "evidence.import.failed", None, case=f["case_id"], file_id=fid, rows=q["rows"],
           layout=d.layout.code if d.layout else None, on_behalf=by)

@@ -6,8 +6,9 @@ import { evidence } from '../lib/api';
 import { Banner, Button, Dialog, Field, Load, PageHead, useApi, Status } from '../components/ui';
 import { fmtDateTime, fmtMsisdn, toE164 } from '../lib/format';
 import { parseStamp, mapCallType, type DateOrder } from '../server/ingest';
+import { V5Mapping } from '../components/v5/evidence';
 
-export default function ColumnMapping() {
+function LegacyColumnMapping() {
   const { caseId = '', fileId = '' } = useParams();
   const q = useApi([caseId, 'mapping', fileId], () => evidence.mapping(caseId, fileId));
   return <Load q={q}>{(d) => <Mapper d={d} caseId={caseId} fileId={fileId} />}</Load>;
@@ -76,4 +77,10 @@ function Mapper({ d, caseId, fileId }: { d: D; caseId: string; fileId: string })
       </Dialog>}
     </>
   );
+}
+
+export default function ColumnMapping() {
+  const { caseId = '', fileId = '' } = useParams();
+  if (/-F\d{3}-[0-9a-f]{4}$/.test(fileId)) return <V5Mapping caseId={caseId} fileId={fileId} />;
+  return <LegacyColumnMapping />;
 }

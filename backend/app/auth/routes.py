@@ -66,6 +66,8 @@ ROUTES: dict[str, dict[str, object]] = {
     "F15": {"path": "/cases/:caseId/analysis/darkcalls", "roles": ["IO", "AN", "SV", "RV"]},
     "F16": {"path": "/cases/:caseId/analysis/leads", "roles": ["IO", "AN", "SV", "RV"]},
     "F17": {"path": "/cases/:caseId/analysis/direct", "roles": ["IO", "AN", "SV", "RV"]},
+    "F20": {"path": "/cases/:caseId/analysis/q/:tool", "roles": ["IO", "AN", "SV", "RV"]},
+    "F21": {"path": "/cases/:caseId/analysis/compare", "roles": ["IO", "AN", "SV", "RV"]},
     "F18": {"path": "/cases/:caseId/analysis/night", "roles": ["IO", "AN", "SV", "RV"]},
     "G1": {"path": "/cases/:caseId/assistant", "roles": ["IO", "AN", "SV"]},
     "G2": {"path": "/cases/:caseId/assistant/:threadId", "roles": ["IO", "AN", "SV", "RV"]},

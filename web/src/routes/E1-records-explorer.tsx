@@ -13,6 +13,9 @@ import { FilterBar, FilterChips, FilterPanel, describeFilters, parseRecordParams
 import { fmtDate, fmtDateTime, fmtDuration, fmtInt, fmtMsisdn } from '../lib/format';
 import { useSession } from '../shells/session';
 import type { CallRecord } from '../server/types';
+import { V5Records } from '../components/v5/records';
+import { hasV5, useV5Files } from '../components/v5/v5ui';
+import { Skeleton as V5Skeleton } from '../components/ui';
 
 export function Explorer({ caseId, title, sub, extraActions }: { caseId: string; title: string; sub: React.ReactNode; extraActions?: React.ReactNode }) {
   const [sp, setSp] = useSearchParams();
@@ -117,8 +120,16 @@ function SaveView({ desc, onClose, onSave }: { desc: string; onClose: () => void
   return <Dialog title="Save this view?" onClose={onClose} actions={<><Button onClick={onClose}>Cancel</Button><Button kind="primary" disabled={!n.trim()} onClick={() => onSave(n)}>Save view</Button></>}><p className="small muted">{desc}</p><Field label="Name" required id="vn"><input id="vn" className="input" value={n} onChange={(e) => setN(e.target.value)} placeholder="B night calls October" /></Field></Dialog>;
 }
 
-export default function RecordsExplorer() {
+function LegacyRecordsExplorer() {
   const { caseId = '' } = useParams();
   void officerName;
   return <Explorer caseId={caseId} title="Records" sub="Every normalised record in the case, each with its source row." />;
+}
+
+export default function RecordsExplorer() {
+  const { caseId = '' } = useParams();
+  const v = useV5Files(caseId);
+  if (v.isLoading) return <V5Skeleton />;
+  if (hasV5(v.data)) return <V5Records caseId={caseId} files={v.data!.files} />;
+  return <LegacyRecordsExplorer />;
 }
