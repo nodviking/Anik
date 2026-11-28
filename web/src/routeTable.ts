@@ -121,6 +121,8 @@ export const ROUTES: RouteDef[] = [
   { id: 'N4', title: 'Operator format detail', path: '/reference/operator-formats/:formatId', roles: ['IO', 'AN', 'SV', 'AD'], layout: 'global', nav: 'reference', file: 'N4-operator-format-detail' },
   { id: 'N5', title: 'IP ranges and service numbers', path: '/reference/ip-ranges', roles: ['IO', 'AN', 'SV', 'AD'], layout: 'global', nav: 'reference', file: 'N5-ip-ranges' },
 
+  { id: 'T3', title: 'Enrichment lists', path: '/reference/enrichment', roles: ['IO', 'AN', 'SV', 'AD'], layout: 'global', nav: 'reference', file: 'T3-enrichment-lists' },
+
   { id: 'O1', title: 'Unit supervision', path: '/supervision', roles: ['SV'], layout: 'global', nav: 'supervision', file: 'O1-unit-supervision' },
   { id: 'O2', title: 'Review queue', path: '/supervision/reviews', roles: ['SV'], layout: 'global', nav: 'supervision', file: 'O2-review-queue' },
 

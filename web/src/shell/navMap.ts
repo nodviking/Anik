@@ -24,7 +24,7 @@ const raw: [string, string, string | null][] = [
   ['^/admin$', 'settings', '/admin'], ['^/admin/users', 'settings', '/admin/users'], ['^/admin/roles', 'settings', '/admin/roles'], ['^/admin/units', 'settings', '/admin/units'],
   ['^/admin/devices', 'settings', '/admin/devices'], ['^/admin/retention', 'settings', '/admin/retention'], ['^/admin/audit$', 'settings', '/admin/audit'],
   ['^/admin/audit/verify', 'settings', '/admin/audit/verify'], ['^/admin/system', 'settings', '/admin/system'], ['^/admin/backups', 'settings', '/admin/backups'],
-  ['^/reference/towers', 'settings', '/reference/towers'], ['^/reference/operator-formats', 'settings', '/reference/operator-formats'], ['^/reference/ip-ranges', 'settings', '/reference/ip-ranges'],
+  ['^/reference/towers', 'settings', '/reference/towers'], ['^/reference/operator-formats', 'settings', '/reference/operator-formats'], ['^/reference/ip-ranges', 'settings', '/reference/ip-ranges'], ['^/reference/enrichment', 'settings', '/reference/enrichment'],
   ['^/security', 'security', null],
   ['^/help$', 'help', '/help'], ['^/help/', 'help', '/help'], ['^/help/how-location-works', 'help', '/help/how-location-works'], ['^/help/shortcuts', 'help', '/help/shortcuts'],
 ];

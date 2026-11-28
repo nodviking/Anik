@@ -8,6 +8,7 @@ import { AutoTag, AutomationPaused, useAuto } from './automation';
 import { Cites, PinButton } from './evidence';
 import { Button, useToast } from './ui';
 import { fmtDateTime } from '../lib/format';
+import { EnrichLine, idsIn } from './Enrich';
 
 export function WhatChanged({ caseId, canAct }: { caseId: string; canAct: boolean }) {
   const q = useAuto(['refresh', caseId], () => auto.refresh(caseId), { refetchMs: 15000 });
@@ -36,7 +37,7 @@ export function WhatChanged({ caseId, canAct }: { caseId: string; canAct: boolea
           const cites = pageCites(caseId, ln.sources);
           return (
             <li key={i} className="item" style={{ alignItems: 'flex-start' }}>
-              <div className="grow"><div>{ln.text}</div><div className="small muted">{ln.query}, dataset version {ln.dataset_version}</div></div>
+              <div className="grow"><div>{ln.text}</div><div className="small muted">{ln.query}, dataset version {ln.dataset_version}</div><EnrichLine e={d.enrichment} {...idsIn(ln.text)} /></div>
               {cites.length > 0 && <Cites cites={cites} title={ln.text} max={1} />}
               {canAct && <span className="row nowrap" style={{ gap: 4 }}>
                 <PinButton caseId={caseId} small card={{ kind: 'pattern', title: ln.text.slice(0, 80), lines: [ln.text, `${ln.query}, dataset version ${ln.dataset_version}`], citations: cites }} />

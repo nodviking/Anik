@@ -22,7 +22,7 @@ const q = (o: Record<string, string | number | undefined>) => { const s = Object
 export interface ChangeLine { kind: string; text: string; query: string; dataset_version: number; sources: string[]; data: { number?: string } }
 export interface Refresh {
   version: number | null; previous?: number | null; created_at?: number; job_id?: string; not_automated?: string[]; queries?: { name: string; query: string; rows: number; ms: number }[];
-  lines?: ChangeLine[] | number; rejected?: number; metadata_only?: boolean;
+  lines?: ChangeLine[] | number; rejected?: number; metadata_only?: boolean; enrichment?: Enrichment | null;
 }
 
 /** Unit server citations ("file : row") as page citations. Both parsers number rows the same way (parity test). */
@@ -49,6 +49,12 @@ export interface WatchEntry {
   expired_at: number | null; expired_by: string | null; hits: { case_id: string | null; version: number | null; rows: number | null; at: number; note?: string }[];
 }
 
+export interface Enrichment { lists: Record<string, number>; labels: Record<string, string>; imei: Record<string, string>; number: Record<string, string>; ip: Record<string, string>; none?: boolean }
+export interface RefList {
+  name: string; title: string; version: number; created_at: number; by: string; source_note: string; columns: string[]; rows: Record<string, string>[]; can_edit: boolean;
+  history: { version: number; created_at: number; by: string; source_note: string; count: number }[];
+}
+
 export const auto = {
   jobs: (caseId?: string, status?: string, limit = 50) => send<Job[]>(`/api/jobs${q({ case: caseId, status, limit })}`),
   job: (id: string) => send<Job>(`/api/jobs/${encodeURIComponent(id)}`),
@@ -64,6 +70,9 @@ export const auto = {
   watchlist: (caseId?: string) => send<WatchEntry[]>(`/api/watchlist${q({ case: caseId })}`),
   watch: (b: { case_id: string; kind: WatchKind; value: string; reason: string; expires_in_days: number }) => send<WatchEntry>('/api/watchlist', b),
   expire: (id: string) => send<WatchEntry>(`/api/watchlist/${encodeURIComponent(id)}/expire`, {}),
+  enrichment: (caseId: string) => send<Enrichment>(`/api/cases/${encodeURIComponent(caseId)}/enrichment`),
+  refList: (name: string) => send<RefList>(`/api/reference/${name}`),
+  saveRefList: (name: string, rows: Record<string, string>[], source_note: string) => send<RefList>(`/api/reference/${name}`, { rows, source_note }),
   items: (caseId?: string, kind?: string) => send<AutoItem[]>(`/api/automation/items${q({ case: caseId, kind })}`),
   decide: (id: string, what: 'read' | 'accept' | 'dismiss') => send<AutoItem>(`/api/automation/items/${encodeURIComponent(id)}/${what}`, {}),
 };

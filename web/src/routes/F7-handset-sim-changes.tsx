@@ -6,11 +6,13 @@ import { UnitCheck } from '../components/UnitCheck';
 import { Cites, Imei, Num, PinButton, citesOf, Subj } from '../components/evidence';
 import { fmtDate, fmtDateTime, fmtDuration } from '../lib/format';
 import { useSession } from '../shells/session';
+import { EnrichLine, useEnrichment } from '../components/Enrich';
 
 export default function DeviceChanges() {
   const { caseId = '' } = useParams();
   const q = useApi([caseId, 'devices'], () => analysis.devices(caseId));
   const s = useSession();
+  const enr = useEnrichment(caseId);
   return (
     <Load q={q}>{(d) => (
       <>
@@ -37,6 +39,7 @@ export default function DeviceChanges() {
                 <text x="4" y="42" fontSize="12" fontFamily="var(--mono)" fill="var(--ink-2)">old {c.from}: {c.beforeCount} records</text>
                 <text x="896" y="42" fontSize="12" fontFamily="var(--mono)" fill="var(--accent-ink)" fontWeight="600" textAnchor="end">new {c.to}: {c.afterCount} records</text>
               </svg>
+              {c.kind === 'Handset change' && <EnrichLine e={enr} imeis={[c.from, c.to]} />}
               <details style={{ marginTop: 8 }}><summary>Records around the change</summary><table className="t"><tbody>{d.around[i].map((r) => <tr key={r.record_id} className={r.record_id === c.after.record_id ? 'hl' : ''}><td className="nowrap small">{fmtDateTime(r.start_ts)}</td><td>{r.call_type}</td><td><Num caseId={caseId} n={r.b_party} /></td><td className="small">{fmtDuration(r.duration_s)}</td><td className="mono small">{c.kind === 'Handset change' ? r.imei : r.imsi}</td></tr>)}</tbody></table></details>
             </section>
           );

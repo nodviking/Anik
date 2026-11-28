@@ -36,6 +36,11 @@ class WatchIn(BaseModel):
     expires_in_days: int = 30
 
 
+class ListIn(BaseModel):
+    rows: list[dict[str, str]]
+    source_note: str
+
+
 class Resolve(BaseModel):
     sha256: str
     seen_at: float
@@ -147,10 +152,11 @@ def mount(app: Any, officer: Any) -> None:
             return {"version": None}
         prev = state.one("SELECT version FROM refresh_snapshots WHERE case_id = ? AND version < ? ORDER BY version DESC LIMIT 1", (case_id, s["version"]))
         base = {"version": s["version"], "previous": prev["version"] if prev else None, "created_at": s["created_at"], "job_id": s["job_id"], "not_automated": refresh.NOT_AUTOMATED,
-                "queries": [{"name": k, "query": v["query"], "rows": len(v["rows"]), "ms": v["ms"]} for k, v in s["results"].items()]}
+                "queries": [{"name": k, "query": v["query"], "rows": len(v["rows"]), "ms": v["ms"]} for k, v in s["results"].items() if k != "enrichment"]}
         if any(r in ("AU", "AD") for r in o.roles):
             return {**base, "lines": len(s["lines"]), "metadata_only": True}
-        return {**base, "lines": s["lines"], "rejected": len(s["rejected"]), "metadata_only": False}
+        enr = s["results"].get("enrichment", {}).get("rows", [None])[0]
+        return {**base, "lines": s["lines"], "rejected": len(s["rejected"]), "enrichment": enr, "metadata_only": False}
 
     # ---------------------------------------------------------------- briefing and preferences
     from .automation import briefing, settings
@@ -211,6 +217,37 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(403, str(e)) from e
         except KeyError as e:
             raise HTTPException(404, str(e)) from e
+
+    # ---------------------------------------------------------------- reference lists and enrichment
+    from .automation import reference
+
+    @router.get("/api/reference/{name}")
+    def ref_get(name: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not allowed(o, "reference.read"):
+            raise HTTPException(403, "Reference lists are open to IOs, analysts, supervisors and administrators.")
+        try:
+            return {**reference.latest(name), "history": reference.history(name), "can_edit": allowed(o, "reference.edit")}
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+
+    @router.post("/api/reference/{name}")
+    def ref_save(name: str, body: ListIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not allowed(o, "reference.edit"):
+            raise HTTPException(403, "Only the administrator edits reference lists.")
+        try:
+            return reference.save(name, body.rows, body.source_note, o.id)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @router.get("/api/cases/{case_id}/enrichment")
+    def case_enrichment(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not allowed(o, "analysis.run", case_id):
+            raise HTTPException(403, "You are not a member of this case.")
+        s = refresh.latest(case_id)
+        enr = (s or {}).get("results", {}).get("enrichment", {}).get("rows", [None])[0] if s else None
+        return enr or {"lists": {}, "labels": {}, "imei": {}, "number": {}, "ip": {}, "none": True}
 
     # ---------------------------------------------------------------- Inbox items
     @router.get("/api/automation/items")

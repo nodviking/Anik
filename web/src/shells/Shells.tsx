@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ListChecks, FileText, Eye, Settings2, FolderOpen, User, LayoutGrid, FileStack, Table2, MessageSquare, BarChart3, Map, CheckSquare,
-  MoreHorizontal, SlidersHorizontal, PanelLeftClose, Users, KeyRound, Building2, RadioTower, FileCog, Hash, Trash2, ScrollText, ShieldCheck, ServerCog, HardDrive, Cpu, HelpCircle, Keyboard, MapPin, UserSearch, BookOpen, Inbox, Search, MonitorSmartphone, Lock, LogOut, ChevronUp, Plus, Settings, Home as HomeIcon,
+  MoreHorizontal, SlidersHorizontal, PanelLeftClose, Users, KeyRound, Building2, RadioTower, FileCog, Hash, Trash2, ScrollText, ShieldCheck, ServerCog, HardDrive, Cpu, HelpCircle, Keyboard, MapPin, UserSearch, BookOpen, Inbox, Search, MonitorSmartphone, Lock, LogOut, ChevronUp, Plus, Settings, Home as HomeIcon, Tags,
 } from 'lucide-react';
 import { auth, cases } from '../lib/api';
 import { db } from '../server/store';
@@ -236,6 +236,7 @@ function SettingsPanel() {
           { to: '/reference/towers', label: 'Cell towers', icon: I(RadioTower), roles: ['AD', 'SV'] },
           { to: '/reference/operator-formats', label: 'Operator formats', icon: I(FileCog), roles: ['AD', 'SV'] },
           { to: '/reference/ip-ranges', label: 'Number ranges', icon: I(Hash), roles: ['AD', 'SV'] },
+          { to: '/reference/enrichment', label: t('nav.enrichment'), icon: I(Tags), roles: ['AD', 'SV'] },
           { to: '/admin/retention', label: 'Retention', icon: I(Trash2), roles: ['AD', 'SV', 'AU'] },
           { to: '/admin/audit', label: 'Audit log', icon: I(ScrollText), roles: ['AD', 'AU'], end: true },
           { to: '/admin/audit/verify', label: 'Audit verification', icon: I(ShieldCheck), roles: ['AD', 'AU'] },
@@ -247,6 +248,7 @@ function SettingsPanel() {
           { to: '/reference/towers', label: 'Cell towers', icon: I(RadioTower) },
           { to: '/reference/operator-formats', label: 'Operator formats', icon: I(FileCog) },
           { to: '/reference/ip-ranges', label: 'Number ranges', icon: I(Hash) },
+          { to: '/reference/enrichment', label: t('nav.enrichment'), icon: I(Tags) },
         ]} /></>}
       </nav>
       <OfficerBlock />

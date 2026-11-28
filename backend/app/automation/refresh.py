@@ -70,6 +70,16 @@ def _identifiers(df: Any) -> set[str]:
     return {x for x in nums if x and x.isdigit() and len(x) >= 10}
 
 
+def enrichment(cur: dict[str, Any]) -> dict[str, Any]:
+    """Reference list values for the identifiers the queries returned; kept beside the rows, never in them."""
+    from . import reference
+
+    imeis = {str(r.get(k)) for r in cur["device_changes"]["rows"] for k in ("from", "to", "handset") if str(r.get(k, "")).isdigit() and len(str(r.get(k))) >= 14}
+    nums = {r["number"] for n in ("common_contacts", "lead_hunter", "co_travel") for r in cur[n]["rows"]}
+    nums |= {r[k] for r in cur["silent_handover"]["rows"] for k in ("from", "to")} | {r["to"] for r in cur["device_changes"]["rows"] if len(str(r.get("to", ""))) == 10}
+    return reference.enrich(imeis, nums)
+
+
 def run_queries(officer: Any, case_id: str) -> dict[str, dict[str, Any]]:
     """Every playbook query on the current file set, through the registry where the tool is registered (role and
     membership are checked there), with timing and the row count."""
@@ -230,6 +240,8 @@ def case_refresh(ctx: runner.JobCtx) -> dict[str, Any]:
         raise runner.Skip(f"Dataset version {v} does not exist.")
     with cs.using_version(case_id, v):
         cur = run_queries(ctx.officer, case_id)
+    if settings.enabled(case_id, "enrichment"):
+        cur["enrichment"] = {"query": f"enrichment {QV}", "rows": [enrichment(cur)], "ms": 0}
     prev_row = state.one("SELECT version FROM refresh_snapshots WHERE case_id = ? AND version < ? ORDER BY version DESC LIMIT 1", (case_id, v))
     pv = prev_row["version"] if prev_row else None
     prev = snapshot(case_id, pv)["results"] if pv else None  # type: ignore[index]
