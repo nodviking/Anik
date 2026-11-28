@@ -124,6 +124,7 @@ export const ROUTES: RouteDef[] = [
   { id: 'T3', title: 'Enrichment lists', path: '/reference/enrichment', roles: ['IO', 'AN', 'SV', 'AD'], layout: 'global', nav: 'reference', file: 'T3-enrichment-lists' },
 
   { id: 'O1', title: 'Unit supervision', path: '/supervision', roles: ['SV'], layout: 'global', nav: 'supervision', file: 'O1-unit-supervision' },
+  { id: 'T2', title: 'Unit automation', path: '/supervision/automation', roles: ['SV'], layout: 'global', nav: 'supervision', file: 'T2-unit-automation' },
   { id: 'O2', title: 'Review queue', path: '/supervision/reviews', roles: ['SV'], layout: 'global', nav: 'supervision', file: 'O2-review-queue' },
 
   { id: 'P1', title: 'Administration overview', path: '/admin', roles: ['AD'], layout: 'admin', nav: 'overview', file: 'P1-admin-overview' },

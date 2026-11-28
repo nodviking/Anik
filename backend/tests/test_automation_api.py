@@ -101,3 +101,17 @@ def test_items_are_private_to_their_recipient(fresh_state) -> None:
     assert c.post(f"/api/automation/items/{it['id']}/dismiss", headers=h("RJ-CYB-2417")).status_code == 404
     assert c.post(f"/api/automation/items/{it['id']}/dismiss", headers=h("RJ-CYB-2231")).json()["state"] == "dismissed"
     assert c.get("/api/automation/items", headers=h("RJ-CYB-2231")).json() == []
+
+
+def test_case_automation_controls_by_role(fresh_state) -> None:
+    for o, code in [("RJ-CYB-2231", 200), ("RJ-CYB-1102", 200), ("RJ-CYB-2417", 403), ("RJ-CYB-3058", 403), ("RJ-LGL-0412", 403), ("RJ-AUD-0207", 403), ("RJ-CYB-2690", 403)]:
+        r = c.post(f"/api/cases/{CASE}/automation", json={"key": "drafts", "enabled": False}, headers=h(o))
+        assert r.status_code == code, (o, r.text)
+    s = c.get(f"/api/cases/{CASE}/automation", headers=h("RJ-CYB-2417")).json()
+    assert not s["can_change"] and next(a for a in s["automations"] if a["key"] == "drafts")["enabled"] is False
+    assert c.get(f"/api/cases/{CASE}/automation", headers=h("RJ-CYB-2231")).json()["can_change"]
+    assert c.post(f"/api/cases/{CASE}/automation", json={"key": "paused", "enabled": True}, headers=h("RJ-CYB-2231")).json()["paused"]
+    u = c.get("/api/automation/unit", headers=h("RJ-CYB-1102")).json()
+    assert next(x for x in u["cases"] if x["case_id"] == CASE)["paused"] is True
+    for o in ("RJ-CYB-2231", "RJ-CYB-2690", "RJ-AUD-0207"):
+        assert c.get("/api/automation/unit", headers=h(o)).status_code == 403, o

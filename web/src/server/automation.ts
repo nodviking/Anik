@@ -60,6 +60,9 @@ export interface ReqDraft {
   job_id: string | null; created_at: number; status: string; note: string; left_for_io: string[];
 }
 
+export interface CaseAuto { paused: boolean; paused_by: string | null; automations: { key: string; label: string; enabled: boolean; by: string | null; at: number | null }[]; runs: Job[]; can_change: boolean }
+export interface UnitAuto { cases: { case_id: string; counts: Record<string, number>; last_run: number | null; paused: boolean; paused_by: string | null; off: string[] }[]; failures: Job[]; runner: boolean }
+
 export const auto = {
   jobs: (caseId?: string, status?: string, limit = 50) => send<Job[]>(`/api/jobs${q({ case: caseId, status, limit })}`),
   job: (id: string) => send<Job>(`/api/jobs/${encodeURIComponent(id)}`),
@@ -81,6 +84,9 @@ export const auto = {
   saveRefList: (name: string, rows: Record<string, string>[], source_note: string) => send<RefList>(`/api/reference/${name}`, { rows, source_note }),
   drafts: () => send<ReqDraft[]>('/api/requisition-drafts'),
   decideDraft: (d: ReqDraft, what: 'dismiss' | 'used') => send<ReqDraft>(`/api/cases/${encodeURIComponent(d.case_id)}/requisition-drafts/${d.id}/${what}`, {}),
+  caseAuto: (caseId: string) => send<CaseAuto>(`/api/cases/${encodeURIComponent(caseId)}/automation`),
+  setCaseAuto: (caseId: string, key: string, enabled: boolean) => send<CaseAuto>(`/api/cases/${encodeURIComponent(caseId)}/automation`, { key, enabled }),
+  unitAuto: () => send<UnitAuto>('/api/automation/unit'),
   items: (caseId?: string, kind?: string) => send<AutoItem[]>(`/api/automation/items${q({ case: caseId, kind })}`),
   decide: (id: string, what: 'read' | 'accept' | 'dismiss') => send<AutoItem>(`/api/automation/items/${encodeURIComponent(id)}/${what}`, {}),
 };

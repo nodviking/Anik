@@ -6,7 +6,7 @@ const C = '/cases/(CR-[\\d-]+)';
 const raw: [string, string, string | null][] = [
   // [pattern, rail id, panel item key: the row's `to` with :case for the case id]
   ['^/dashboard$', 'home', '/home'], ['^/home$', 'home', '/home'], ['^/inbox', 'home', '/inbox'], ['^/tasks', 'home', '/tasks'],
-  ['^/requisitions', 'home', '/requisitions'], ['^/supervision', 'home', '/supervision'], ['^/search', 'home', '/search'],
+  ['^/requisitions', 'home', '/requisitions'], ['^/supervision', 'home', '/supervision'], ['^/supervision/automation', 'home', '/supervision/automation'], ['^/search', 'home', '/search'],
   ['^/records-check', 'home', '/records-check'], ['^/playbooks', 'home', '/playbooks'], ['^/lookup', 'home', '/search'],
   ['^/cases$', 'cases', '/cases'], ['^/cases/new', 'cases', '/cases'],
   [`^${C}$`, 'cases', ':case'], [`^${C}/(edit|legal|activity|members|linked|notes|tasks|settings)`, 'cases', ':case'],

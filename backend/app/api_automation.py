@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from . import state
 from .auditlog import audit
-from .auth.officers import is_lead_or_supervisor
+from .auth.officers import LEAD_IO, is_lead_or_supervisor
 from .auth.permissions import Officer, allowed
 from .jobs import runner
 
@@ -46,6 +46,11 @@ class VerifiedIn(BaseModel):
     finding_id: str
     files: list[dict[str, str]]
     reports: list[str]
+
+
+class SettingIn(BaseModel):
+    key: str
+    enabled: bool
 
 
 class Resolve(BaseModel):
@@ -300,6 +305,38 @@ def mount(app: Any, officer: Any) -> None:
         j = runner.enqueue("report.recheck", on_behalf=o.id, trigger=f"finding {body.finding_id} verified by {o.id}", case_id=case_id,
                            inputs={"finding_id": body.finding_id, "files": body.files, "reports": body.reports}, key=f"recheck:{case_id}:{body.finding_id}:{int(time.time())}")
         return job_view(o, j) or {}
+
+    # ---------------------------------------------------------------- automation controls
+    @router.get("/api/cases/{case_id}/automation")
+    def case_automation(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not allowed(o, "automation.read", case_id):
+            raise HTTPException(403, "You are not a member of this case.")
+        runs = [v for j in runner.list_jobs(case_id, limit=50) if (v := job_view(o, j))]
+        return {**settings.case_settings(case_id), "runs": runs, "can_change": allowed(o, "automation.manage", case_id) and is_lead_or_supervisor(o, case_id)}
+
+    @router.post("/api/cases/{case_id}/automation")
+    def case_automation_set(case_id: str, body: SettingIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not (allowed(o, "automation.manage", case_id) and is_lead_or_supervisor(o, case_id)):
+            raise HTTPException(403, "Only the lead IO of the case or a supervisor can change its automation.")
+        try:
+            return settings.set_case(case_id, body.key, body.enabled, o.id)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @router.get("/api/automation/unit")
+    def automation_unit(o: Officer = Depends(officer)) -> dict[str, Any]:
+        if "SV" not in o.roles:
+            raise HTTPException(403, "The unit view of automation is open to supervisors.")
+        cases = sorted({r["case_id"] for r in state.query("SELECT DISTINCT case_id FROM jobs WHERE case_id IS NOT NULL")} | set(LEAD_IO))
+        out = []
+        for cid in cases:
+            c = {r["status"]: r["n"] for r in state.query("SELECT status, COUNT(*) AS n FROM jobs WHERE case_id = ? GROUP BY status", (cid,))}
+            last = state.one("SELECT finished_at FROM jobs WHERE case_id = ? AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1", (cid,))
+            st = settings.case_settings(cid)
+            out.append({"case_id": cid, "counts": c, "last_run": last["finished_at"] if last else None, "paused": st["paused"], "paused_by": st["paused_by"],
+                        "off": [a["key"] for a in st["automations"] if not a["enabled"]]})
+        fails = [job_view(o, j) for j in runner.list_jobs(status="failed", limit=20)]
+        return {"cases": out, "failures": [f for f in fails if f], "runner": runner.status()["running"]}
 
     # ---------------------------------------------------------------- Inbox items
     @router.get("/api/automation/items")

@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ListChecks, FileText, Eye, Settings2, FolderOpen, User, LayoutGrid, FileStack, Table2, MessageSquare, BarChart3, Map, CheckSquare,
-  MoreHorizontal, SlidersHorizontal, PanelLeftClose, Users, KeyRound, Building2, RadioTower, FileCog, Hash, Trash2, ScrollText, ShieldCheck, ServerCog, HardDrive, Cpu, HelpCircle, Keyboard, MapPin, UserSearch, BookOpen, Inbox, Search, MonitorSmartphone, Lock, LogOut, ChevronUp, Plus, Settings, Home as HomeIcon, Tags,
+  MoreHorizontal, SlidersHorizontal, PanelLeftClose, Users, KeyRound, Building2, RadioTower, FileCog, Hash, Trash2, ScrollText, ShieldCheck, ServerCog, HardDrive, Cpu, HelpCircle, Keyboard, MapPin, UserSearch, BookOpen, Inbox, Search, MonitorSmartphone, Lock, LogOut, ChevronUp, Plus, Settings, Home as HomeIcon, Tags, Bot,
 } from 'lucide-react';
 import { auth, cases } from '../lib/api';
 import { db } from '../server/store';
@@ -115,6 +115,7 @@ function MainSidebar() {
     { to: '/tasks', label: t('nav.tasks'), icon: I(ListChecks) },
     { to: '/requisitions', label: t('nav.requisitions'), icon: I(FileText), roles: ['IO', 'SV', 'AU'] },
     { to: '/supervision', label: t('nav.supervision'), icon: I(Eye), roles: ['SV'] },
+    { to: '/supervision/automation', label: t('nav.automation'), icon: I(Bot), roles: ['SV'] },
     { to: '/security', label: 'Security', icon: I(ShieldCheck) },
   ];
   const tools: Row[] = [

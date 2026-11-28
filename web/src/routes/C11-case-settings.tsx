@@ -10,13 +10,14 @@ import { Button, Confirm, Load, PageHead, Status, useApi, useToast, KV } from '.
 import { fmtDate, fmtDateTime } from '../lib/format';
 import { officerName } from '../lib/api';
 import type { CaseStatus } from '../server/types';
+import { AutomationSettings } from '../components/AutomationSettings';
 
 const STATUSES: [CaseStatus, string][] = [
   ['Active', 'Members work normally; files, analyses and findings can change.'],
   ['Under review', 'Members can read and comment; supervisors review reports.'],
   ['Charge sheet filed', 'Subject labels may use "accused"; the case stays open for court questions.'],
 ];
-const SECS: [string, string, string][] = [['severity', 'Severity', 'Suggested level, reasons, approval'], ['status', 'Status', 'Active, under review, charge sheet'], ['hold', 'Legal hold', 'Prevents deletion'], ['retention', 'Retention', 'Policy and dates'], ['cross', 'Cross case matching', 'Counts in other cases'], ['close', 'Close case', 'Checklist and closure']];
+const SECS: [string, string, string][] = [['severity', 'Severity', 'Suggested level, reasons, approval'], ['automation', 'Automation', 'What runs on its own, last runs, pause'], ['status', 'Status', 'Active, under review, charge sheet'], ['hold', 'Legal hold', 'Prevents deletion'], ['retention', 'Retention', 'Policy and dates'], ['cross', 'Cross case matching', 'Counts in other cases'], ['close', 'Close case', 'Checklist and closure']];
 
 function SeveritySection({ caseId }: { caseId: string }) {
   const q = useApi([caseId, 'severity'], () => severity.get(caseId));
@@ -63,6 +64,7 @@ export default function CaseSettings() {
             <nav className="toollist" aria-label="Case settings">{SECS.map(([k, l, dsc]) => <a key={k} href={`#${k}`} onClick={(e) => { e.preventDefault(); setSec(k); history.replaceState(null, '', `#${k}`); }} className={`plain ${sec === k ? 'active' : ''}`}>{l}<span className="d">{dsc}</span></a>)}</nav>
             <div className="toolbody">
             {sec === 'severity' && <SeveritySection caseId={caseId} />}
+            {sec === 'automation' && <AutomationSettings caseId={caseId} />}
             {sec === 'status' && <section className="panel"><h2 style={{ marginBottom: 8 }}>Status</h2>
               <p>Current: <Status s={d.c.status} quiet={d.c.status !== 'Active'} /></p>
               <ul className="list-ruled">{STATUSES.map(([s, why]) => <li key={s} className="item"><div className="grow"><strong>{s}</strong><div className="small muted">{why}</div></div>{!closed && d.c.status !== s && (d.isLead || d.isSv) && <Button small onClick={() => setSt(s)}>Change to {s}</Button>}</li>)}</ul>
