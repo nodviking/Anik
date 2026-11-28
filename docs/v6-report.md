@@ -186,3 +186,17 @@ Done in the previous round and part of the pass criteria of `scripts/v5_parser_c
 - On the organisers' sample (counts only): 4 IPDR files carry numbers in E+ form (17,576 rows; IMSI, device ID and
   cell ID columns, and in one file the mobile number). They are now marked damaged with the reason. No IMEI was found
   without its leading zero. 110 of 110 files still recognised, field check 0 flagged.
+
+## 2.3 Custody details, custody log, Section 63 draft
+
+- Add evidence asks who sent the files (the operator's office), the operator's nodal officer, when they were
+  received, how (email, operator portal, pen drive, disc, by hand) and the request or reference number. These are
+  stored with the file's SHA-256 and written into the audit chain on receipt. The demo files carry synthetic values.
+- File detail shows them beside the hash, and a custody log: every audit event that names the file (received and
+  hashed, read into the case, mapping, rows opened, used in analyses, answers and the report, hash checks, certificate
+  drafts), newest first. "Check the hash now" re-hashes the write-once original.
+- Court certificate draft (D7) makes Part A of the certificate under Section 63(4)(c) BSA as PDF in English or Hindi,
+  from those details. It re-checks the hash first and refuses a file that no longer matches. Investigating officers
+  and supervisors may draft it; analysts may not. Part B (the expert) is left blank, and the draft says to attach the
+  operator's own certificate and to sign by hand.
+- Tests: `backend/tests/test_custody.py` (details, log, hash check, both languages, roles, a changed original refused).

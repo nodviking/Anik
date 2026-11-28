@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from ..auditlog import audit
 from ..auth.permissions import Officer, allowed
-from . import analyses, assist, outcome, query, store
+from . import analyses, assist, custody, outcome, query, store
 
 router = APIRouter(prefix="/api/v5")
 CASE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,40}$")
@@ -135,6 +135,33 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(404, "No such file.")
         audit(o.id, "evidence.viewed", o.device, case=case_id, file_id=fid)
         return _public(f, full=True)
+
+    @router.get("/cases/{case_id}/files/{fid}/custody")
+    def custody_log(case_id: str, fid: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "case.read", case_id)
+        f = store.file(fid)
+        if not f or f["case_id"] != case_id:
+            raise HTTPException(404, "No such file.")
+        return {"file": _public(f, full=True), "log": custody.log(case_id, fid)}
+
+    @router.post("/cases/{case_id}/files/{fid}/check-hash")
+    def custody_check(case_id: str, fid: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "case.read", case_id)
+        try:
+            return custody.check_hash(case_id, fid, o.id, o.device)
+        except KeyError as e:
+            raise HTTPException(404, "No such file.") from e
+
+    @router.get("/cases/{case_id}/files/{fid}/certificate.pdf")
+    def certificate(case_id: str, fid: str, lang: str = "en", o: Officer = Depends(officer)) -> Response:
+        _need(o, "section63.prepare", case_id)
+        try:
+            data = custody.certificate_pdf(case_id, fid, o.id, "hi" if lang == "hi" else "en")
+        except KeyError as e:
+            raise HTTPException(404, "No such file.") from e
+        except ValueError as e:
+            raise HTTPException(409, str(e)) from e
+        return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{fid}-section-63-draft.pdf"'})
 
     @router.post("/cases/{case_id}/files/{fid}/mapping")
     def mapping(case_id: str, fid: str, body: MappingIn, o: Officer = Depends(officer)) -> dict[str, Any]:

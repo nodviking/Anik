@@ -21,7 +21,7 @@ export default function AddEvidence() {
   const q = useV5Files(caseId);
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
-  const [prov, setProv] = useState({ sender: '', received_on: '', medium: 'Email' });
+  const [prov, setProv] = useState({ sender: '', nodal_officer: '', received_on: '', medium: 'Email', reference: '' });
   const input = useRef<HTMLInputElement>(null);
   const limit = q.data?.limit_bytes || 5 * 1024 ** 3;
   const add = (fs: FileList | null) => {
@@ -57,6 +57,8 @@ export default function AddEvidence() {
       <fieldset className="row" style={{ gap: 16, flexWrap: 'wrap', alignItems: 'flex-end', border: 0, padding: 0, marginBottom: 12 }}>
         <legend className="small">{t('up.prov')}</legend>
         <label className="small">{t('up.sender')} *<input className="input" required value={prov.sender} placeholder={t('up.senderEx')} onChange={(e) => setProv({ ...prov, sender: e.target.value })} /></label>
+        <label className="small">{t('up.nodal')}<input className="input" value={prov.nodal_officer} placeholder={t('up.nodalEx')} onChange={(e) => setProv({ ...prov, nodal_officer: e.target.value })} /></label>
+        <label className="small">{t('up.reference')}<input className="input" value={prov.reference} placeholder={t('pg.c2.12')} onChange={(e) => setProv({ ...prov, reference: e.target.value })} /></label>
         <label className="small">{t('up.receivedOn')} *<input className="input" type="datetime-local" required value={prov.received_on} onChange={(e) => setProv({ ...prov, received_on: e.target.value })} /></label>
         <label className="small">{t('up.medium')}<select className="input" value={prov.medium} onChange={(e) => setProv({ ...prov, medium: e.target.value })}>
           {['Email', 'Operator portal', 'Pen drive', 'CD or DVD', 'By hand'].map((m) => <option key={m} value={m}>{t(`up.m.${m.replace(/ /g, '')}` as 'up.m.Email')}</option>)}</select></label>

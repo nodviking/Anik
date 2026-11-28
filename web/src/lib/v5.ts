@@ -19,6 +19,7 @@ export interface V5File {
   created_by: string; created_at: number; finished_at: number | null; header: string[] | null; header_line: number | null;
   sha256?: string; meta?: Record<string, unknown>; provenance?: Partial<Provenance> | null; preview?: { header: string[]; header_line: number; rows: { line: number; cells: string[] }[] }; candidates?: [string, number][];
 }
+export interface CustodyEvent { at: number; officer: string; event: string; device: string | null; detail: Record<string, string | number | boolean> }
 export interface Subject { value: string; kind: 'number' | 'imei'; label: string; source: 'file' | 'officer'; file_id: string | null }
 export interface LayoutInCase { key: string; operator: string; layout: string; label: string; columns: number; files: number }
 export interface FilesUsed { id: string; name: string; operator: string; layout: string }
@@ -43,6 +44,13 @@ export const v5 = {
   createCase: (id: string, title: string, members: [string, string][] = [], more: { fir?: string; ps?: string; crime_head?: string; description?: string; authority?: Record<string, string> } = {}) => post<{ id: string }>('/api/v5/cases', { id, title, members, ...more }),
   files: (caseId: string) => call<{ files: V5File[]; subjects: Subject[]; layouts: LayoutInCase[]; limit_bytes: number; chunk: number }>(`/api/v5/cases/${encodeURIComponent(caseId)}/files`),
   file: (caseId: string, fid: string) => call<V5File>(`/api/v5/cases/${encodeURIComponent(caseId)}/files/${encodeURIComponent(fid)}`),
+  custody: (caseId: string, fid: string) => call<{ log: CustodyEvent[] }>(`/api/v5/cases/${encodeURIComponent(caseId)}/files/${encodeURIComponent(fid)}/custody`),
+  checkHash: (caseId: string, fid: string) => post<{ ok: boolean; sha256: string; at: number }>(`/api/v5/cases/${encodeURIComponent(caseId)}/files/${encodeURIComponent(fid)}/check-hash`, {}),
+  certificate: async (caseId: string, fid: string, lang: string) => {
+    const r = await fetch(apiBase() + `/api/v5/cases/${encodeURIComponent(caseId)}/files/${encodeURIComponent(fid)}/certificate.pdf?lang=${lang}`, { credentials: 'same-origin', headers: apiHeaders() });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new ApiError(r.status, (j && j.detail) || `The unit server refused the request (${r.status}).`); }
+    downloadBlob(`${fid}-section-63-draft.pdf`, await r.blob());
+  },
   mapping: (caseId: string, fid: string, body: { fields: Record<string, string | null>; operator: string; family: string; date_order: string }) =>
     post<{ key: string }>(`/api/v5/cases/${encodeURIComponent(caseId)}/files/${encodeURIComponent(fid)}/mapping`, body),
   subjects: (caseId: string) => call<Subject[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/subjects`),
@@ -71,7 +79,7 @@ export interface CompareResult { sides: CompareSide[]; differences: { metric: st
 export interface UploadProgress { sent: number; size: number; stage: 'hashing' | 'sending' | 'checking' | 'done'; retries: number }
 
 /** Sends one file in slices with a retry per slice, resuming the parts the unit server already has. */
-export interface Provenance { sender: string; received_on: string; medium: string }
+export interface Provenance { sender: string; nodal_officer?: string; received_on: string; medium: string; reference?: string }
 export async function uploadFile(caseId: string, file: File, onProgress: (p: UploadProgress) => void, signal?: AbortSignal, provenance?: Provenance): Promise<V5File> {
   const start = await post<{ id: string; chunk: number; received: number[] }>(`/api/v5/cases/${encodeURIComponent(caseId)}/uploads`, { name: file.name, size: file.size, sha256: 'pending' });
   const have = new Set(start.received);

@@ -8,6 +8,8 @@ import { Banner, Button, KV, LinkButton, PageHead, Skeleton, ErrorState } from '
 import { v5, type V5File } from '../../lib/v5';
 import { FileState } from '../../routes/D2-add-evidence';
 import { fmtBytes, fmtTs, kindLabel, layoutLabel } from './v5ui';
+import { fmtDateTime, fromUnix } from '../../lib/format';
+import { officerName } from '../../lib/api';
 import { t, useLang, type Key } from '../../i18n';
 
 const opName = (op: string | null) => (op === 'Vodafone Idea' ? t('op.vi') : op || t('op.other'));
@@ -84,10 +86,54 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
         <h2>{t('q.custody')}</h2>
         <KV rows={[[t('q.sha'), <code key="s" className="mono small">{f.sha256}</code>], [t('q.size'), fmtBytes(f.size)], [t('q.by'), <span key="b" data-data>{f.created_by}</span>],
           [t('up.sender'), <span key="p1" data-data>{f.provenance?.sender || t('q.notGiven')}</span>], [t('up.receivedOn'), <span key="p2" data-data>{(f.provenance?.received_on || '').replace('T', ' ') || t('q.notGiven')}</span>],
+          [t('up.nodal'), <span key="p4" data-data>{f.provenance?.nodal_officer || t('q.notGiven')}</span>],
           [t('up.medium'), f.provenance?.medium ? t(`up.m.${f.provenance.medium.replace(/ /g, '')}` as 'up.m.Email') : t('q.notGiven')],
+          [t('up.reference'), <span key="p5" data-data>{f.provenance?.reference || t('q.notGiven')}</span>],
           ...((f.meta as { workbook?: { kind: string; sheets: { sheet: string; lines: number }[] } } | undefined)?.workbook ? [[t('q.workbook'), <span key="w" data-data>{((f.meta as { workbook: { kind: string; sheets: { sheet: string; lines: number }[] } }).workbook.sheets).map((x) => `${x.sheet} (${x.lines})`).join(', ')}</span>] as [string, React.ReactNode]] : [])]} />
+        <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+          <HashCheck caseId={caseId} fileId={f.id} />
+          <LinkButton to={`/cases/${caseId}/evidence/${f.id}/certificate`}>{t('cust.certificate')}</LinkButton>
+        </div>
       </section>
+      <CustodyLog caseId={caseId} fileId={f.id} />
     </div>
+  );
+}
+
+function HashCheck({ caseId, fileId }: { caseId: string; fileId: string }) {
+  const [r, setR] = useState<{ ok: boolean; at: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <span className="row" style={{ gap: 8 }} aria-live="polite">
+      <Button small disabled={busy} onClick={async () => { setBusy(true); try { setR(await v5.checkHash(caseId, fileId)); } finally { setBusy(false); } }}>{busy ? t('cust.checking') : t('cust.check')}</Button>
+      {r && <span className={`small ${r.ok ? '' : 'status bad'}`}>{r.ok ? t('cust.same', { at: fmtDateTime(fromUnix(r.at)) }) : t('cust.changed')}</span>}
+    </span>
+  );
+}
+
+const EV: Record<string, Key> = { 'evidence.upload.started': 'cust.e.started', 'evidence.uploaded': 'cust.e.uploaded', 'evidence.imported': 'cust.e.imported', 'evidence.import.failed': 'cust.e.failed',
+  'evidence.mapping.saved': 'cust.e.mapped', 'evidence.hash.checked': 'cust.e.hash', 'evidence.viewed': 'cust.e.viewed', 'record.viewed': 'cust.e.record', 'records.exported': 'cust.e.exported',
+  'evidence.certificate.drafted': 'cust.e.cert', 'analysis.run': 'cust.e.analysis', 'assistant.question': 'cust.e.ask', 'report.exported': 'cust.e.report' };
+
+function CustodyLog({ caseId, fileId }: { caseId: string; fileId: string }) {
+  const q = useQuery({ queryKey: [caseId, 'custody', fileId], queryFn: () => v5.custody(caseId, fileId) });
+  const [all, setAll] = useState(false);
+  if (!q.data) return null;
+  const log = q.data.log.slice().reverse();
+  const shown = all ? log : log.slice(0, 12);
+  return (
+    <section className="section" style={{ marginTop: 16 }}>
+      <h2>{t('cust.log')}</h2>
+      <p className="small muted">{t('cust.logHelp')}</p>
+      <div className="tablewrap"><table>
+        <thead><tr><th>{t('cust.when')}</th><th>{t('cust.who')}</th><th>{t('cust.what')}</th></tr></thead>
+        <tbody>{shown.map((e, i) => (
+          <tr key={i}><td className="nowrap">{fmtDateTime(fromUnix(e.at))}</td><td data-data>{officerName(e.officer)}</td>
+            <td>{EV[e.event] ? t(EV[e.event], { line: String(e.detail.line ?? ''), rows: String(e.detail.rows ?? '') }) : e.event}{e.event === 'evidence.hash.checked' && e.detail.ok === false ? ` ${t('cust.changed')}` : ''}</td></tr>
+        ))}</tbody>
+      </table></div>
+      {log.length > 12 && <Button small kind="text" onClick={() => setAll(!all)}>{all ? t('cust.fewer') : t('cust.all', { n: log.length })}</Button>}
+    </section>
   );
 }
 

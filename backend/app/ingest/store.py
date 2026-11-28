@@ -212,9 +212,10 @@ def _next_id(case_id: str) -> str:
 
 
 def provenance_of(p: dict[str, Any] | None) -> dict[str, str]:
-    """Who sent the file, when it was received and how: free text, kept short, into the chain of custody."""
+    """Who sent the file (the operator or office, and its nodal officer), when it was received, how, and the request or
+    reference number: free text, kept short, into the chain of custody with the SHA-256."""
     p = p or {}
-    return {k: str(p.get(k) or "").strip()[:200] for k in ("sender", "received_on", "medium", "reference") if str(p.get(k) or "").strip()}
+    return {k: str(p.get(k) or "").strip()[:200] for k in ("sender", "nodal_officer", "received_on", "medium", "reference") if str(p.get(k) or "").strip()}
 
 
 def new_file(case_id: str, name: str, src: Path, sha: str, by: str, move: bool = False, wait: bool = False, provenance: dict[str, Any] | None = None) -> str:
@@ -280,11 +281,11 @@ def _import(fid: str, d: Detected, by: str) -> None:
             q = engine.run(Path(f.get("source") or f["original"]), d, fid, out, progress=lambda p: _set(fid, progress=p))
         except Exception as e:  # noqa: BLE001  shown to the officer, never a silent zero
             _set(fid, status="failed", reason=f"Recognised as {d.layout.operator if d.layout else 'unknown'}, but the import stopped: {type(e).__name__}: {str(e)[:160]}", finished_at=time.time())
-            audit("Automation", "evidence.import.failed", None, case=f["case_id"], file_id=fid)
+            audit("Unit server", "evidence.import.failed", None, case=f["case_id"], file_id=fid)
             return
     _set(fid, status=q["status"], reason=q["reason"], quality=q, parquet=q["parquet"], finished_at=time.time(),
          progress={"stage": "done", "rows": q["rows"]})
-    audit("Automation", "evidence.imported" if q["status"] == "imported" else "evidence.import.failed", None, case=f["case_id"], file_id=fid, rows=q["rows"],
+    audit("Unit server", "evidence.imported" if q["status"] == "imported" else "evidence.import.failed", None, case=f["case_id"], file_id=fid, rows=q["rows"],
           layout=d.layout.code if d.layout else None, on_behalf=by)
     if q["status"] == "imported":
         add_subjects_from(fid)

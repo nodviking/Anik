@@ -95,7 +95,7 @@ def _luhn_digit(d14: str) -> str:
 def test_resaved_spreadsheet_is_found_and_never_used_as_identifiers(fresh_state: Path, tmp_path: Path) -> None:
     """A CDR opened in a spreadsheet and saved again: B party numbers in E+ form, IMEIs that lost their leading zero."""
     src = (SYN / "7000100001_1.csv").read_text().splitlines()
-    hdr_i = next(i for i, l in enumerate(src) if "B Party No" in l)
+    hdr_i = next(i for i, ln in enumerate(src) if "B Party No" in ln)
     cols = next(csv.reader([src[hdr_i]]))
     b, imei = cols.index("B Party No"), cols.index("IMEI")
     out, n = src[: hdr_i + 1], 0

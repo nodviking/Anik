@@ -25,6 +25,7 @@ STORY = Path(os.environ.get("ANIK_SEED_DIR", ROOT / "seed")) / "demo_story.py"
 CASE = "CR-2026-0301"
 TITLE = "Online extortion with morphed photos, Ajmer"
 MEMBERS = [["RJ-CYB-2231", "Lead IO"], ["RJ-CYB-2417", "Co-investigator"], ["RJ-CYB-3058", "Analyst"], ["RJ-LGL-0412", "Reviewer"], ["RJ-AUD-0207", "Auditor"]]
+NODAL = {"Airtel": "R. Verma (synthetic)", "Jio": "S. Iyer (synthetic)", "Vodafone Idea": "P. Nair (synthetic)", "BSNL": "K. Joshi (synthetic)"}
 _lock = threading.Lock()
 log = logging.getLogger("anik.demo")
 
@@ -60,7 +61,8 @@ def seed(scale: float = 1.0, case_id: str = CASE) -> dict[str, Any] | None:
             store.add_subject(case_id, s["value"], s["label"], "Training seed")
         for f in story["files"]:
             p = src / f["file"]
-            prov = {"sender": f"Nodal officer, {f['operator']} (synthetic)", "received_on": "2026-09-01T10:00", "medium": "Operator portal", "reference": f"REQ/CYB-AJM/2026/{301 + len(f['file']) % 50}"}
+            prov = {"sender": f"{f['operator']} law enforcement cell", "nodal_officer": NODAL.get(f["operator"], "Nodal officer"), "received_on": "2026-09-01T10:00",
+                    "medium": "Operator portal", "reference": f"REQ/CYB-AJM/2026/{301 + len(f['file']) % 50}"}
             store.new_file(case_id, p.name, p, hashlib.sha256(p.read_bytes()).hexdigest(), "Training seed", move=True, wait=True, provenance=prov)
         shutil.rmtree(src, ignore_errors=True)
         log.info("demo case %s seeded: %s rows", case_id, story["rows"])
