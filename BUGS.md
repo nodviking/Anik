@@ -3,8 +3,11 @@
 ## Open
 
 v4 automation and security (28-11-2026):
-- **Security, before any pilot:** VAPT findings F1 to F6 are not fixed (docs/security/vapt-2026-11-28.md). Officer identity comes from the `X-Officer-Id` header (F1, Critical); roles and passwords live in the browser (F2); the sign-in pages show the training password and second-factor code (F3); the dev server serves repository files (F4); `/openapi.json` and `/health` details need no sign-in (F5).
-- **Manual uploads do not reach automation.** Add evidence in the page does not create a unit server dataset version; only the intake folder does.
+- **Security, retest of 28-11-2026** (docs/security/vapt-2026-11-28.md): F1 to F5 fixed. Still open:
+  - **F11 (Medium, before any pilot):** every account starts with the training password (`ANIK_TRAINING_PASSWORD`, default `Anik@2026`) even outside training mode. Issue random temporary passwords instead and refuse to start without the variable.
+  - **F6 (Low):** the intake response carries the absolute server folder path; failed jobs keep a short Python traceback.
+  - **F10 (Low):** with Groq on, the typed question leaves the machine unmasked; a system prompt request is refused with the guilt sentence.
+- **Desktop smoke, drill and eval scripts not run** after the sign-in change: they need the built app and its sidecar (`desktop/sidecar/anik-unit` is missing on this machine).
 - **Page-only queries are not automated:** patterns, co-location of two subjects, usual towers, timeline. The refresh lists them under "Not automated yet".
 - **IMSI and IP watchlist entries never hit:** the unit server keeps numbers and IMEIs only, and this case has no IPDR.
 - **The digest does not count findings or approvals waiting** (they live in the page); it points to Home instead.
