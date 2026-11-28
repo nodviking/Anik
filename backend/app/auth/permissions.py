@@ -31,9 +31,17 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "admin.devices": frozenset({"AD"}),
     "audit.read": frozenset({"AD", "AU"}),
     "health.read": frozenset({"AD", "AU"}),
+    # v4 automation
+    "automation.read": frozenset({"IO", "AN", "SV", "RV", "AU"}),  # auditors get metadata only
+    "automation.manage": frozenset({"IO", "SV"}),  # and only the lead IO among IOs (checked by the caller)
+    "automation.unit": frozenset({"SV", "AD", "AU"}),  # runner state; administrators and auditors see no case data
+    "watchlist.edit": frozenset({"IO", "AN", "SV"}),
+    "watchlist.supervise": frozenset({"SV"}),
+    "reference.read": frozenset({"IO", "AN", "SV", "AD"}),
+    "reference.edit": frozenset({"AD"}),
 }
 # actions that need membership of the case (or a supervisor in the unit, or a live break glass grant)
-CASE_SCOPED = {"case.read", "records.read", "records.export", "evidence.upload", "analysis.run", "ask", "finding.create", "finding.verify", "board.edit", "section63.prepare", "severity.set"}
+CASE_SCOPED = {"automation.read", "automation.manage", "watchlist.edit", "case.read", "records.read", "records.export", "evidence.upload", "analysis.run", "ask", "finding.create", "finding.verify", "board.edit", "section63.prepare", "severity.set"}
 
 
 @dataclass
@@ -72,7 +80,7 @@ def allowed(o: Officer, action: str, case_id: str | None = None) -> bool:
     if action in CASE_SCOPED and case_id is not None:
         member = case_id in o.cases
         grant = any(g.officer == o.id and g.case == case_id and g.until > time.time() for g in GRANTS)
-        return member or grant or ("SV" in o.roles and action in {"case.read", "records.read", "records.export", "analysis.run", "ask", "finding.verify", "section63.prepare", "severity.set"})
+        return member or grant or ("SV" in o.roles and action in {"automation.read", "automation.manage", "watchlist.edit", "case.read", "records.read", "records.export", "analysis.run", "ask", "finding.verify", "section63.prepare", "severity.set"})
     return True
 
 

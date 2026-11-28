@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
+import asyncio
 import hmac
 import json
 import os
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +20,20 @@ from .ai import assistant, provider, registry
 from .analytics import ps03_tools
 from .auth.permissions import ROLES, Officer, allowed, break_glass, matrix
 
-app = FastAPI(title="ANIK unit server", version="1.0.0", docs_url=None, redoc_url=None)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Starts the automation worker (job runner, intake polling, scheduler) unless ANIK_AUTOMATION=0."""
+    task = None
+    if os.environ.get("ANIK_AUTOMATION", "1") != "0":
+        from .jobs import worker
+        task = asyncio.create_task(worker.loop())
+    yield
+    if task:
+        task.cancel()
+
+
+app = FastAPI(title="ANIK unit server", version="1.0.0", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 # Desktop app: the shell starts this server on 127.0.0.1 with a random port and a 256 bit token per launch, and the
 # webview sends the token on every request. Without the token no other process on the machine can drive the API.
@@ -53,34 +68,10 @@ if os.environ.get("ANIK_MAPS_DIR"):
 
     app.mount("/maps", StaticFiles(directory=os.environ["ANIK_MAPS_DIR"]), name="maps")
 TRUSTED_PROXIES = set(os.environ.get("TRUSTED_PROXIES", "127.0.0.1,testclient").split(","))
-DEV_OFFICERS: dict[str, tuple[tuple[str, ...], set[str]]] = {
-    "RJ-CYB-2231": (("IO",), {"CR-2026-0142", "CR-2026-0131", "CR-2026-0160", "CR-2026-0214"}),
-    "RJ-CYB-2417": (("IO",), {"CR-2026-0142", "CR-2026-0214"}),
-    "RJ-CYB-3058": (("AN",), {"CR-2026-0142", "CR-2026-0131", "CR-2026-0214"}),
-    "RJ-CYB-1102": (("SV",), set()),
-    "RJ-CYB-1187": (("SV",), set()),
-    "RJ-CYB-2690": (("AD",), set()),
-    "RJ-LGL-0412": (("RV",), {"CR-2026-0142", "CR-2026-0214"}),
-    "RJ-AUD-0207": (("AU",), {"CR-2026-0142"}),
-}
+from .auditlog import AUDIT, audit, verify_chain  # noqa: E402  (re-exported for callers and tests)
+from .auth.officers import DEV_OFFICERS  # noqa: E402
 
-# hash chained audit log: h_n = SHA-256(h_(n-1) || event_n)
-AUDIT: list[dict[str, Any]] = []
-
-
-def audit(officer: str, event: str, device: str | None, **detail: Any) -> None:
-    prev = AUDIT[-1]["hash"] if AUDIT else "0" * 64
-    body = json.dumps({"at": time.time(), "officer": officer, "event": event, "device": device, **detail}, sort_keys=True, default=str)
-    AUDIT.append({"body": body, "hash": hashlib.sha256((prev + body).encode()).hexdigest()})
-
-
-def verify_chain() -> bool:
-    prev = "0" * 64
-    for e in AUDIT:
-        if hashlib.sha256((prev + e["body"]).encode()).hexdigest() != e["hash"]:
-            return False
-        prev = e["hash"]
-    return True
+__all__ = ["AUDIT", "DEV_OFFICERS", "app", "audit", "verify_chain"]
 
 
 def officer(request: Request, x_officer_id: str = Header(...), x_client_cert_fingerprint: str | None = Header(None), x_client_cert_subject: str | None = Header(None)) -> Officer:
@@ -299,3 +290,8 @@ def audit_verify(o: Officer = Depends(officer)) -> dict[str, Any]:
     if not allowed(o, "audit.read"):
         raise HTTPException(403, "Audit verification is open to administrators and auditors.")
     return {"ok": verify_chain(), "events": len(AUDIT)}
+
+
+from . import api_automation  # noqa: E402
+
+api_automation.mount(app, officer)

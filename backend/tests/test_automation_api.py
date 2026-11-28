@@ -1,0 +1,74 @@
+"""Every automation endpoint called as every role. Auditors and administrators see job metadata only; non-members
+see nothing of a case."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import state
+from app.automation import load_all
+from app.jobs import runner
+from app.main import DEV_OFFICERS, SESSION_TOKEN, app
+
+load_all()
+CASE = "CR-2026-0214"
+ROLE_OF = {r[0][0]: o for o, r in reversed(list(DEV_OFFICERS.items()))}  # one officer per role
+c = TestClient(app)
+
+
+def h(officer: str) -> dict:
+    return {"X-Officer-Id": officer, "X-Anik-Token": SESSION_TOKEN}
+
+
+@pytest.fixture(autouse=True)
+def fresh(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANIK_STATE_DIR", str(tmp_path))
+    state.reset_for_tests()
+    yield
+    state.reset_for_tests()
+
+
+@pytest.fixture
+def job():
+    j = runner.enqueue("noop", on_behalf="RJ-CYB-2231", trigger="test", case_id=CASE, inputs={"echo": "case data"})
+    runner.run_due()
+    return j["id"]
+
+
+def test_jobs_list_by_role(job) -> None:
+    exp = {"IO": "full", "AN": "full", "SV": "full", "RV": "full", "AU": "meta", "AD": "meta"}
+    for role, officer in ROLE_OF.items():
+        r = c.get(f"/api/jobs?case={CASE}", headers=h(officer))
+        if role == "AU":  # the training auditor is not on this case, but audits the unit's runner
+            assert r.status_code == 200 and all(x["metadata_only"] for x in r.json())
+            continue
+        assert r.status_code == 200, (role, r.text)
+        rows = r.json()
+        assert rows and rows[0]["id"] == job
+        if exp[role] == "meta":
+            assert rows[0]["metadata_only"] and "inputs" not in rows[0] and "output" not in rows[0], role
+        else:
+            assert rows[0]["output"] == {"ok": True, "echo": "case data"}, role
+
+
+def test_non_member_sees_no_case_jobs(job) -> None:
+    j = runner.enqueue("noop", on_behalf="RJ-CYB-2231", trigger="t", case_id="CR-2026-0131")
+    runner.run_due()
+    # the co-investigator is not a member of CR-2026-0131
+    assert c.get("/api/jobs?case=CR-2026-0131", headers=h("RJ-CYB-2417")).status_code == 403
+    assert c.get(f"/api/jobs/{j['id']}", headers=h("RJ-CYB-2417")).status_code == 404
+    assert all(x["case_id"] != "CR-2026-0131" for x in c.get("/api/jobs", headers=h("RJ-CYB-2417")).json())
+
+
+def test_job_detail_and_cancel_rerun_rights(job) -> None:
+    assert c.get(f"/api/jobs/{job}", headers=h("RJ-CYB-2231")).json()["output"]["echo"] == "case data"
+    assert c.get(f"/api/jobs/{job}", headers=h("RJ-CYB-2690")).json()["metadata_only"]
+    for officer, code in [("RJ-CYB-2231", 200), ("RJ-CYB-1102", 200), ("RJ-CYB-3058", 403), ("RJ-CYB-2417", 403), ("RJ-LGL-0412", 403), ("RJ-AUD-0207", 403), ("RJ-CYB-2690", 403)]:
+        assert c.post(f"/api/jobs/{job}/rerun", headers=h(officer)).status_code == code, officer
+
+
+def test_status_open_to_supervisor_admin_auditor_only(job) -> None:
+    for role, officer in ROLE_OF.items():
+        r = c.get("/api/automation/status", headers=h(officer))
+        assert r.status_code == (200 if role in ("SV", "AD", "AU") else 403), role
+    s = c.get("/api/automation/status", headers=h("RJ-CYB-2690")).json()
+    assert {"queued", "running", "failures", "last_nightly"} <= set(s)

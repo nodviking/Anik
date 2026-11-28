@@ -1157,3 +1157,9 @@ table.t td .trunc, table.t td a.trunc { display: inline-block; max-width: 100%; 
 .statcard-n { font-family: var(--display); font-size: 36px; font-weight: 600; letter-spacing: -0.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
 .statcard.on .statcard-n { color: var(--accent-ink); }
 .ms-search.on { border-color: var(--ink); color: var(--ink); }
+
+/* v4 automation */
+.auto-tag { display: inline-flex; align-items: center; gap: 4px; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--border); font-size: 12px; }
+a.auto-tag:hover { border-color: var(--border-strong); color: var(--ink); }
+.auto-paused { display: flex; align-items: center; gap: 6px; }
+.codebox { background: var(--surface-2); border-radius: var(--r-input); padding: 12px; overflow: auto; max-height: 360px; margin-top: 8px; white-space: pre-wrap; word-break: break-word; }

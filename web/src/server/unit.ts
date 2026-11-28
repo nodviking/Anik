@@ -69,7 +69,7 @@ export const unitEval = () => call<ModelEval | Record<string, never>>('/api/ai/e
 export interface AiProvider { provider: 'ollama' | 'groq'; groq_model: string; key_set: boolean; key_hint: string; external: boolean }
 export type Outcome<T> = { ok: true; data: T } | { ok: false; error: string };
 
-async function send<T>(path: string, body?: unknown): Promise<Outcome<T>> {
+export async function send<T>(path: string, body?: unknown): Promise<Outcome<T>> {
   const s = stored();
   try {
     const r = await fetch(apiBase() + path, { method: body === undefined ? 'GET' : 'POST', body: body === undefined ? undefined : JSON.stringify(body),

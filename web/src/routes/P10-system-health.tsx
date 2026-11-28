@@ -4,6 +4,29 @@ import { useQueryClient } from '@tanstack/react-query';
 import { admin } from '../lib/api';
 import { Button, Confirm, KV, Load, PageHead, Status, Table, useApi } from '../components/ui';
 import { fmtDateTime } from '../lib/format';
+import { auto, ms } from '../server/automation';
+import { AutomationPaused, useAuto } from '../components/automation';
+
+/** v4: the automation runner on the unit server: state, queue, last failures and the last nightly run. */
+function AutomationRunner() {
+  const st = useAuto(['status'], () => auto.status(), { refetchMs: 5000 });
+  if (st.down) return <AutomationPaused compact />;
+  if (!st.data) return <p className="small muted">{st.error || 'Checking the runner.'}</p>;
+  const d = st.data;
+  const night = d.last_nightly;
+  return (
+    <>
+      <KV rows={[
+        ['Runner', <Status key="r" s={d.running ? 'Running' : 'Not running'} quiet={!d.running} />],
+        ['Queue', `${d.queued} waiting, ${d.in_progress} running`],
+        ['Finished jobs', `${d.counts.done || 0} done, ${d.counts.failed || 0} failed, ${d.counts.skipped || 0} skipped`],
+        ['Last nightly run', night ? `${fmtDateTime(ms(night.at))}: ${Object.entries(night.results).map(([k, v]) => `${k} ${typeof v === 'object' && v && 'ok' in v ? ((v as { ok: boolean }).ok ? 'passed' : 'failed') : String(v)}`).join(', ')}` : 'Not run yet (01:30 IST)'],
+        ['Last daily digest', d.last_digest ? fmtDateTime(ms(d.last_digest)) : 'Not sent yet (09:00 IST)'],
+      ]} />
+      {d.failures.length > 0 && <><h3 style={{ margin: '12px 0 6px', fontSize: 15 }}>Last failures</h3><ul className="list-ruled">{d.failures.map((f) => <li key={f.id} className="item"><a href={`/automation/jobs/${f.id}`} className="mono small">{f.id}</a><span className="grow small">{f.label}{f.case_id ? `, ${f.case_id}` : ''}: {f.error}</span><span className="small muted nowrap">{fmtDateTime(ms(f.finished_at))}</span></li>)}</ul></>}
+    </>
+  );
+}
 
 export default function SystemHealth() {
   const q = useApi(['system'], () => admin.system());
@@ -30,6 +53,7 @@ export default function SystemHealth() {
             ['Parser evaluation', d.aiEval ? `${fmtDateTime(d.aiEval.at)}: tool choice English ${d.aiEval.en} percent, Hindi and Hinglish ${d.aiEval.hi} percent, correct refusals ${d.aiEval.refusals} percent, ${d.aiEval.total} questions` : 'Not run yet'],
             ['Release rule', 'At least 95 percent correct tool choice and 100 percent correct refusals'],
           ]} /></section>
+          <section className="span-12 panel" aria-labelledby="auto-h"><h2 id="auto-h" style={{ marginBottom: 8 }}>Automation</h2><AutomationRunner /></section>
           <section className="span-12"><h2 style={{ fontSize: 20, margin: '8px 0 12px' }}>Jobs</h2><Table rows={d.jobs} rowKey={(j) => j.id} defaultSort={{ key: 'at', dir: 'desc' }} cols={[
             { key: 'id', label: 'Job', get: (j) => j.id, mono: true }, { key: 'label', label: 'Work', get: (j) => j.label }, { key: 'case', label: 'Case', get: (j) => j.caseId || 'Unit', mono: true },
             { key: 'at', label: 'Started', get: (j) => j.startedAt, render: (j) => <span className="nowrap small">{fmtDateTime(j.startedAt)}</span> }, { key: 'p', label: 'Progress', num: true, get: (j) => j.progress, render: (j) => `${j.progress} percent` },

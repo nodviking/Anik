@@ -137,6 +137,8 @@ export const ROUTES: RouteDef[] = [
   { id: 'P12', title: 'Devices', path: '/admin/devices', roles: ['AD'], layout: 'admin', file: 'P12-devices' },
   { id: 'P11', title: 'Backups', path: '/admin/backups', roles: ['AD'], layout: 'admin', nav: 'backups', file: 'P11-backups' },
 
+  { id: 'T1', title: 'Automatic job', path: '/automation/jobs/:jobId', roles: ['IO', 'AN', 'SV', 'RV', 'AU', 'AD'], layout: 'global', file: 'T1-automatic-job' },
+
   { id: 'Q1', title: 'Not permitted', path: '/403', roles: ALL, layout: 'system', file: 'Q1-not-permitted' },
   { id: 'Q2', title: 'Page not found', path: '/404', roles: ALL, layout: 'system', file: 'Q2-page-not-found' },
   { id: 'Q3', title: 'Something went wrong', path: '/500', roles: ALL, layout: 'system', file: 'Q3-something-went-wrong' },
