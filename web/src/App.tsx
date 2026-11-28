@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ROUTES, roleOk, type RouteDef } from './routeTable';
+import { ROUTES, type RouteDef } from './routeTable';
+import { onRoutesChange, routeOk, routesKnown } from './routeAccess';
 import { AccountShell, AdminShell, CaseShell, GlobalShell, SystemLayout, helpFor } from './shells/Shells';
 import { applyPrefs, bumpSession, useSession } from './shells/session';
 import { ToastProvider, Skeleton, NoAccess, useToast } from './components/ui';
@@ -9,7 +10,7 @@ import { EvidenceProvider } from './components/evidence';
 import { AnalyseFrame } from './components/AnalyseFrame';
 import { onShell } from './lib/desktop';
 import { runTour, tourOf } from './lib/tour';
-import { auth, system } from './lib/api';
+import { auth, ready, seeded, system } from './lib/api';
 import { db } from './server/store';
 
 export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 5000, refetchOnWindowFocus: false } } });
@@ -33,16 +34,22 @@ function Guard({ r, children }: { r: RouteDef; children: ReactNode }) {
   const s = useSession();
   const loc = useLocation();
   const pending = auth.pending();
-  useEffect(() => { if (s && !roleOk(r, s.roles)) system.denied(loc.pathname); }, [s, r, loc.pathname]);
+  const [, rerender] = useState(0);
+  useEffect(() => onRoutesChange(() => rerender((n) => n + 1)), []);
+  useEffect(() => { void ready.then(() => rerender((n) => n + 1)); }, []);
+  useEffect(() => { if (s && routesKnown() && !routeOk(r)) system.denied(loc.pathname); }, [s, r, loc.pathname]);
   if (r.roles === 'public') return <>{children}</>;
   if (r.id === 'A4') return pending ? <>{children}</> : <Navigate to="/login" replace />;
   if (r.id === 'A3') return pending?.mfa ? <>{children}</> : <Navigate to="/login" replace />;
   if (!pending) { auth.setIntended?.(loc.pathname + loc.search); return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />; }
   if (!pending.mfa) return <Navigate to="/login/verify" replace />;
   if (pending.locked) return <Navigate to={`/session/locked?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  // after a reload the store is filled from the unit server first (server/boot.ts): wait for it before deciding
+  if (!s && !seeded()) return <Skeleton />;
   if (!s) return <Navigate to="/logout?reason=expired" replace />;
   if (!pending.unitId && s.officer.postings.length > 1) return <Navigate to="/login/unit" replace />;
-  if (!roleOk(r, s.roles)) return <NoAccess message={`The page ${r.title} (${r.id}) needs one of these roles: ${(r.roles as string[]).join(', ')}. Your roles: ${s.roles.join(', ')}.`} />;
+  if (r.roles === 'restricted' && !routesKnown()) return <Skeleton />;
+  if (!routeOk(r)) return <NoAccess message={`The page ${r.title} (${r.id}) is not open to your roles (${s.roles.join(', ')}).`} />;
   return <>{children}</>;
 }
 

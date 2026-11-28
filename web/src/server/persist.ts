@@ -3,7 +3,8 @@
 // rebuilt from the dataset on every start, the same way each time.
 import { db } from './store';
 
-const KEYS = ['officers', 'cases', 'findings', 'boards', 'threads', 'reports', 'notes', 'tasks', 'views', 'notifications', 'requisitions', 'checks', 'audit', 'links',
+// Training practice work only (persistence runs in training builds). Officers and roles are never saved.
+const KEYS = ['cases', 'findings', 'boards', 'threads', 'reports', 'notes', 'tasks', 'views', 'notifications', 'requisitions', 'checks', 'audit', 'links',
   'recents', 'versions', 'certificates', 'counters', 'patternDismissed', 'flaggedAnswers', 'collections', 'analyseLayouts', 'homeLayouts', 'documents', 'alerts', 'leadsDismissed', 'subjects'] as const;
 const STORE = 'state', KEY = 'snapshot';
 let last = '';

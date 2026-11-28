@@ -19,7 +19,7 @@ try { execSync('pkill -f "ANIK.app/Contents/MacOS/anik"'); } catch { /* not runn
 try { execSync('pkill -f "anik-unit"'); } catch { /* not running */ }
 if (existsSync(PORTFILE)) rmSync(PORTFILE);
 const t0 = Date.now();
-const app = spawn(APP, [], { env: { ...process.env, ANIK_TEST: '1' }, detached: true, stdio: 'ignore' });
+const app = spawn(APP, [], { env: { ANIK_TRAINING_PASSWORD: 'Anik@2026', ...process.env, ANIK_TEST: '1' }, detached: true, stdio: 'ignore' });
 app.unref();
 
 let info;

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from .auditlog import audit
+from .auth import routes as route_access
 from .auth import sessions
 from .auth.officers import DEV_OFFICERS, DIRECTORY, LEAD_IO
 from .auth.permissions import Officer
@@ -24,6 +25,15 @@ class LoginIn(BaseModel):
 
 class CodeIn(BaseModel):
     code: str
+
+
+class UnlockIn(BaseModel):
+    password: str
+
+
+class PasswordIn(BaseModel):
+    current: str
+    new: str
 
 
 def token_of(request: Request) -> str | None:
@@ -43,7 +53,7 @@ def _desktop(request: Request, token: str) -> dict[str, str]:
 def profile(oid: str) -> dict[str, Any]:
     roles, cases = DEV_OFFICERS[oid]
     return {"officer": {"id": oid, **DIRECTORY.get(oid, {"name": oid, "rank": "", "designation": ""})}, "roles": list(roles), "cases": sorted(cases),
-            "lead_cases": sorted(c for c, o in LEAD_IO.items() if o == oid), "training": sessions.training_mode()}
+            "lead_cases": sorted(c for c, o in LEAD_IO.items() if o == oid), "training": sessions.training_mode(), "routes": route_access.allowed(roles)}
 
 
 def mount(app: Any, officer: Any) -> None:
@@ -105,5 +115,81 @@ def mount(app: Any, officer: Any) -> None:
     def directory(o: Officer = Depends(officer)) -> list[dict[str, Any]]:
         """Colleagues as the page shows them: names, ranks and roles. No secrets."""
         return [{"id": k, **DIRECTORY.get(k, {}), "roles": list(DEV_OFFICERS[k][0])} for k in DEV_OFFICERS]
+
+    # ---------------------------------------------------------------- what the page may hold, per role
+    from pathlib import Path
+
+    from fastapi.responses import PlainTextResponse
+
+    from . import cases_meta, state
+    from .analytics import ps03
+    from .auth.permissions import allowed
+    from .automation import casestore as cs
+
+    @router.get("/api/cases")
+    def cases_list(o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        return cases_meta.visible(o, allowed)
+
+    def _originals(case_id: str) -> list[dict[str, Any]]:
+        rows = state.query("SELECT name, sha256, size, operator, req, path FROM originals WHERE case_id = ? AND status = ? ORDER BY seen_at, name", (case_id, cs.IMPORTED))
+        if rows:
+            return rows
+        if case_id == "CR-2026-0214":  # automation off: the shipped training files
+            return [{"name": Path(p).name, "sha256": cs.sha256_file(Path(p)), "size": Path(p).stat().st_size, "operator": "", "req": "", "path": p} for p in ps03.default_files()]
+        return []
+
+    @router.get("/api/cases/{case_id}/originals")
+    def originals(case_id: str, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        if not allowed(o, "records.read", case_id):
+            audit(o.id, "access.denied", o.device, case=case_id, action="records.read originals")
+            raise HTTPException(403, "Your role cannot read the operator files of this case.")
+        return [{k: r[k] for k in ("name", "sha256", "size", "operator", "req")} for r in _originals(case_id)]
+
+    @router.get("/api/cases/{case_id}/originals/{sha}/text", response_class=PlainTextResponse)
+    def original_text(case_id: str, sha: str, o: Officer = Depends(officer)) -> str:
+        if not allowed(o, "records.read", case_id):
+            audit(o.id, "access.denied", o.device, case=case_id, action="records.read original")
+            raise HTTPException(403, "Your role cannot read the operator files of this case.")
+        r = next((x for x in _originals(case_id) if x["sha256"] == sha), None)
+        if not r:
+            raise HTTPException(404, "No such original in this case.")
+        audit(o.id, "case.original.read", o.device, case=case_id, file=r["name"], sha256=sha)
+        return Path(r["path"]).read_text(encoding="utf-8", errors="replace")
+
+    REF = {"cell_master.csv", "lrn_operator_codes.csv"}
+
+    @router.get("/api/reference-files/{name}", response_class=PlainTextResponse)
+    def reference_file(name: str, o: Officer = Depends(officer)) -> str:
+        if name not in REF or not allowed(o, "reference.read"):
+            raise HTTPException(403 if name in REF else 404, "Reference lists are open to IOs, analysts, supervisors and administrators.")
+        return (ps03.DATA / "04_reference" / name).read_text(encoding="utf-8")
+
+    @router.post("/api/auth/password")
+    def change_password(body: PasswordIn, o: Officer = Depends(officer)) -> dict[str, bool]:
+        try:
+            sessions.change_password(o.id, body.current, body.new)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        audit(o.id, "account.password.changed", o.device)
+        return {"ok": True}
+
+    @router.post("/api/auth/unlock")
+    def unlock(body: UnlockIn, o: Officer = Depends(officer)) -> dict[str, bool]:
+        """The locked screen asks for the password again; checked here, never in the page."""
+        r = sessions.check_password(o.id, body.password)
+        audit(o.id, "auth.unlock." + ("ok" if r == "ok" else "failed"), o.device)
+        if r != "ok":
+            raise HTTPException(423 if r == "locked" else 401, "The password is not correct.")
+        return {"ok": True}
+
+    @router.post("/api/admin/users/{user_id}/temp-password")
+    def temp_password(user_id: str, o: Officer = Depends(officer)) -> dict[str, str]:
+        if not allowed(o, "admin.users"):
+            raise HTTPException(403, "Only the unit administrator issues temporary passwords.")
+        if user_id not in DEV_OFFICERS:
+            raise HTTPException(404, "No such account.")
+        pw = sessions.set_temporary_password(user_id)
+        audit(o.id, "admin.user.temp_password", o.device, account=user_id)
+        return {"password": pw}
 
     app.include_router(router)

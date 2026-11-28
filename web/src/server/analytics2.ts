@@ -3,7 +3,7 @@
 // these mirror the same rules so the training server answers identically.
 import { cached, db } from './store';
 import * as A from './analytics';
-import { LOGINS } from './seedFiles';
+import { LOGINS } from './cgnatSamples';
 import * as X3 from './analytics3';
 import type { CallRecord, IpdrSession, Citation } from './types';
 import { fmtDateTime, fmtMsisdn, fmtTime } from '../lib/format';

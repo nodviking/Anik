@@ -25,3 +25,4 @@ backend/data/intake/
 backend/data/demo-state/
 backend/data/demo-intake/
 .shot-tmp/
+web/.bundle-check/

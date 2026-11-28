@@ -2,6 +2,7 @@
 // never by direct inserts. Work items (findings, boards, reports) are created through the same
 // functions the routes use.
 import { db, nextId } from './store';
+import { loadTrainingFixtures } from './fixtures';
 import { audit, setAuditClock } from './audit';
 import * as I from './ingest';
 import * as A from './analytics';
@@ -28,6 +29,7 @@ async function ingest(fileId: string, caseId: string, name: string, bytes: Uint8
 const citeRecs = (rs: { file_id: string; row_no: number; record_id: string }[]): Citation[] => rs.map((r) => ({ fileId: r.file_id, row: r.row_no, recordId: r.record_id }));
 
 export async function seed() {
+  loadTrainingFixtures(db, { officers: true });
   setAuditClock(() => T);
   I.setIngestClock(() => T);
   await I.loadXlsx();

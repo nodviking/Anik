@@ -5,7 +5,7 @@ import { ApiError, caseAccess, ctx, hasRole } from './session';
 import { now, rt } from './core';
 import * as A from './analytics';
 import * as X from './analytics2';
-import { LOGINS } from './seedFiles';
+import { LOGINS } from './cgnatSamples';
 import * as X3 from './analytics3';
 import * as V from '../viz/data';
 import { fmtDateTime } from '../lib/format';

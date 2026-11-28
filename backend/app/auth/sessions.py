@@ -157,3 +157,21 @@ def check_code(officer: str, code: str) -> str:
     fails = a["mfa_fails"] + 1
     state.execute("UPDATE accounts SET mfa_fails = ? WHERE officer = ?", (0 if fails >= 5 else fails, officer))
     return "restart" if fails >= 5 else "bad"
+
+
+def change_password(officer: str, current: str, new: str) -> None:
+    """Needs the current password; the new one at least 12 characters with a letter and a digit, not the same."""
+    if check_password(officer, current) != "ok":
+        raise ValueError("The current password is not correct.")
+    if len(new) < 12 or new == current or not any(ch.isdigit() for ch in new) or not any(ch.isalpha() for ch in new):
+        raise ValueError("Use at least 12 characters with letters and digits, different from the current password.")
+    state.execute("UPDATE accounts SET pw_hash = ? WHERE officer = ?", (_ph.hash(new), officer))
+
+
+def set_temporary_password(officer: str) -> str:
+    """A new random password (shown once to the administrator); every open session of the officer ends."""
+    ensure_accounts()
+    pw = "Temp-" + secrets.token_urlsafe(9)
+    state.execute("UPDATE accounts SET pw_hash = ?, failed = '[]', locked_until = NULL WHERE officer = ?", (_ph.hash(pw), officer))
+    state.execute("UPDATE sessions SET revoked = ? WHERE officer = ? AND revoked IS NULL", (time.time(), officer))
+    return pw

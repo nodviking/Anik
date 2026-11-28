@@ -85,3 +85,13 @@ export const unitSetProvider = async (provider: AiProvider['provider'], apiKey?:
   return r;
 };
 export const unitTestProvider = () => send<{ ok: boolean; ms?: number; detail: string }>('/api/ai/provider/test', {});
+
+/** A text body from the unit server (operator files, reference lists); null when refused or not reachable. */
+export async function sendText(path: string): Promise<string | null> {
+  try {
+    const r = await fetch(apiBase() + path, { headers: { ...apiHeaders() } });
+    return r.ok ? await r.text() : null;
+  } catch {
+    return null;
+  }
+}

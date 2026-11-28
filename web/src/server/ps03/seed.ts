@@ -7,7 +7,9 @@ import * as X from '../analytics2';
 import * as BD from '../boards';
 import { markReady, notify } from '../core';
 import { restore, startSaving } from '../persist';
-import { brief, loadFiles } from './files';
+import type { Ps03File } from './files';
+import { loadTrainingFixtures } from '../fixtures';
+import { TRAINING } from '../../lib/mode';
 import { loadLrn } from './ingest';
 import './ingest';
 import { sha256Text } from '../../lib/sha256';
@@ -32,7 +34,11 @@ const ORDER = [/cell_master/, /9001472836_1/, /9001472836_2/, /9667204418/, /982
 let T = ist(2026, 10, 14, 10, 0);
 const at = (t: number) => { T = t; };
 
-export async function seedPs03() {
+export async function seedPs03(src?: { files: Ps03File[]; brief?: string }) {
+  // tests read the shipped PS03 folder; the page always passes the files the unit server gave this officer
+  if (!src && import.meta.env.MODE === 'test') { const f = await import('./files'); src = { files: await f.loadFiles(), brief: await f.brief() }; }
+  if (!src) throw new Error('The training data comes from the unit server.');
+  loadTrainingFixtures(db);
   setAuditClock(() => T);
   I.setIngestClock(() => T);
   const IO = 'RJ-CYB-2231', CO = 'RJ-CYB-2417', AN = 'RJ-CYB-3058';
@@ -67,10 +73,10 @@ export async function seedPs03() {
     docName: 'REQ-CYB-AJM-2026-214.pdf', addedBy: IO, addedAt: ist(2026, 9, 27, 11, 0), history: [], comments: [],
   });
   for (const [code, number, label, role] of PS03_SUBJECTS) db.subjects.push({ caseId: K, letter: code, number, label, role, addedAt: ist(2026, 9, 27, 11, 5), labelHistory: [] });
-  db.documents.push({ id: 'DOC-01', caseId: K, title: 'Case brief, FIR 214/2026', kind: 'FIR', source: "Organisers' demo dataset", receivedOn: ist(2026, 11, 27), pages: [(await brief()).slice(0, 6000)] });
+  db.documents.push({ id: 'DOC-01', caseId: K, title: 'Case brief, FIR 214/2026', kind: 'FIR', source: "Organisers' demo dataset", receivedOn: ist(2026, 11, 27), pages: [(src.brief || 'Case brief held on the unit server.').slice(0, 6000)] });
 
   // Files through the importer, in order
-  const all = await loadFiles();
+  const all = src.files;
   loadLrn(all.find((f) => /lrn_operator_codes/.test(f.path))!.text);
   const files = ORDER.flatMap((re) => all.filter((f) => re.test(f.path)));
   let n = 0;
@@ -156,17 +162,7 @@ export async function seedPs03() {
   I.onDatasetVersion((caseId) => X.refreshAlerts(caseId, nowIst()));
   setAuditClock(nowIst);
   I.setIngestClock(nowIst);
-  // the officer's work from earlier sessions (browser and desktop app)
-  await restore();
-  startSaving();
+  // training only: the officer's practice work from earlier sessions on this computer
+  if (TRAINING) { await restore(); startSaving(); }
   markReady();
-}
-
-let started = false;
-export function startSeed() {
-  if (started) return;
-  started = true;
-  const t0 = performance.now();
-  seedPs03().then(() => { if (typeof window !== 'undefined') (window as unknown as { __seedMs?: number }).__seedMs = Math.round(performance.now() - t0); })
-    .catch((e) => { console.error('Seed failed', e); markReady(); });
 }

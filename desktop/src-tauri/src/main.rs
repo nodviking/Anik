@@ -133,9 +133,11 @@ fn main() {
             fs::write(data.join("port.json"), info.to_string())?;
 
             // A test launch (ANIK_TEST=1) also hands the page a scripted tour for the smoke test's window captures.
+            // The training password comes from the test environment (ANIK_TRAINING_PASSWORD), never from the build.
             let tour = if std::env::var("ANIK_TEST").as_deref() == Ok("1") {
-                ", tour: { dwellMs: 7000, routes: ['/home', '/cases/CR-2026-0214/analysis', '/cases/CR-2026-0214/assistant/T-0001', '/cases/CR-2026-0214/analysis/location', '/cases/CR-2026-0214/boards/BD-01', '/security'] }"
-            } else { "" };
+                let pw = std::env::var("ANIK_TRAINING_PASSWORD").unwrap_or_default().replace(['\\', '\''], "");
+                format!(", tour: {{ dwellMs: 7000, password: '{}', routes: ['/home', '/cases/CR-2026-0214/analysis', '/cases/CR-2026-0214/assistant/T-0001', '/cases/CR-2026-0214/analysis/location', '/cases/CR-2026-0214/boards/BD-01', '/security'] }}", pw)
+            } else { String::new() };
             let init = format!("window.__ANIK__ = Object.freeze({{ api: 'http://127.0.0.1:{}', token: '{}', desktop: true{} }});", sc.port, sc.token, tour);
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("ANIK").inner_size(1440.0, 900.0).min_inner_size(1100.0, 720.0)

@@ -1,5 +1,5 @@
 // API surface, part 1 (PDF Chapter 41): auth, account, home, search, cases, legal, members, notes, tasks, settings.
-import { db, DEFAULT_THRESHOLDS, getCase, nextId, officerName, touchData, UNIT } from './store';
+import { db, DEFAULT_THRESHOLDS, getCase, nextId, officerName, resetDb, touchData, UNIT } from './store';
 import { audit, describe } from './audit';
 import { ApiError, caseAccess, ctx, hasRole, memberOf, requireEdit, saveStored, stored } from './session';
 import { addRecent, notify, now, rt } from './core';
@@ -12,22 +12,11 @@ import { sha256Text } from '../lib/sha256';
 import { send } from './unit';
 import { setBearer } from '../lib/desktop';
 import { TRAINING } from '../lib/mode';
+import { hydrate } from './boot';
+import { setAllowedRoutes } from '../routeAccess';
 import { touchId } from '../lib/desktop';
 
 // ---------- TOTP (RFC 6238), 30 second step, one step tolerance ----------
-function secretFor(o: Officer) { return new TextEncoder().encode('ANIK-TRAINING-' + o.id); }
-async function hotp(key: Uint8Array, counter: number): Promise<string> {
-  const k = await crypto.subtle.importKey('raw', key as unknown as ArrayBuffer, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
-  const msg = new ArrayBuffer(8);
-  const dv = new DataView(msg);
-  dv.setUint32(0, Math.floor(counter / 0x100000000));
-  dv.setUint32(4, counter >>> 0);
-  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, msg));
-  const off = sig[19] & 0xf;
-  const code = ((sig[off] & 0x7f) << 24) | (sig[off + 1] << 16) | (sig[off + 2] << 8) | sig[off + 3];
-  return String(code % 1000000).padStart(6, '0');
-}
-const step = () => Math.floor(Date.now() / 30000);
 
 export const auth = {
   async login(officerId: string, password: string) {
@@ -35,70 +24,30 @@ export const auth = {
     const sr = await send<{ officer_id: string; methods: string[]; training: boolean; token?: string }>('/api/auth/login', { officer_id: officerId.trim().toUpperCase(), password });
     if (sr.ok) {
       if (sr.data.token) setBearer(sr.data.token);
-      const o = db.officers.find((x) => x.id === sr.data.officer_id);
-      if (!o) throw new ApiError(403, 'This account is not set up on this computer yet. Contact the unit administrator.');
-      saveStored({ sid: nextId('S', 5), officerId: o.id, mfa: false, createdAt: now() });
-      audit({ officer: o.id, route: 'A1', event: 'auth.login.server', object: o.id });
-      return { officerId: o.id, methods: sr.data.methods, lastMethod: sr.data.methods[0], tempPassword: false, server: true };
+      // the page holds nothing about the officer until the second factor is done
+      saveStored({ sid: nextId('S', 5), officerId: sr.data.officer_id, mfa: false, createdAt: now() });
+      return { officerId: sr.data.officer_id, methods: sr.data.methods, lastMethod: sr.data.methods[0], tempPassword: false, server: true };
     }
     if (!/not reachable/.test(sr.error)) throw new ApiError(/Too many/.test(sr.error) ? 423 : 401, sr.error);
-    if (!TRAINING) throw new ApiError(503, 'The unit server is not reachable. Sign-in needs it; contact the unit administrator.');
-    // Training builds only: offline sign-in on this computer, for practice without a unit server.
-    const dev = db.devices.find((d) => d.id === 'STN-JPR-DESK-04');
-    if (dev?.status === 'Revoked') { audit({ officer: officerId || 'unknown', route: 'A1', event: 'auth.device.refused', object: dev.id }); throw new ApiError(401, 'This computer\u2019s certificate was revoked. Use another registered station or contact the unit administrator.'); }
-    return rt(() => {
-      const id = officerId.trim().toUpperCase();
-      const o = db.officers.find((x) => x.id === id);
-      audit({ officer: id || 'unknown', route: 'A1', event: 'auth.login.attempt', object: id });
-      const t = now();
-      if (o?.lockedUntil && o.lockedUntil > t) throw new ApiError(423, 'Too many attempts. Try again after 15 minutes or contact your unit administrator.');
-      if (o?.disabled) throw new ApiError(403, `This account is disabled (${o.disabled.reason}). Contact SI Amit Rathore, unit administrator, on +91 141 2600 690.`);
-      if (!o || o.password !== password) {
-        audit({ officer: id || 'unknown', route: 'A1', event: 'auth.login.failed', object: id, outcome: 'failed' });
-        if (o) {
-          o.failed = o.failed.filter((x) => t - x < 15 * 60000).concat(t);
-          if (o.failed.length >= 5) {
-            o.lockedUntil = t + 15 * 60000; o.failed = [];
-            audit({ officer: id, route: 'A1', event: 'auth.account.locked', object: id });
-            notify({ to: 'RJ-CYB-2690', category: 'System', text: `Account ${id} locked after 5 failed sign-in attempts.`, href: `/admin/users/${id}`, action: 'Open account', detail: 'Five wrong passwords in 15 minutes. The lock lifts after 15 minutes.' });
-            throw new ApiError(423, 'Too many attempts. Try again after 15 minutes or contact your unit administrator.');
-          }
-        }
-        throw new ApiError(401, 'Officer ID or password is not correct.');
-      }
-      o.failed = [];
-      saveStored({ sid: nextId('S', 5), officerId: o.id, mfa: false, createdAt: now() });
-      return { officerId: o.id, methods: o.mfa.map((d) => d.kind), lastMethod: o.mfa[0]?.kind, tempPassword: !!o.tempPassword };
-    }, 300);
+    throw new ApiError(503, 'The unit server is not reachable. Sign-in needs it; contact the unit administrator.');
   },
   async verifyCode(code: string, trust: boolean) {
     const s = stored();
     if (!s) throw new ApiError(401, 'Sign in again.');
-    const o = db.officers.find((x) => x.id === s.officerId)!;
     const sv = await send<{ token?: string }>('/api/auth/verify', { code: code.replace(/\s/g, '') });
-    if (sv.ok) { if (sv.data.token) setBearer(sv.data.token); return rt(() => finishMfa(o, trust), 50); }
+    if (sv.ok) {
+      if (sv.data.token) setBearer(sv.data.token);
+      await hydrate();  // only what this officer may see, from the unit server
+      const o = db.officers.find((x) => x.id === s.officerId);
+      if (!o) throw new ApiError(401, 'Sign in again.');
+      return rt(() => finishMfa(o, trust), 50);
+    }
     if (!/not reachable/.test(sv.error)) {
       if (/Too many/.test(sv.error)) { saveStored(null); throw new ApiError(429, sv.error); }
       if (/Sign in again/.test(sv.error)) { saveStored(null); throw new ApiError(401, sv.error); }
       throw new ApiError(401, sv.error);
     }
-    if (!TRAINING) throw new ApiError(503, 'The unit server is not reachable. Sign-in needs it.');
-    const clean = code.replace(/\s/g, '');
-    const key = secretFor(o);
-    const okCodes = await Promise.all([step() - 1, step(), step() + 1].map((c) => hotp(key, c)));
-    return rt(() => {
-      if (!okCodes.includes(clean)) {
-        o.mfaFails++;
-        audit({ officer: o.id, route: 'A2', event: 'auth.mfa.failed', outcome: 'failed' });
-        if (o.mfaFails >= 5) {
-          o.mfaFails = 0; saveStored(null);
-          notify({ to: 'RJ-CYB-2690', category: 'System', text: `Five wrong second-factor codes for ${o.id}.`, href: `/admin/users/${o.id}`, action: 'Open account', detail: 'Sign-in restarted at the first step.' });
-          throw new ApiError(429, 'Too many wrong codes. Sign in again.');
-        }
-        throw new ApiError(401, 'This code has expired or is not correct. Enter the new code from your app.');
-      }
-      return finishMfa(o, trust);
-    }, 200);
+    throw new ApiError(503, 'The unit server is not reachable. Sign-in needs it.');
   },
   async verifyKey() {
     const s = stored();
@@ -110,9 +59,7 @@ export const auth = {
   async trainingCode() {
     if (!TRAINING) return '';
     const r = await send<{ code: string }>('/api/auth/training-code');
-    if (r.ok) return r.data.code;
-    const s = stored(); if (!s || !/not reachable/.test(r.error)) return '';
-    const o = db.officers.find((x) => x.id === s.officerId)!; return hotp(secretFor(o), step());
+    return r.ok ? r.data.code : '';
   },
   async chooseUnit(unitId: string) {
     return rt(() => {
@@ -142,18 +89,20 @@ export const auth = {
     }, 50);
   },
   async unlock(password: string) {
+    const r = await send<{ ok: boolean }>('/api/auth/unlock', { password });
+    if (!r.ok) throw new ApiError(401, /not reachable/.test(r.error) ? 'The unit server is not reachable.' : 'The password is not correct.');
     return rt(() => {
       const s = stored();
       if (!s) throw new ApiError(401, 'Sign in again.');
       const o = db.officers.find((x) => x.id === s.officerId)!;
-      if (o.password !== password) throw new ApiError(401, 'The password is not correct.');
       saveStored({ ...s, locked: false });
       audit({ officer: o.id, route: 'A4', event: 'auth.session.unlocked' });
       return true;
     }, 200);
   },
   logout(reason = 'You signed out.') {
-    void send('/api/auth/logout', {}); setBearer(null);
+    void send('/api/auth/logout', {}); setBearer(null); setAllowedRoutes(null);
+    setTimeout(resetDb, 0);  // nothing of this officer stays in the page for the next one
     const s = stored();
     if (s) {
       const sess = db.sessionsLog.find((x) => x.id === s.sid);
@@ -192,15 +141,16 @@ export const me = {
     audit({ officer: c.officer.id, route: 'B5', event: 'account.change_requested', detail: text });
   }),
   sessions: () => rt(() => { const c = ctx(); return { current: c.session.id, list: db.sessionsLog.filter((s) => s.officerId === c.officer.id && !s.ended), devices: c.officer.mfa, needsReconfirm: now() - (c.session.mfaAt || c.session.createdAt) > 5 * 60000 }; }),
-  changePassword: (current: string, next: string, signOutElsewhere: boolean) => rt(() => {
+  changePassword: async (current: string, next: string, signOutElsewhere: boolean) => {
+    const r = await send<{ ok: boolean }>('/api/auth/password', { current, new: next });
+    if (!r.ok) throw new ApiError(400, r.error);
+    return rt(() => {
     const c = ctx();
-    if (c.officer.password !== current) throw new ApiError(400, 'The current password is not correct.');
-    if (next.length < 12) throw new ApiError(400, 'The new password needs at least 12 characters.');
-    if (c.officer.passwordHistory.slice(-5).includes(next) || next === current) throw new ApiError(400, 'Choose a password you have not used in your last 5 changes.');
-    c.officer.passwordHistory.push(c.officer.password); c.officer.password = next; c.officer.tempPassword = false;
+    c.officer.tempPassword = false;
     if (signOutElsewhere) db.sessionsLog.filter((s) => s.officerId === c.officer.id && s.id !== c.session.id && !s.ended).forEach((s) => { s.ended = now(); s.endReason = 'Signed out after a password change.'; });
     audit({ officer: c.officer.id, route: 'B6', event: 'account.password.changed' });
-  }),
+  });
+  },
   addDevice: (kind: 'Authenticator app' | 'Security key', name: string) => rt(() => {
     const c = ctx();
     c.officer.mfa.push({ id: nextId('D', 4), kind, name: name || kind, addedAt: now() });

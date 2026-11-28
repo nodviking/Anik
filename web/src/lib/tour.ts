@@ -6,13 +6,13 @@ import { apiBase, apiHeaders } from './desktop';
 import { db } from '../server/store';
 import { restoredFromSnapshot } from '../server/persist';
 
-type Tour = { routes: string[]; dwellMs: number };
+type Tour = { routes: string[]; dwellMs: number; password?: string };
 export const tourOf = (): Tour | undefined => (typeof window !== 'undefined' ? (window as unknown as { __ANIK__?: { tour?: Tour } }).__ANIK__?.tour : undefined);
 
 export async function runTour(go: (path: string) => void, done: () => void) {
   const t = tourOf(); if (!t) return;
   await new Promise((r) => setTimeout(r, 3000));
-  await auth.login('RJ-CYB-2231', 'Anik@2026');
+  await auth.login('RJ-CYB-2231', t.password || '');
   const v = await auth.verifyCode(await auth.trainingCode(), false) as { multiUnit?: boolean };
   if (v?.multiUnit) { const u = db.officers.find((o) => o.id === 'RJ-CYB-2231')?.postings[0]?.unitId; if (u) await auth.chooseUnit(u); }
   for (const [i, route] of t.routes.entries()) {

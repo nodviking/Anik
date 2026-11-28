@@ -13,16 +13,15 @@ export { ready, seeded } from '../server/core';
 export { officerName } from '../server/store';
 export { citeName } from '../server/ingest';
 import { db } from '../server/store';
-import { startSeed } from '../server/ps03/seed';
+import { startBoot } from '../server/boot';
 import type { Citation } from '../server/types';
 export type * from '../server/types';
 
-// The training data is prepared after the first page has painted, so first load stays under the script budget.
-// In deployment this happens once on the unit server, not in the browser.
+// The page's data comes from the unit server after sign-in (server/boot.ts), never from the bundle.
 if (typeof window !== 'undefined') {
-  const go = () => setTimeout(startSeed, 0);
+  const go = () => setTimeout(startBoot, 0);
   if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
-} else startSeed();
+}
 
 /** Resolves citations to their rows for the evidence panel. */
 export function resolveCitations(cites: Citation[]) {

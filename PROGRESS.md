@@ -2,7 +2,9 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-28 15:00 (this commit) docs(automation): automation.md, demo script, README v4, BUGS; make demo-automation
+- 2026-11-28 15:52 (this commit) sec(web): no passwords, hashes or role tables in the browser; page data from the unit server (VAPT F2)
+- 2026-11-28 15:20 38e3740 sec(auth): identity only from a signed unit server session (VAPT F1)
+- 2026-11-28 15:00 97e86e6 docs(automation): automation.md, demo script, README v4, BUGS; make demo-automation
 - 2026-11-28 14:49 253bf4a test(automation): automatic golden path and end-to-end automation flows
 - 2026-11-28 14:38 0982ce5 feat(automation): controls per case and a unit view for supervisors
 - 2026-11-28 14:32 73b41fc feat(automation): nightly checks at 01:30 IST and a daily digest at 09:00

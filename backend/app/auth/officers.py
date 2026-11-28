@@ -6,8 +6,8 @@ from __future__ import annotations
 from .permissions import Officer
 
 DEV_OFFICERS: dict[str, tuple[tuple[str, ...], set[str]]] = {
-    "RJ-CYB-2231": (("IO",), {"CR-2026-0142", "CR-2026-0131", "CR-2026-0160", "CR-2026-0214"}),
-    "RJ-CYB-2417": (("IO",), {"CR-2026-0142", "CR-2026-0214"}),
+    "RJ-CYB-2231": (("IO",), {"CR-2026-0142", "CR-2026-0131", "CR-2026-0160", "CR-2026-0214", "CR-2025-0877", "CR-2026-0098"}),
+    "RJ-CYB-2417": (("IO",), {"CR-2026-0142", "CR-2026-0214", "CR-2026-0098"}),
     "RJ-CYB-3058": (("AN",), {"CR-2026-0142", "CR-2026-0131", "CR-2026-0214"}),
     "RJ-CYB-1102": (("SV",), set()),
     "RJ-CYB-1187": (("SV",), set()),
@@ -30,7 +30,7 @@ DIRECTORY: dict[str, dict[str, str]] = {
     "RJ-AUD-0207": {"name": "Insp. Vikram Joshi", "rank": "Inspector", "designation": "State security cell, internal audit"},
     "RJ-CYB-3311": {"name": "Const. Deepak Saini", "rank": "Constable", "designation": "Cyber PS Jaipur"},
 }
-LEAD_IO: dict[str, str] = {"CR-2026-0214": "RJ-CYB-2231", "CR-2026-0142": "RJ-CYB-2231", "CR-2026-0131": "RJ-CYB-2231", "CR-2026-0160": "RJ-CYB-2231"}
+LEAD_IO: dict[str, str] = {"CR-2025-0877": "RJ-CYB-2231", "CR-2026-0098": "RJ-CYB-2417", "CR-2026-0214": "RJ-CYB-2231", "CR-2026-0142": "RJ-CYB-2231", "CR-2026-0131": "RJ-CYB-2231", "CR-2026-0160": "RJ-CYB-2231"}
 SUPERVISORS = [o for o, (r, _) in DEV_OFFICERS.items() if "SV" in r]
 ADMINS = [o for o, (r, _) in DEV_OFFICERS.items() if "AD" in r]
 

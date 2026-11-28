@@ -217,7 +217,7 @@ export const evidence = {
     const d = db.certificates.filter((x) => x.fileId === fileId).sort((x, y) => y.version - x.version)[0];
     if (d) d.sentForReview = true;
   }),
-  samples: async () => { const { buildSampleFiles } = await import('./seedFiles'); return buildSampleFiles(); },
+  samples: async () => (__ANIK_TRAINING__ ? (await import('./seedFiles')).buildSampleFiles() : []),
 };
 
 function nextFindingId() { let id: string; do { db.counters['FND'] = (db.counters['FND'] || 0) + 1; id = `F-${String(db.counters['FND']).padStart(2, '0')}`; } while (db.findings.some((f) => f.id === id)); return id; }

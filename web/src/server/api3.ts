@@ -1,4 +1,5 @@
 // API surface, part 3: records check, requisitions, lookup, playbooks, reference data, supervision, administration.
+import { send } from './unit';
 import { db, getCase, nextId, officerName, touchData } from './store';
 import { audit, describe, verifyChain } from './audit';
 import { ApiError, caseAccess, ctx, hasRole, memberOf } from './session';
@@ -378,17 +379,22 @@ export const admin = {
     o.history.push({ at: now(), by: c.officer.id, what: disabled ? 'Account disabled' : 'Account enabled', reason });
     audit({ officer: c.officer.id, route: 'P3', event: 'admin.user.disabled', object: id, detail: `${disabled ? 'disabled' : 'enabled'}: ${reason}` });
   }),
-  tempPassword: (id: string) => rt(() => { const c = ctx(); needAd(c); const o = db.officers.find((x) => x.id === id)!; const pw = 'Temp-' + Math.random().toString(36).slice(2, 8).toUpperCase() + '-26'; o.password = pw; o.tempPassword = true; o.history.push({ at: now(), by: c.officer.id, what: 'Temporary password issued, valid 24 hours', reason: 'Officer request' }); return pw; }),
+  /** A temporary password, set on the unit server (argon2 hash there) and shown once to the administrator. */
+  tempPassword: async (id: string) => {
+    const r = await send<{ password: string }>(`/api/admin/users/${encodeURIComponent(id)}/temp-password`, {});
+    if (!r.ok) throw new ApiError(400, r.error);
+    return rt(() => { const c = ctx(); needAd(c); const o = db.officers.find((x) => x.id === id)!; o.tempPassword = true; o.history.push({ at: now(), by: c.officer.id, what: 'Temporary password issued', reason: '' }); audit({ officer: c.officer.id, route: 'P3', event: 'admin.user.temp_password', object: id }); return r.data.password; });
+  },
   createUser: (x: { id: string; name: string; rank: string; designation: string; unitId: string; roles: Role[]; reason: string }) => rt(() => {
     const c = ctx(); needAd(c);
     if (!/^[A-Z]{2}-[A-Z]{3}-\d{4}$/.test(x.id)) throw new ApiError(400, 'Officer ID follows the state format, for example RJ-CYB-2231.');
     if (db.officers.some((o) => o.id === x.id)) throw new ApiError(400, 'This Officer ID already exists. Officer IDs are unique across the state.');
     if (!x.reason.trim()) throw new ApiError(400, 'Enter the reason, usually the posting order number.');
-    const pw = 'Temp-' + Math.random().toString(36).slice(2, 8).toUpperCase() + '-26';
-    const base = db.officers[2];
-    db.officers.push({ ...structuredClone(base), id: x.id, name: x.name, rank: x.rank, designation: x.designation, postings: [{ unitId: x.unitId, roles: x.roles }], password: pw, tempPassword: true, mfa: [], history: [{ at: now(), by: c.officer.id, what: 'Account created', reason: x.reason }], lastSignIn: undefined, failed: [], firstDay: true, signature: `${x.rank} ${x.name}` });
+    const base = db.officers[0];
+    db.officers.push({ ...structuredClone(base), id: x.id, name: x.name, rank: x.rank, designation: x.designation, postings: [{ unitId: x.unitId, roles: x.roles }], tempPassword: true, mfa: [], history: [{ at: now(), by: c.officer.id, what: 'Account created', reason: x.reason }], lastSignIn: undefined, failed: [], firstDay: true, signature: `${x.rank} ${x.name}` });
     audit({ officer: c.officer.id, route: 'P4', event: 'admin.user.created', object: x.id, detail: x.reason });
-    return pw;
+    // the first password is issued on the unit server (Issue temporary password on the user page); none is kept here
+    return 'issued on the unit server: open the user and press Issue temporary password';
   }),
   roles: () => rt(() => { const c = ctx(); needAd(c, 'AU'); return { perms: PERMISSIONS, canAdjust: hasRole(c, 'AD') }; }),
   adjust: (key: string, role: Role, on: boolean, reason: string, secondAdmin: string) => rt(() => {

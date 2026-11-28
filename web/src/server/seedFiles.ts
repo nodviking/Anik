@@ -57,11 +57,8 @@ export const IMSI_A = '404700000010210';
 export const IMSI_B = '404100000041044';
 
 /** Platform login lines that resolve to subject B through the CGNAT IPDR. Times are the true instants (IST epoch). */
-export const LOGINS = [
-  { line: 'Login from 49.36.112.12:40112 on 12-Oct-2026 at 02:45:09 UTC, device Android', ip: '49.36.112.12', port: 40112, ist: ist(2026, 10, 12, 8, 15, 9), source: 'Reply from bank, ref BK/NOD/2026/4471' },
-  { line: 'Account accessed from IP 49.36.112.12 port 40877, 2026-10-18 14:02:51 GMT', ip: '49.36.112.12', port: 40877, ist: ist(2026, 10, 18, 19, 32, 51), source: 'Reply from payment platform, ticket PP-88213' },
-  { line: 'New device login: 49.36.112.12:40455 at 21/10/2026 19:30:00 +05:30', ip: '49.36.112.12', port: 40455, ist: ist(2026, 10, 21, 19, 30, 0), source: 'Email from social platform law enforcement desk' },
-];
+import { LOGINS } from './cgnatSamples';
+export { LOGINS };
 export const HANDOVER = { silentAt: ist(2026, 10, 27, 23, 41, 12), firstE: ist(2026, 10, 27, 23, 49, 30) };
 export const STUN = { ip: '74.125.247.128', port: 3478 };
 

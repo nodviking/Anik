@@ -16,7 +16,7 @@ export interface Preferences {
 }
 export interface Officer {
   id: string; name: string; rank: string; designation: string; phone: string; email: string;
-  postings: Posting[]; password: string; passwordHistory: string[]; mfa: MfaDevice[]; disabled?: { reason: string; at: number };
+  postings: Posting[]; mfa: MfaDevice[]; disabled?: { reason: string; at: number };
   lastSignIn?: number; prefs: Preferences; failed: number[]; lockedUntil?: number; mfaFails: number; history: { at: number; by: string; what: string; reason: string }[];
   tempPassword?: boolean; signature: string; firstDay?: boolean;
 }
