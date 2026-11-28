@@ -18,4 +18,4 @@ cp -R "$TMP/assets/fonts/." "$WEB/fonts/"
 cp "$OUT/corridor.pmtiles" "$WEB/corridor.pmtiles"
 ( cd "$OUT" && shasum -a 256 corridor.pmtiles > MANIFEST && echo "build $BUILD bbox $BBOX" >> MANIFEST )
 rm -rf "$TMP"
-echo "Basemap ready: $(du -h "$OUT/corridor.pmtiles" | cut -f1). Copy ops/maps and web/public/maps/fonts to the unit server's /srv/trinetra/maps."
+echo "Basemap ready: $(du -h "$OUT/corridor.pmtiles" | cut -f1). Copy ops/maps and web/public/maps/fonts to the unit server's /srv/anik/maps."

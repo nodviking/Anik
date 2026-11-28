@@ -1,6 +1,6 @@
 """PS03 oracle: an independent parser of the organisers' demo dataset that prints the case facts as JSON.
 
-It shares no code with TRINETRA. TRINETRA's analysis results are tested against it (backend/tests/test_ps03_facts.py).
+It shares no code with ANIK. ANIK's analysis results are tested against it (backend/tests/test_ps03_facts.py).
 Usage: python tools/ps03_oracle.py [data/ps03]
 """
 

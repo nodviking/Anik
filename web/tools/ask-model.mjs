@@ -9,7 +9,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${page.url()
 page.on('pageerror', (e) => errors.push(`[${page.url()}] PAGEERROR ${e.message}`));
 await page.goto(base + '/login');
 await page.fill('#oid', officer);
-await page.fill('#pw', 'Trinetra@2026');
+await page.fill('#pw', 'Anik@2026');
 await page.click('button[type=submit]');
 await page.waitForURL('**/login/verify');
 await page.waitForTimeout(800);

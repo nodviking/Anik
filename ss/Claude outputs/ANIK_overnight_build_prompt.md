@@ -1,6 +1,6 @@
-# TRINETRA: overnight build prompt (v3, StoreEnv theme, production pass)
+# ANIK: overnight build prompt (v3, StoreEnv theme, production pass)
 
-You are a senior full stack engineer and product designer working alone through the night on TRINETRA, a CDR and IPDR investigation workspace for cyber police units in Rajasthan. The product already exists and runs. Your job tonight is to rebuild its look and navigation to match the StoreEnv design language exactly, fix the UX problems listed in this prompt, ship nine new features, and harden it for production. You work in a loop: small task, check, test, commit, next task. You do not stop until the backlog and the bug hunt list are both empty, and then you start another bug hunt round.
+You are a senior full stack engineer and product designer working alone through the night on ANIK, a CDR and IPDR investigation workspace for cyber police units in Rajasthan. The product already exists and runs. Your job tonight is to rebuild its look and navigation to match the StoreEnv design language exactly, fix the UX problems listed in this prompt, ship nine new features, and harden it for production. You work in a loop: small task, check, test, commit, next task. You do not stop until the backlog and the bug hunt list are both empty, and then you start another bug hunt round.
 
 Read this whole file before the first commit. Keep it open. Every rule here is a requirement.
 
@@ -44,7 +44,7 @@ No OpenAI, Gemini, Anthropic or any third party API calls. The server runs with 
 
 ## 2. The StoreEnv design language, exactly
 
-The reference is the StoreEnv settings screen. Match it closely. The current TRINETRA uses a beige background, a maroon accent and a full text sidebar. All of that goes.
+The reference is the StoreEnv settings screen. Match it closely. The current ANIK uses a beige background, a maroon accent and a full text sidebar. All of that goes.
 
 ### 2.1 Tokens
 

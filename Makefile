@@ -26,8 +26,8 @@ ai:
 # Desktop app (Apple Silicon): the web build, the frozen unit server, the Touch ID helper, then Tauri. The bundle is
 # built outside the synced Desktop folder (File Provider adds Finder attributes that codesign rejects), then cleaned,
 # signed ad hoc, and packed into a DMG.
-APPDIR = $(HOME)/Library/Caches/trinetra-build
-APPBUNDLE = $(APPDIR)/target/aarch64-apple-darwin/release/bundle/macos/TRINETRA.app
+APPDIR = $(HOME)/Library/Caches/anik-build
+APPBUNDLE = $(APPDIR)/target/aarch64-apple-darwin/release/bundle/macos/ANIK.app
 app:
 	cd web && npx vite build && rm -rf dist/maps
 	sh desktop/build-sidecar.sh
@@ -36,12 +36,12 @@ app:
 	xattr -cr "$(APPBUNDLE)"
 	codesign --force --deep --options runtime -s - "$(APPBUNDLE)"
 	codesign --verify --deep --strict "$(APPBUNDLE)"
-	rm -f "$(APPDIR)/TRINETRA_3.3.0_aarch64.dmg"
-	hdiutil create -volname TRINETRA -srcfolder "$(APPBUNDLE)" -ov -format UDZO "$(APPDIR)/TRINETRA_3.3.0_aarch64.dmg"
-	@echo "App: $(APPBUNDLE)"; echo "DMG: $(APPDIR)/TRINETRA_3.3.0_aarch64.dmg"
+	rm -f "$(APPDIR)/ANIK_3.3.0_aarch64.dmg"
+	hdiutil create -volname ANIK -srcfolder "$(APPBUNDLE)" -ov -format UDZO "$(APPDIR)/ANIK_3.3.0_aarch64.dmg"
+	@echo "App: $(APPBUNDLE)"; echo "DMG: $(APPDIR)/ANIK_3.3.0_aarch64.dmg"
 # Copies the local build into /Applications and clears the quarantine attribute (local, ad hoc signed build).
 install-app:
-	rm -rf /Applications/TRINETRA.app
-	ditto "$(APPBUNDLE)" /Applications/TRINETRA.app
-	codesign --verify --deep --strict /Applications/TRINETRA.app
-	xattr -dr com.apple.quarantine /Applications/TRINETRA.app || true
+	rm -rf /Applications/ANIK.app
+	ditto "$(APPBUNDLE)" /Applications/ANIK.app
+	codesign --verify --deep --strict /Applications/ANIK.app
+	xattr -dr com.apple.quarantine /Applications/ANIK.app || true

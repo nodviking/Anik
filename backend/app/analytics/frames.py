@@ -15,7 +15,7 @@ from pathlib import Path
 
 import polars as pl
 
-DATA = Path(os.environ.get("TRINETRA_FIXTURE_DIR") or Path(__file__).resolve().parents[2] / "data")
+DATA = Path(os.environ.get("ANIK_FIXTURE_DIR") or Path(__file__).resolve().parents[2] / "data")
 IST = timedelta(hours=5, minutes=30)
 FILES = {
     "F-0001": "cell_tower_list.csv",

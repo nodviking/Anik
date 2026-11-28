@@ -6,41 +6,41 @@ services:
     ports: ["443:443"]
     volumes:
       - ./ops/proxy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - /etc/trinetra/pki:/etc/trinetra/pki:ro
+      - /etc/anik/pki:/etc/anik/pki:ro
       - web-dist:/srv/web:ro
     networks: [edge, unit]
     depends_on: [api]
   web:
     build: ./web
-    image: trinetra/web:1.0.0
+    image: anik/web:1.0.0
     volumes: [web-dist:/usr/share/nginx/html]
     networks: [unit]
   api:
     build: ./backend
-    image: trinetra/api:1.0.0
+    image: anik/api:1.0.0
     env_file: [ops/env/api.env]
     environment:
       TRUSTED_PROXIES: proxy
-      TRINETRA_REQUIRE_DEVICE: "1"
+      ANIK_REQUIRE_DEVICE: "1"
       OLLAMA_URL: http://ollama:11434
-    volumes: [parquet:/var/lib/trinetra/parquet]
+    volumes: [parquet:/var/lib/anik/parquet]
     networks: [unit]
     depends_on: [postgres, minio, ollama]
   postgres:
     image: postgres:16.6
     env_file: [ops/env/postgres.env]
-    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/etc/trinetra/pki/postgres.crt", "-c", "ssl_key_file=/etc/trinetra/pki/postgres.key", "-c", "ssl_ca_file=/etc/trinetra/pki/ca.crt", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/etc/anik/pki/postgres.crt", "-c", "ssl_key_file=/etc/anik/pki/postgres.key", "-c", "ssl_ca_file=/etc/anik/pki/ca.crt", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./ops/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
       - ./ops/postgres/rls.sql:/docker-entrypoint-initdb.d/10-rls.sql:ro
-      - /etc/trinetra/pki:/etc/trinetra/pki:ro
+      - /etc/anik/pki:/etc/anik/pki:ro
     networks: [unit]
   minio:
     image: minio/minio:RELEASE.2024-11-07T00-52-20Z
-    command: ["server", "/data", "--certs-dir", "/etc/trinetra/pki/minio"]
+    command: ["server", "/data", "--certs-dir", "/etc/anik/pki/minio"]
     env_file: [ops/env/minio.env]
-    volumes: [originals:/data, /etc/trinetra/pki:/etc/trinetra/pki:ro]
+    volumes: [originals:/data, /etc/anik/pki:/etc/anik/pki:ro]
     networks: [unit]
   ollama:
     image: ollama/ollama:0.4.7

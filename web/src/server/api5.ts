@@ -50,7 +50,7 @@ export const outcome = {
     });
     const reports = db.reports.filter((r) => r.caseId === caseId).map((r) => ({ id: r.id, title: r.title, status: r.status }));
     const versions = db.versions.filter((v) => v.caseId === caseId).map((v) => ({ n: v.n, at: v.at, reason: v.reason }));
-    return { ...a, files, reports, versions, fields: s63[caseId] || {}, system: { server: 'TRN-JPR-01, unit server', software: 'TRINETRA 1.0.0', device: 'STN-JPR-DESK-04 (registered station computer)', algorithm: 'SHA-256' }, officer: `${c.officer.name}, ${c.officer.designation}`, draftLine: DRAFT_LINE };
+    return { ...a, files, reports, versions, fields: s63[caseId] || {}, system: { server: 'TRN-JPR-01, unit server', software: 'ANIK 1.0.0', device: 'STN-JPR-DESK-04 (registered station computer)', algorithm: 'SHA-256' }, officer: `${c.officer.name}, ${c.officer.designation}`, draftLine: DRAFT_LINE };
   }, 60),
   s63Save: (caseId: string, fields: Record<string, string>) => rt(() => { const c = ctx(); caseAccess(c, caseId); s63[caseId] = { ...fields }; audit({ officer: c.officer.id, caseId, route: 'I9', event: 'section63.saved', detail: `${Object.keys(fields).length} fields` }); }),
   /** Pack status shown on the page: every chosen original rehashed now. */

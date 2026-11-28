@@ -13,7 +13,7 @@ export let restoredFromSnapshot = false;
 function open(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined' || typeof window === 'undefined') return Promise.resolve(null);
   return new Promise((res) => {
-    const r = indexedDB.open('trinetra', 1);
+    const r = indexedDB.open('anik', 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     r.onsuccess = () => res(r.result);
     r.onerror = () => res(null);

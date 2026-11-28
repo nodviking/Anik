@@ -1,6 +1,6 @@
 # Display principles
 
-These apply to every screen of TRINETRA.
+These apply to every screen of ANIK.
 
 1. **Answer first, then evidence.** Every analysis view starts with one plain sentence of the result. The table and chart sit under it.
 2. **Every number is clickable.** A count opens the rows behind it, each shown as `F-0002 : 147`.

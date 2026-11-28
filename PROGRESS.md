@@ -2,7 +2,11 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-28 03:45 4dd1330 feat(desktop): TRINETRA.app with its own unit server, installed and tested
+- 2026-11-28 10:31 (this commit) chore(rename): TRINETRA is now ANIK everywhere; prompt for the landing hero
+- 2026-11-28 10:30 b72cc51 feat(ui): StoreEnv shell and Home; one place for each thing on a screen
+- 2026-11-28 10:30 f29003d feat(brand): ANIK mark as app logo, favicon and desktop icons
+- 2026-11-28 10:30 cc93a61 feat(ai): switch Ask between local Ollama and Groq in Preferences
+- 2026-11-28 03:45 4dd1330 feat(desktop): ANIK.app with its own unit server, installed and tested
 - 2026-11-28 00:35 c631ab9 feat(backend): Python tools on PS03 data; the review's edge cases as tests
 - 2026-11-28 00:32 f3f4bd8 fix(copy): Security subtitle under 90 characters
 - 2026-11-28 00:32 78fc59e feat(home, security): Home after sign in; Security page with every control
@@ -65,4 +69,4 @@ Newest first. One line per commit: time, hash, summary.
 - 2026-11-27 01:54 3268fcf chore(lint): ban colour literals and long subtitles; move colours to tokens
 - 2026-11-27 01:54 25a006e feat(shell): icon rail, section panel, command palette and bell
 - 2026-11-27 01:54 eefa51b style(tokens): adopt StoreEnv tokens and rewrite base styles
-- 2026-11-27 01:44 9a48929 chore: baseline of the existing TRINETRA build
+- 2026-11-27 01:44 9a48929 chore: baseline of the existing ANIK build

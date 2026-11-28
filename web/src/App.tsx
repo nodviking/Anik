@@ -82,7 +82,7 @@ function IdleLock() {
     const ev = ['mousemove', 'keydown', 'mousedown', 'scroll', 'touchstart'];
     ev.forEach((x) => window.addEventListener(x, bump, { passive: true }));
     const id = setInterval(() => { if (Date.now() - last > mins * 60000) { auth.lock(); bumpSession(); nav(`/session/locked?next=${encodeURIComponent(loc.pathname + loc.search)}`); } }, 15000);
-    // Desktop app: the screen lock locks TRINETRA too.
+    // Desktop app: the screen lock locks ANIK too.
     let off = () => {};
     void onShell('screen-locked', () => { auth.lock(); bumpSession(); nav(`/session/locked?next=${encodeURIComponent(loc.pathname + loc.search)}`); }).then((f) => { off = f; });
     return () => { ev.forEach((x) => window.removeEventListener(x, bump)); clearInterval(id); off(); };
@@ -90,7 +90,7 @@ function IdleLock() {
   return null;
 }
 
-/** Installed app smoke test: the scripted tour (only when the shell was launched with TRINETRA_TEST=1). */
+/** Installed app smoke test: the scripted tour (only when the shell was launched with ANIK_TEST=1). */
 function TestTour() {
   const nav = useNavigate();
   useEffect(() => { if (tourOf()) void runTour((p) => { bumpSession(); nav(p); }, () => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps

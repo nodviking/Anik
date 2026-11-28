@@ -98,7 +98,7 @@ export function pdfTable(header: string[], rows: string[][], meta: ExportMeta, d
   const pagesId = objs.length + 1 + pages * 2;
   for (let p = 0; p < pages; p++) {
     const ops: string[] = [];
-    ops.push(text(M, H - M, `TRINETRA records export, case ${meta.caseId}, dataset version ${meta.version}`, 9, true));
+    ops.push(text(M, H - M, `ANIK records export, case ${meta.caseId}, dataset version ${meta.version}`, 9, true));
     ops.push(text(M, H - M - 12, `Filters: ${meta.filters}. Scope: ${meta.scope}.`.slice(0, 180), 7));
     let y = H - M - 34;
     header.forEach((h, i) => ops.push(text(xs[i], y, h, fs, true)));

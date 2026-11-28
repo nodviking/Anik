@@ -1,4 +1,4 @@
-# TRINETRA desktop app (macOS)
+# ANIK desktop app (macOS)
 
 ## Build and install
 
@@ -13,7 +13,7 @@ make install-app    # copies it to /Applications and clears the quarantine attri
 3. Compiles the Touch ID helper (`desktop/touchid/touchid.swift`).
 4. Builds the Tauri shell in `desktop/src-tauri`.
 
-The bundle is built in `~/Library/Caches/trinetra-build`, outside the synced Desktop folder. macOS File Provider adds Finder attributes to files under the Desktop, and `codesign` rejects those. The bundle is then cleaned, signed ad hoc, verified (`codesign --verify --deep --strict`) and packed into a DMG with `hdiutil`.
+The bundle is built in `~/Library/Caches/anik-build`, outside the synced Desktop folder. macOS File Provider adds Finder attributes to files under the Desktop, and `codesign` rejects those. The bundle is then cleaned, signed ad hoc, verified (`codesign --verify --deep --strict`) and packed into a DMG with `hdiutil`.
 
 ## Architecture
 
@@ -22,7 +22,7 @@ The bundle is built in `~/Library/Caches/trinetra-build`, outside the synced Des
   - The frozen FastAPI server ships as an app resource (`Contents/Resources/sidecar/`).
   - On launch the shell chooses a free loopback port and a 256-bit session token. It starts the server bound to `127.0.0.1` with both, waits for `/health`, and only then opens the window. The page receives the port and token through an initialization script.
   - When the server stops, the shell restarts it on the same port and token and the page shows a short notice. On quit the shell stops it.
-  - Logs go to `~/Library/Logs/in.trinetra.app/unit-server.log`.
+  - Logs go to `~/Library/Logs/in.anik.app/unit-server.log`.
 - **Session token.** The server refuses every request without the token, so no other process on the Mac can drive the API. Map tiles and fonts are the exception: they are reference data, not case data.
 - **Data.**
   - The PS03 dataset ships inside the app and is imported on first run through the real pipeline. Originals are hashed at receipt and checked against `MANIFEST.csv`.
@@ -49,8 +49,8 @@ The bundle is built in `~/Library/Caches/trinetra-build`, outside the synced Des
 Ad hoc signing is for this Mac only. To distribute:
 1. Sign with a Developer ID Application certificate. Set `bundle.macOS.signingIdentity` and drop `--no-sign` and the ad hoc step in `make app`.
 2. Enable the hardened runtime (`--options runtime`) for every Mach-O, including the PyInstaller bundle and the `touchid` helper.
-3. Notarise with `xcrun notarytool submit TRINETRA.dmg --keychain-profile <profile> --wait`, then `xcrun stapler staple TRINETRA.dmg`.
-4. Check it with `spctl -a -vv /Applications/TRINETRA.app`, which should report "accepted, source=Notarized Developer ID".
+3. Notarise with `xcrun notarytool submit ANIK.dmg --keychain-profile <profile> --wait`, then `xcrun stapler staple ANIK.dmg`.
+4. Check it with `spctl -a -vv /Applications/ANIK.app`, which should report "accepted, source=Notarized Developer ID".
 
 ## Testing the installed app
 
@@ -60,7 +60,7 @@ Ad hoc signing is for this Mac only. To distribute:
    - The Playwright tools (`web/tools/*.mjs`) run against the web build.
    - `desktop/test/eval.mjs` sends the 67 evaluation questions to the frozen server that the installed app started.
 2. **Smoke test.** `node desktop/test/smoke.mjs docs/morning/v33` does the following:
-   - Launches `/Applications/TRINETRA.app` with `TRINETRA_TEST=1`.
+   - Launches `/Applications/ANIK.app` with `ANIK_TEST=1`.
    - Finds the server through the port file the app writes. It contains the token only in a test launch.
    - Runs the API journey.
    - Captures Home, Analyse, Ask, Map, Board and Security with `screencapture -l` while the page runs its test tour, then quits.

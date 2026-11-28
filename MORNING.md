@@ -2,7 +2,7 @@
 
 ## Run it
 
-- **Desktop:** open `/Applications/TRINETRA.app`, which starts its own unit server. Rebuild with `make app && make install-app`.
+- **Desktop:** open `/Applications/ANIK.app`, which starts its own unit server. Rebuild with `make app && make install-app`.
 - **Browser:** `make dev`, then http://localhost:5173.
 
 ## What changed
@@ -140,7 +140,7 @@ Before (v3, the old invented case): `docs/morning/home.png`, `overview.png`, `bo
   - exact duplicate rows,
   - the same event received in another file,
   - calls seen from both ends.
-- **Facts match an independent oracle** (`tools/ps03_oracle.py`, pandas, no TRINETRA code):
+- **Facts match an independent oracle** (`tools/ps03_oracle.py`, pandas, no ANIK code):
   - 9772650381 links all six subjects: 97, 88, 69, 77, 58 and 71 records.
   - The direct contact counts for each pair of subjects match.
   - 949 overlapping S1 rows; 12 duplicates in S6.

@@ -1,4 +1,4 @@
-"""TRINETRA's Python analyses on the PS03 dataset compared with the independent oracle (tools/ps03_oracle.py)."""
+"""ANIK's Python analyses on the PS03 dataset compared with the independent oracle (tools/ps03_oracle.py)."""
 
 import json
 import subprocess

@@ -29,7 +29,7 @@ export interface DB {
   collections: { id: string; name: string; by: string; unitId: string; caseIds: string[] }[]; analyseLayouts: Record<string, WidgetSlot[]>; homeLayouts: Record<string, WidgetSlot[]>; devices: DeviceCert[]; documents: CaseDocument[]; alerts: Alert[]; leadsDismissed: { caseId: string; id: string; by: string; at: number; reason: string }[];
 }
 
-const P = 'Trinetra@2026';
+const P = 'Anik@2026';
 function officer(id: string, name: string, rank: string, designation: string, postings: Officer['postings'], extra: Partial<Officer> = {}): Officer {
   return {
     id, name, rank, designation, phone: '+91 141 2600 ' + id.slice(-3), email: id.toLowerCase() + '@police.unit.local', postings, password: P, passwordHistory: [],

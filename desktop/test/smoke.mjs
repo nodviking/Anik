@@ -1,5 +1,5 @@
-// Installed app smoke test (tauri-driver does not support macOS). Launches /Applications/TRINETRA.app with
-// TRINETRA_TEST=1, finds the sidecar through the port file the app writes, runs the API journey against the exact
+// Installed app smoke test (tauri-driver does not support macOS). Launches /Applications/ANIK.app with
+// ANIK_TEST=1, finds the sidecar through the port file the app writes, runs the API journey against the exact
 // backend that ships, captures the window at each step of the page's test tour with screencapture -l, and quits.
 // Usage: node desktop/test/smoke.mjs <outDir>
 import { execSync, spawn } from 'child_process';
@@ -9,17 +9,17 @@ import { join } from 'path';
 
 const out = process.argv[2] || 'docs/morning/v33';
 mkdirSync(out, { recursive: true });
-const APP = '/Applications/TRINETRA.app/Contents/MacOS/trinetra';
-const PORTFILE = join(homedir(), 'Library/Application Support/in.trinetra.app/port.json');
+const APP = '/Applications/ANIK.app/Contents/MacOS/anik';
+const PORTFILE = join(homedir(), 'Library/Application Support/in.anik.app/port.json');
 const results = [];
 const rec = (name, ok, detail = '', ms) => { results.push({ name, ok, detail, ms }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ms != null ? ` (${ms} ms)` : ''}${detail ? `: ${detail}` : ''}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-try { execSync('pkill -f "TRINETRA.app/Contents/MacOS/trinetra"'); } catch { /* not running */ }
-try { execSync('pkill -f "trinetra-unit"'); } catch { /* not running */ }
+try { execSync('pkill -f "ANIK.app/Contents/MacOS/anik"'); } catch { /* not running */ }
+try { execSync('pkill -f "anik-unit"'); } catch { /* not running */ }
 if (existsSync(PORTFILE)) rmSync(PORTFILE);
 const t0 = Date.now();
-const app = spawn(APP, [], { env: { ...process.env, TRINETRA_TEST: '1' }, detached: true, stdio: 'ignore' });
+const app = spawn(APP, [], { env: { ...process.env, ANIK_TEST: '1' }, detached: true, stdio: 'ignore' });
 app.unref();
 
 let info;
@@ -27,7 +27,7 @@ for (let i = 0; i < 240 && !info?.healthy; i++) { await sleep(500); try { info =
 rec('app starts its own unit server and it answers /health', !!info?.healthy, info ? `port ${info.port}` : 'no port file', Date.now() - t0);
 if (!info?.healthy) { writeFileSync(join(out, 'smoke.json'), JSON.stringify(results, null, 1)); process.exit(1); }
 const base = `http://127.0.0.1:${info.port}`;
-const H = { 'X-Trinetra-Token': info.token, 'X-Officer-Id': 'RJ-CYB-2231', 'content-type': 'application/json' };
+const H = { 'X-Anik-Token': info.token, 'X-Officer-Id': 'RJ-CYB-2231', 'content-type': 'application/json' };
 const get = async (p, h = H) => { const r = await fetch(base + p, { headers: h }); return { status: r.status, body: r.headers.get('content-type')?.includes('json') ? await r.json() : await r.text() }; };
 const post = async (p, body) => { const t = Date.now(); const r = await fetch(base + p, { method: 'POST', headers: H, body: JSON.stringify(body) }); return { status: r.status, body: await r.json(), ms: Date.now() - t }; };
 
@@ -67,7 +67,7 @@ while (Date.now() - tStart < 150000) {
   if (t.route === 'done') break;
   if (t.route && t.route !== last && shots[t.route]) {
     last = t.route;
-    try { const id = execSync(`${new URL('./winid', import.meta.url).pathname} TRINETRA`).toString().trim(); execSync(`screencapture -x -o -l ${id} ${join(out, `app-${shots[t.route]}.png`)}`); taken.push(shots[t.route]); } catch (e) { console.log('capture failed', String(e).slice(0, 120)); }
+    try { const id = execSync(`${new URL('./winid', import.meta.url).pathname} ANIK`).toString().trim(); execSync(`screencapture -x -o -l ${id} ${join(out, `app-${shots[t.route]}.png`)}`); taken.push(shots[t.route]); } catch (e) { console.log('capture failed', String(e).slice(0, 120)); }
     await post('/api/test/tour', { ack: t.i });
   }
   await sleep(500);
@@ -75,9 +75,9 @@ while (Date.now() - tStart < 150000) {
 rec('window captures of Home, Analyse, Ask, Map, Board, Security', taken.length === 6, taken.join(', '));
 
 // quit cleanly: the sidecar stops with the app
-try { execSync(`osascript -e 'quit app "TRINETRA"'`); } catch { try { process.kill(-app.pid); } catch { /* gone */ } }
+try { execSync(`osascript -e 'quit app "ANIK"'`); } catch { try { process.kill(-app.pid); } catch { /* gone */ } }
 await sleep(3000);
-let sidecarGone = true; try { execSync('pgrep -f trinetra-unit'); sidecarGone = false; } catch { /* none */ }
+let sidecarGone = true; try { execSync('pgrep -f anik-unit'); sidecarGone = false; } catch { /* none */ }
 rec('quitting the app stops its unit server', sidecarGone);
 writeFileSync(join(out, 'smoke.json'), JSON.stringify({ at: new Date().toISOString(), results }, null, 1));
 console.log(results.every((r) => r.ok) ? 'SMOKE TEST PASSED' : `SMOKE TEST: ${results.filter((r) => !r.ok).length} failed`);

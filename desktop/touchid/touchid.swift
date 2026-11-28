@@ -8,6 +8,6 @@ var err: NSError?
 guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else { exit(2) }
 let sem = DispatchSemaphore(value: 0)
 var ok = false
-ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "unlock TRINETRA") { success, _ in ok = success; sem.signal() }
+ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "unlock ANIK") { success, _ in ok = success; sem.signal() }
 sem.wait()
 exit(ok ? 0 : 1)

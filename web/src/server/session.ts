@@ -6,7 +6,7 @@ import { nowIst } from '../lib/format';
 
 export interface Ctx { officer: Officer; unitId: string; roles: Role[]; readOnlyUnit: boolean; session: SessionInfo; mfaOk: boolean; locked: boolean }
 
-const KEY = 'trinetra.session';
+const KEY = 'anik.session';
 interface Stored { sid: string; officerId: string; unitId?: string; mfa: boolean; createdAt: number; locked?: boolean; intended?: string }
 
 let current: Stored | null = null;

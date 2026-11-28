@@ -16,7 +16,7 @@ from typing import Any
 
 import polars as pl
 
-DATA = Path(os.environ.get("TRINETRA_PS03_DIR") or Path(__file__).resolve().parents[3] / "data" / "ps03")
+DATA = Path(os.environ.get("ANIK_PS03_DIR") or Path(__file__).resolve().parents[3] / "data" / "ps03")
 SUBJECTS = {"S1": "9001472836", "S2": "7340512998", "S3": "9784031562", "S4": "9667204418", "S5": "9799163240", "S6": "6377912045", "V": "9829563104"}
 
 

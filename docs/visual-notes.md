@@ -1,4 +1,4 @@
-# Visual notes for TRINETRA
+# Visual notes for ANIK
 
 Written before UI code. Sources: the five files in `refernce/`, the site storeenv.app, PDF Chapters 10 to 16, and the owner's instruction to use maroon and cream with motion.
 
@@ -113,6 +113,6 @@ The owner found the first pass too plain and asked to follow storeenv.app closel
 - Stat cards as rounded tiles; one tile per row may be maroon (needs attention) or black (main figure).
 - Black rounded code blocks with a tinted `$`, used for method lines of assistant answers.
 - Reveal motion: opacity, 6 px blur and 14 px rise over 800 ms on cubic-bezier(0.2, 0.7, 0.2, 1), staggered 60 ms. Reduce motion turns it off.
-- Sign-in: one black hero sheet with the oversized "Trinetra." wordmark and a maroon dot, the form as a white card on the right, like the storeenv command card.
+- Sign-in: one black hero sheet with the oversized "Anik." wordmark and a maroon dot, the form as a white card on the right, like the storeenv command card.
 
 Kept from the spec: two colour families only (Ink and maroon on cream), no gradient artwork (storeenv's orange gradient hero became a flat black sheet with a dot grid), text labels on every button, 13 px minimum type, 40 px minimum targets.

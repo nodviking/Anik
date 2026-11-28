@@ -1,4 +1,4 @@
-# StoreEnv patterns in TRINETRA
+# StoreEnv patterns in ANIK
 
 ## Sources
 
@@ -6,7 +6,7 @@
 - **Not captured.** Projects, Invitations, Organizations and Settings > Profile redirect to the sign-in page, so they need the owner's account to capture. The patterns for those screens below come from the owner's screenshots described in the v3.1 and v3.3 prompts.
 - **Tokens.** Read from the public stylesheet (`:root[data-theme="light"]`) and copied into `web/src/styles/tokens.css`:
 
-| StoreEnv token | Value | TRINETRA token |
+| StoreEnv token | Value | ANIK token |
 |---|---|---|
 | `--bg` | `#efefed` | `--bg` (same) |
 | `--surface` | `#fff` | `--surface` |
@@ -20,7 +20,7 @@
 
 ## Patterns
 
-| StoreEnv pattern | TRINETRA screen and component |
+| StoreEnv pattern | ANIK screen and component |
 |---|---|
 | Content area on `--bg`; white cards float with 16 to 24 px gaps | Every page (`.content` is transparent; `.panel`, `.tablewrap`, `.wcard`, `.library`, `.answer` are cards) |
 | Sidebar header: logo, product name, collapse icon | `ProductHead` in `src/shells/Shells.tsx`, on Home, Settings and Help |

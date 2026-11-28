@@ -7,14 +7,14 @@
 	}
 }
 
-trinetra.unit.local:443 {
-	tls /etc/trinetra/pki/server.crt /etc/trinetra/pki/server.key {
+anik.unit.local:443 {
+	tls /etc/anik/pki/server.crt /etc/anik/pki/server.key {
 		protocols tls1.3
 		client_auth {
 			mode require_and_verify
-			trust_pool file /etc/trinetra/pki/ca.crt
+			trust_pool file /etc/anik/pki/ca.crt
 			verifier leaf {
-				file /etc/trinetra/pki/ca.crl
+				file /etc/anik/pki/ca.crl
 			}
 		}
 	}
@@ -22,7 +22,7 @@ trinetra.unit.local:443 {
 	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
 	header Strict-Transport-Security "max-age=63072000"
 	handle /maps/* {
-		root * /srv/trinetra
+		root * /srv/anik
 		file_server
 	}
 	handle /api/* {

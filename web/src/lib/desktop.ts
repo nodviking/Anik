@@ -1,12 +1,12 @@
 // The desktop shell (Tauri) hands the page its unit server address and a per launch session token at load.
 // In the browser none of this exists and every call goes to /api on the same origin.
 type DesktopInfo = { api: string; token: string; desktop: true };
-const info = (): DesktopInfo | undefined => (typeof window !== 'undefined' ? (window as unknown as { __TRINETRA__?: DesktopInfo }).__TRINETRA__ : undefined);
+const info = (): DesktopInfo | undefined => (typeof window !== 'undefined' ? (window as unknown as { __ANIK__?: DesktopInfo }).__ANIK__ : undefined);
 export const isDesktop = () => !!info();
 /** The base URL for unit server calls: empty in the browser (same origin), the loopback address in the desktop app. */
 export const apiBase = () => info()?.api || '';
 /** Headers every unit server call carries in the desktop app. */
-export const apiHeaders = (): Record<string, string> => (info() ? { 'X-Trinetra-Token': info()!.token } : {});
+export const apiHeaders = (): Record<string, string> => (info() ? { 'X-Anik-Token': info()!.token } : {});
 
 export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke: inv } = await import('@tauri-apps/api/core');

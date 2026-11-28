@@ -23,7 +23,7 @@ const shot = async (name, full = true) => { n++; const file = `${String(n).padSt
 const esc = async () => { await page.keyboard.press('Escape'); await wait(300); };
 const login = async (id) => {
   await go('/logout?reason=you', 500); await go('/login', 600);
-  await page.fill('#oid', id); await page.fill('#pw', 'Trinetra@2026'); await page.click('button[type=submit]');
+  await page.fill('#oid', id); await page.fill('#pw', 'Anik@2026'); await page.click('button[type=submit]');
   await page.waitForURL('**/login/verify'); await wait(700);
   const code = ((await page.textContent('body')).match(/current code (\d{3}) (\d{3})/) || []).slice(1).join('');
   if (code) for (let i = 0; i < 6; i++) await page.fill(`[aria-label="Digit ${i + 1}"]`, code[i]); else await page.click('text=Use security key');
@@ -47,14 +47,14 @@ await page.goto(BASE + '/login'); await wait(1500);
 await step('A1-sign-in', async () => { await shot('A1-sign-in', false); });
 await step('A1-wrong-password', async () => { await page.fill('#oid', 'RJ-CYB-2231'); await page.fill('#pw', 'wrong-password'); await page.click('button[type=submit]'); await wait(800); await shot('A1-feature-wrong-password', false); });
 await step('A1-training-accounts', async () => { await page.click('summary'); await wait(300); await shot('A1-feature-training-accounts', false); });
-await step('A2-second-factor', async () => { await page.fill('#oid', 'RJ-CYB-2231'); await page.fill('#pw', 'Trinetra@2026'); await page.click('button[type=submit]'); await page.waitForURL('**/login/verify'); await wait(900); await shot('A2-second-factor', false); });
+await step('A2-second-factor', async () => { await page.fill('#oid', 'RJ-CYB-2231'); await page.fill('#pw', 'Anik@2026'); await page.click('button[type=submit]'); await page.waitForURL('**/login/verify'); await wait(900); await shot('A2-second-factor', false); });
 await step('A3-choose-unit', async () => {
   const code = ((await page.textContent('body')).match(/current code (\d{3}) (\d{3})/) || []).slice(1).join('');
   for (let i = 0; i < 6; i++) await page.fill(`[aria-label="Digit ${i + 1}"]`, code[i]);
   await page.waitForURL('**/login/unit'); await wait(900); await shot('A3-choose-unit', false);
   await page.click('text=Continue'); await wait(1200);
 });
-await step('A4-screen-locked', async () => { await page.keyboard.press('Control+l'); await wait(1000); await shot('A4-screen-locked', false); await page.fill('#lpw', 'Trinetra@2026'); await page.click('button[type=submit]'); await wait(1000); });
+await step('A4-screen-locked', async () => { await page.keyboard.press('Control+l'); await wait(1000); await shot('A4-screen-locked', false); await page.fill('#lpw', 'Anik@2026'); await page.click('button[type=submit]'); await wait(1000); });
 await page1('A5-access-help', '/access-help');
 
 // ---------- B: home and personal (IO) ----------

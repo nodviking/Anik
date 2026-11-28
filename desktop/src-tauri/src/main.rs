@@ -1,4 +1,4 @@
-// TRINETRA desktop shell (Tauri v2).
+// ANIK desktop shell (Tauri v2).
 //
 // On launch: choose a free loopback port and a 256 bit session token, start the frozen unit server (the sidecar,
 // shipped as a resource) bound to 127.0.0.1 with both, wait for its health endpoint, then open the window with the
@@ -42,10 +42,10 @@ fn new_token() -> String {
 fn spawn(s: &Sidecar) -> std::io::Result<Child> {
     let log = fs::OpenOptions::new().create(true).append(true).open(&s.log)?;
     Command::new(&s.bin)
-        .env("TRINETRA_PORT", s.port.to_string())
-        .env("TRINETRA_SESSION_TOKEN", &s.token)
-        .env("TRINETRA_MAPS_DIR", &s.maps)
-        .env("TRINETRA_TEST", std::env::var("TRINETRA_TEST").unwrap_or_default())
+        .env("ANIK_PORT", s.port.to_string())
+        .env("ANIK_SESSION_TOKEN", &s.token)
+        .env("ANIK_MAPS_DIR", &s.maps)
+        .env("ANIK_TEST", std::env::var("ANIK_TEST").unwrap_or_default())
         .stdout(Stdio::from(log.try_clone()?))
         .stderr(Stdio::from(log))
         .spawn()
@@ -55,7 +55,7 @@ fn spawn(s: &Sidecar) -> std::io::Result<Child> {
 fn healthy(port: u16, token: &str) -> bool {
     let Ok(mut c) = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(500)) else { return false };
     let _ = c.set_read_timeout(Some(Duration::from_secs(3)));
-    let req = format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Trinetra-Token: {token}\r\nConnection: close\r\n\r\n");
+    let req = format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Anik-Token: {token}\r\nConnection: close\r\n\r\n");
     if c.write_all(req.as_bytes()).is_err() { return false; }
     let mut buf = [0u8; 16];
     matches!(c.read(&mut buf), Ok(n) if n >= 12 && &buf[9..12] == b"200")
@@ -122,23 +122,23 @@ fn main() {
             fs::create_dir_all(&logs)?;
             let sc = Arc::new(Sidecar {
                 child: Mutex::new(None), quitting: AtomicBool::new(false), port: free_port(), token: new_token(),
-                bin: res.join("sidecar").join("trinetra-unit"), maps: res.join("maps"), log: logs.join("unit-server.log"),
+                bin: res.join("sidecar").join("anik-unit"), maps: res.join("maps"), log: logs.join("unit-server.log"),
             });
             *sc.child.lock().unwrap() = Some(spawn(&sc)?);
             let up = wait_healthy(sc.port, &sc.token, Duration::from_secs(60));
             // The port file lets the installed app smoke test find the server. The token is written only when the app
-            // was launched for testing (TRINETRA_TEST=1); a normal launch keeps it in memory.
+            // was launched for testing (ANIK_TEST=1); a normal launch keeps it in memory.
             let mut info = serde_json::json!({ "port": sc.port, "pid": std::process::id(), "healthy": up });
-            if std::env::var("TRINETRA_TEST").as_deref() == Ok("1") { info["token"] = serde_json::Value::String(sc.token.clone()); }
+            if std::env::var("ANIK_TEST").as_deref() == Ok("1") { info["token"] = serde_json::Value::String(sc.token.clone()); }
             fs::write(data.join("port.json"), info.to_string())?;
 
-            // A test launch (TRINETRA_TEST=1) also hands the page a scripted tour for the smoke test's window captures.
-            let tour = if std::env::var("TRINETRA_TEST").as_deref() == Ok("1") {
+            // A test launch (ANIK_TEST=1) also hands the page a scripted tour for the smoke test's window captures.
+            let tour = if std::env::var("ANIK_TEST").as_deref() == Ok("1") {
                 ", tour: { dwellMs: 7000, routes: ['/home', '/cases/CR-2026-0214/analysis', '/cases/CR-2026-0214/assistant/T-0001', '/cases/CR-2026-0214/analysis/location', '/cases/CR-2026-0214/boards/BD-01', '/security'] }"
             } else { "" };
-            let init = format!("window.__TRINETRA__ = Object.freeze({{ api: 'http://127.0.0.1:{}', token: '{}', desktop: true{} }});", sc.port, sc.token, tour);
+            let init = format!("window.__ANIK__ = Object.freeze({{ api: 'http://127.0.0.1:{}', token: '{}', desktop: true{} }});", sc.port, sc.token, tour);
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("TRINETRA").inner_size(1440.0, 900.0).min_inner_size(1100.0, 720.0)
+                .title("ANIK").inner_size(1440.0, 900.0).min_inner_size(1100.0, 720.0)
                 .initialization_script(&init)
                 .build()?;
 
@@ -162,7 +162,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("TRINETRA could not start")
+        .expect("ANIK could not start")
         .run(|app, ev| {
             if let RunEvent::Exit = ev {
                 let sc = app.state::<Arc<Sidecar>>();

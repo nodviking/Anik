@@ -1,6 +1,6 @@
-# TRINETRA v3.1: hierarchy, folders, widgets, real map
+# ANIK v3.1: hierarchy, folders, widgets, real map
 
-You are continuing work on TRINETRA on `main`. The v3 build (StoreEnv layout, icon rail, section panel, Analyse tools, Ask structure, board, Section 63 pack) is in place and green. The product owner reviewed it and the result is a list of problems. This prompt fixes them. Every rule from `TRINETRA_overnight_build_prompt.md` still applies: synthetic data only, no em or en dashes, no "if X then Y" copy, no AI slop, small commits, main always green, the same night loop (section 9 of that file). Read `PROGRESS.md`, `BUGS.md` and `docs/decisions.md` first.
+You are continuing work on ANIK on `main`. The v3 build (StoreEnv layout, icon rail, section panel, Analyse tools, Ask structure, board, Section 63 pack) is in place and green. The product owner reviewed it and the result is a list of problems. This prompt fixes them. Every rule from `ANIK_overnight_build_prompt.md` still applies: synthetic data only, no em or en dashes, no "if X then Y" copy, no AI slop, small commits, main always green, the same night loop (section 9 of that file). Read `PROGRESS.md`, `BUGS.md` and `docs/decisions.md` first.
 
 The single biggest complaint: **every element on every page looks equally important.** Section 1 fixes that globally. Do it first, because every later item depends on it.
 

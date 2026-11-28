@@ -1,6 +1,6 @@
 # Installed app test report, 2026-11-27
 
-The app tested is `/Applications/TRINETRA.app` 3.3.0: Apple Silicon, signed ad hoc, built with `make app`.
+The app tested is `/Applications/ANIK.app` 3.3.0: Apple Silicon, signed ad hoc, built with `make app`.
 
 **Results:** smoke test 17 of 17 passed; failure drills 6 of 6 passed; AI evaluation through the installed app 52/52 tool choices and 15/15 refusals.
 

@@ -35,7 +35,7 @@ def test_signed_out_is_refused() -> None:
 
 
 def test_device_identity_recorded_from_proxy_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("TRINETRA_REQUIRE_DEVICE", "1")
+    monkeypatch.setenv("ANIK_REQUIRE_DEVICE", "1")
     h = {"X-Officer-Id": "RJ-CYB-2231"}
     assert c.post(f"/api/cases/{CASE}/tools/top_contacts", json={"subject": "A"}, headers=h).status_code == 401
     r = c.post(f"/api/cases/{CASE}/tools/top_contacts", json={"subject": "A"}, headers={**h, "X-Client-Cert-Fingerprint": "SHA256:ab12", "X-Client-Cert-Subject": "CN=STN-JPR-DESK-04"})

@@ -12,7 +12,7 @@ import { sha256Text } from '../lib/sha256';
 import { touchId } from '../lib/desktop';
 
 // ---------- TOTP (RFC 6238), 30 second step, one step tolerance ----------
-function secretFor(o: Officer) { return new TextEncoder().encode('TRINETRA-TRAINING-' + o.id); }
+function secretFor(o: Officer) { return new TextEncoder().encode('ANIK-TRAINING-' + o.id); }
 async function hotp(key: Uint8Array, counter: number): Promise<string> {
   const k = await crypto.subtle.importKey('raw', key as unknown as ArrayBuffer, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
   const msg = new ArrayBuffer(8);

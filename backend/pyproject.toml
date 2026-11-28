@@ -1,7 +1,7 @@
 [project]
-name = "trinetra-backend"
+name = "anik-backend"
 version = "1.0.0"
-description = "TRINETRA unit server: FastAPI, Polars and DuckDB analytics, local model tool registry"
+description = "ANIK unit server: FastAPI, Polars and DuckDB analytics, local model tool registry"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi==0.115.5", "uvicorn==0.32.1", "pydantic==2.10.3", "polars==1.16.0", "duckdb==1.1.3",

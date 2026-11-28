@@ -1,6 +1,6 @@
-# How TRINETRA shows data
+# How ANIK shows data
 
-How we show data is TRINETRA's second selling point. Every chart lives in `web/src/viz/` and follows the same rules.
+How we show data is ANIK's second selling point. Every chart lives in `web/src/viz/` and follows the same rules.
 
 ## Rules
 

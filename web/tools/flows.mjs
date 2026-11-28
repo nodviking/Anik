@@ -17,7 +17,7 @@ const body = () => page.textContent('body');
 const login = async (id) => {
   await go('/logout?reason=you');
   await go('/login');
-  await page.fill('#oid', id); await page.fill('#pw', 'Trinetra@2026'); await page.click('button[type=submit]');
+  await page.fill('#oid', id); await page.fill('#pw', 'Anik@2026'); await page.click('button[type=submit]');
   await page.waitForURL('**/login/verify'); await page.waitForTimeout(700);
   const code = ((await body()).match(/current code (\d{3}) (\d{3})/) || []).slice(1).join('');
   if (code) for (let i = 0; i < 6; i++) await page.fill(`[aria-label="Digit ${i + 1}"]`, code[i]);

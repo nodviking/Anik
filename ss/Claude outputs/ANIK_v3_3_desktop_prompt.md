@@ -1,4 +1,4 @@
-# TRINETRA v3.3: StoreEnv polish, data storytelling, Ask charts, desktop app
+# ANIK v3.3: StoreEnv polish, data storytelling, Ask charts, desktop app
 
 Continue on `main`. v3.1 and v3.2 are in. The product owner reviewed the running app and said: the UI is good but still reads as **plain white**, there is **no visual hierarchy** (Analyse worst of all), the **board zoom and panning are broken**, there is still **no real Home**, the **map has no streets**, and the two selling points are not yet obvious. Those two selling points decide every trade off in this pass:
 
@@ -13,19 +13,19 @@ All earlier rules still apply: synthetic data only (the PS03 case CR-2026-0214),
 
 ### 1.1 Why it reads plain white now
 
-The content area is one huge white block. In StoreEnv the **content area is the grey page itself**, and white appears only as floating rounded cards on that grey (the Library card, the folder cards, the bell button, the Grid/List pill). White on grey with generous gaps is what gives StoreEnv its depth. TRINETRA has white on white.
+The content area is one huge white block. In StoreEnv the **content area is the grey page itself**, and white appears only as floating rounded cards on that grey (the Library card, the folder cards, the bell button, the Grid/List pill). White on grey with generous gaps is what gives StoreEnv its depth. ANIK has white on white.
 
 ### 1.2 Get the real reference
 
 * StoreEnv is Tushar's own product (storeenv.app). Open it in a browser on this machine and capture reference screenshots of at least: Projects (grid and list), a project with environments, Invitations, Organizations, Settings > Profile, the search or jump to palette, an empty state, a dialog, a toast, and the collapsed sidebar. Save them in `docs/reference/storeenv/`. Ask Tushar for read access to the StoreEnv source for exact tokens, and copy values from it rather than guessing.
-* Write `docs/reference/storeenv/mapping.md`: one row per StoreEnv pattern and the TRINETRA screen that uses it.
+* Write `docs/reference/storeenv/mapping.md`: one row per StoreEnv pattern and the ANIK screen that uses it.
 
 ### 1.3 Patterns to copy exactly
 
-| StoreEnv pattern | TRINETRA use |
+| StoreEnv pattern | ANIK use |
 |---|---|
 | Content area transparent on `--bg` grey; white cards float with 16 to 24 px gaps | Every page. Remove the big white content block |
-| Sidebar header: logo plus product name, collapse icon on the right | Section panel header shows the TRINETRA eye logo plus "Trinetra" on non case pages |
+| Sidebar header: logo plus product name, collapse icon on the right | Section panel header shows the ANIK eye logo plus "Anik" on non case pages |
 | Search field in the sidebar with a `⌘K` key hint inside it | Replaces the rail search icon as the primary search entry; the rail icon stays as a shortcut |
 | Active item: black pill, white label, accent icon | Unchanged |
 | Primary action: **filled accent pill** ("New project") at the top right of the page header, aligned with the title block | "New case", "Ask", "Add files", "Resolve", "Build pack" |
@@ -165,7 +165,7 @@ The owner still sees no Home. Make it unmissable:
 
 ## 7. Desktop app with Tauri
 
-Wrap TRINETRA as an installable desktop app and install it on this Mac.
+Wrap ANIK as an installable desktop app and install it on this Mac.
 
 ### 7.1 Architecture
 
@@ -174,7 +174,7 @@ Wrap TRINETRA as an installable desktop app and install it on this Mac.
 * **Local only by default:** the sidecar binds to `127.0.0.1` on a random free port chosen at launch. The shell generates a random 256 bit session token per launch and passes it to both sides; the backend rejects any request without it. No other process on the machine can drive the API.
 * **Unit server mode:** a setting to connect to a unit server instead of the local sidecar, using mutual TLS with the device client certificate stored in the macOS Keychain. The existing mTLS config and tests apply.
 * **Ollama:** not bundled. On launch the app checks `127.0.0.1:11434` for `qwen3:8b` and `nomic-embed-text`. Missing or stopped shows a calm setup card with the exact command and a "Check again" button; Ask runs in the labelled rule fallback meanwhile. Warm the model on launch.
-* **Data:** case data, Parquet, the database and originals live in the app data directory (`~/Library/Application Support/in.trinetra.app/`). The PS03 dataset is imported on first run through the real pipeline. Originals remain write once: files are set read only and their hashes recorded.
+* **Data:** case data, Parquet, the database and originals live in the app data directory (`~/Library/Application Support/in.anik.app/`). The PS03 dataset is imported on first run through the real pipeline. Originals remain write once: files are set read only and their hashes recorded.
 * **Map tiles** bundled as a resource.
 
 ### 7.2 Desktop security (feeds USP one)
@@ -188,15 +188,15 @@ Wrap TRINETRA as an installable desktop app and install it on this Mac.
 ### 7.3 Build and install
 
 * `make app` builds an Apple Silicon (`aarch64-apple-darwin`) `.app` and `.dmg`, signed ad hoc for local use. Document Developer ID signing and notarisation in `docs/desktop.md` for later.
-* Install it: copy `TRINETRA.app` into `/Applications`, clear the quarantine attribute for the local build, launch it, and confirm the sidecar, the model check and the first run import succeed.
-* App icon: the TRINETRA eye mark drawn as a clean vector on a black rounded square, matching the rail logo. No gradients.
+* Install it: copy `ANIK.app` into `/Applications`, clear the quarantine attribute for the local build, launch it, and confirm the sidecar, the model check and the first run import succeed.
+* App icon: the ANIK eye mark drawn as a clean vector on a black rounded square, matching the rail logo. No gradients.
 
 ### 7.4 Testing the installed app
 
 `tauri-driver` WebDriver does not support macOS, so test in three layers:
 
 1. **Frontend and backend together:** the full Playwright suite runs against the release frontend build talking to the **frozen sidecar binary** (the exact backend that ships), not the dev server.
-2. **Installed app smoke test:** a script launches `/Applications/TRINETRA.app`, waits for the sidecar health endpoint (found through the port file the app writes), runs the API level journey (import, the seven questions through the model, exports, Section 63 pack, audit verification), takes window screenshots with `screencapture -l` of Home, Analyse, Ask with a chart, Map, Board and Security, and quits the app cleanly.
+2. **Installed app smoke test:** a script launches `/Applications/ANIK.app`, waits for the sidecar health endpoint (found through the port file the app writes), runs the API level journey (import, the seven questions through the model, exports, Section 63 pack, audit verification), takes window screenshots with `screencapture -l` of Home, Analyse, Ask with a chart, Map, Board and Security, and quits the app cleanly.
 3. **Failure drills:** Ollama stopped (Ask shows fallback and recovers when it returns), sidecar killed (the app restarts it and shows a short notice), Wi-Fi off (everything works, map included), app relaunch (data and layouts persist), tampered original (Section 63 blocks, Security shows the alert).
 
 Record results in `docs/morning/v33/TEST_REPORT.md` with pass or fail per item and timings.
@@ -262,4 +262,4 @@ Security is strong but invisible. Add a **Security** page (rail bottom, shield i
 * The map shows real streets offline.
 * Home opens after sign in; Security page shows all controls passing.
 * Board zooms from 10 to 400 percent and panning never scrolls the page.
-* `TRINETRA.app` is installed in `/Applications`, launches its own backend, uses the local model, works with Wi-Fi off, and passes the installed app smoke test and failure drills.
+* `ANIK.app` is installed in `/Applications`, launches its own backend, uses the local model, works with Wi-Fi off, and passes the installed app smoke test and failure drills.

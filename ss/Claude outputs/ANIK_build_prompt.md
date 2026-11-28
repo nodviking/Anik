@@ -1,6 +1,6 @@
-# TRINETRA: full build prompt
+# ANIK: full build prompt
 
-You are a senior product engineer and product designer. Build **TRINETRA**, a CDR and IPDR investigation workspace for cyber police officers, as a working web application. The attached specification PDF, `TRINETRA_Product_IA_UX_Architecture_Spec.pdf`, is the single source of truth. This prompt restates it in build order. Where this prompt and the PDF differ, the PDF wins. Build every one of the 101 routes listed in Part 7 of this prompt. Do not skip, merge or rename routes.
+You are a senior product engineer and product designer. Build **ANIK**, a CDR and IPDR investigation workspace for cyber police officers, as a working web application. The attached specification PDF, `ANIK_Product_IA_UX_Architecture_Spec.pdf`, is the single source of truth. This prompt restates it in build order. Where this prompt and the PDF differ, the PDF wins. Build every one of the 101 routes listed in Part 7 of this prompt. Do not skip, merge or rename routes.
 
 Read this whole prompt and the whole PDF before writing any code.
 
@@ -8,7 +8,7 @@ Read this whole prompt and the whole PDF before writing any code.
 
 ## 1. Product in one paragraph
 
-TRINETRA runs on a unit or state police server, with no internet dependency. A **case** holds everything for one investigation: legal authority and scope, members, evidence files exactly as received (hashed, read-only), normalised records, standard analyses, conversations with an AI assistant, link analysis boards, findings verified by a second officer, reports, requisitions and an append-only audit trail. The software does the mechanical work (cleaning, joining, counting, mapping) and shows facts with their sources. The officer makes every judgement. Nothing in the product names a culprit or ranks people by guilt.
+ANIK runs on a unit or state police server, with no internet dependency. A **case** holds everything for one investigation: legal authority and scope, members, evidence files exactly as received (hashed, read-only), normalised records, standard analyses, conversations with an AI assistant, link analysis boards, findings verified by a second officer, reports, requisitions and an append-only audit trail. The software does the mechanical work (cleaning, joining, counting, mapping) and shows facts with their sources. The officer makes every judgement. Nothing in the product names a culprit or ranks people by guilt.
 
 **Users.** Officers aged 30 to 50, experienced investigators, moderate software confidence. They work on 21 to 24 inch station desktops (1920 by 1080), some 1366 by 768 laptops, Chrome or Edge on Windows, often on shared computers, with frequent interruptions. They print a lot. They use Hindi and English.
 
@@ -31,7 +31,7 @@ TRINETRA runs on a unit or state police server, with no internet dependency. A *
 ## 3. Visual direction
 
 ### 3.1 Reference images
-The reference images sit in the references folder inside the TRINETRA project directory (for example `TRINETRA/references/`). Before writing any UI code:
+The reference images sit in the references folder inside the ANIK project directory (for example `ANIK/references/`). Before writing any UI code:
 
 1. Open every image in that folder.
 2. For each image, write down in a scratch file (`docs/visual-notes.md`) what to take from it: grid, margins, type scale, use of rules and whitespace, how lists and tables are laid out, how headings are cropped and sized, how imagery is framed.
@@ -381,7 +381,7 @@ Each entry below gives the path, type, access, the shell and example URL, purpos
 #### B1  Dashboard
 - Path: `/dashboard` (static)
 - Access: Every signed-in user
-- Reached from: After sign-in; TRINETRA logo; G then D.
+- Reached from: After sign-in; ANIK logo; G then D.
 - Layout: global shell (top bar + global left nav); active nav item: Dashboard; example URL `/dashboard`
 - Purpose: Give each officer one calm starting page that answers three questions: what needs me today, what changed in my cases since I last looked, and where do I continue. It is a work queue, not a statistics wall.
 - Screen elements, in order:

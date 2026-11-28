@@ -1,6 +1,6 @@
 # Offline basemap
 
-TRINETRA's maps use a Protomaps basemap in one PMTiles file, served by the unit server. The running server never fetches tiles, fonts or sprites from the internet.
+ANIK's maps use a Protomaps basemap in one PMTiles file, served by the unit server. The running server never fetches tiles, fonts or sprites from the internet.
 
 ## One-time setup (on a machine with internet)
 
@@ -15,7 +15,7 @@ make maps                         # or: PROTOMAPS_BUILD=20261101 make maps
 3. Fetches the Noto Sans glyphs used for labels from `protomaps/basemaps-assets`.
 4. Copies the archive and the fonts to `web/public/maps/` for development. That folder is git-ignored.
 
-On the unit server, place the same files in `/srv/trinetra/maps/`. The Caddy proxy serves them at `/maps/` and supports range requests.
+On the unit server, place the same files in `/srv/anik/maps/`. The Caddy proxy serves them at `/maps/` and supports range requests.
 
 ## What the app does
 

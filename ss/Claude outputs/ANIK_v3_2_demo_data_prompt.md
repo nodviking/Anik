@@ -1,10 +1,10 @@
-# TRINETRA v3.2: switch to the official PS03 demo dataset
+# ANIK v3.2: switch to the official PS03 demo dataset
 
-You are continuing work on TRINETRA on `main`. Until now the product ran on our own invented training case (CR-2026-0142, "Online investment fraud, Jaipur", with an invented IPDR). The organisers have now given the official demo dataset. **That dataset becomes the only demo case.** Every importer, analysis, widget, suggested question, board default and test must work on it, in its real operator formats.
+You are continuing work on ANIK on `main`. Until now the product ran on our own invented training case (CR-2026-0142, "Online investment fraud, Jaipur", with an invented IPDR). The organisers have now given the official demo dataset. **That dataset becomes the only demo case.** Every importer, analysis, widget, suggested question, board default and test must work on it, in its real operator formats.
 
-All earlier rules still apply: synthetic data only, no em or en dashes, no "if X then Y" copy, no AI slop, small commits, main always green, the night loop. Run this after (or interleaved with) `TRINETRA_v3_1_fix_prompt.md`; where they touch the same screen, this file decides the data and v3.1 decides the look.
+All earlier rules still apply: synthetic data only, no em or en dashes, no "if X then Y" copy, no AI slop, small commits, main always green, the night loop. Run this after (or interleaved with) `ANIK_v3_1_fix_prompt.md`; where they touch the same screen, this file decides the data and v3.1 decides the look.
 
-The dataset lives at `PS03_demo_data/` (copy it into the repo at `data/ps03/`, read only, and never edit it). A reference parser and the facts below were produced by an independent script, `tools/ps03_oracle.py` (provided with this prompt). Use it as a test oracle: TRINETRA's results must match it.
+The dataset lives at `PS03_demo_data/` (copy it into the repo at `data/ps03/`, read only, and never edit it). A reference parser and the facts below were produced by an independent script, `tools/ps03_oracle.py` (provided with this prompt). Use it as a test oracle: ANIK's results must match it.
 
 ---
 
@@ -246,7 +246,7 @@ Use the SHA-256 values in `MANIFEST.csv` as the "hash at receipt" for each file.
 ## 5. Seed, fixtures and tests
 
 * `data/ps03/` holds the dataset untouched. `seed/ps03.ts` (or Python) creates the case, uploads every file through the real pipeline (no shortcut inserts), records authority `REQ/CYB-AJM/2026/214` and provenance "Organisers' demo dataset, 27-11-2026".
-* `tools/ps03_oracle.py` (provided) parses the data independently with pandas and prints the facts. Add `pytest tests/test_ps03_facts.py` that runs TRINETRA's analysis API and compares every number in section 3 with the oracle.
+* `tools/ps03_oracle.py` (provided) parses the data independently with pandas and prints the facts. Add `pytest tests/test_ps03_facts.py` that runs ANIK's analysis API and compares every number in section 3 with the oracle.
 * Importer tests: one per file, asserting row count equals `MANIFEST.csv`, no parse errors, request type detected, banner metadata captured.
 * Playwright demo journey: import all files, open Data quality, ask the five IO questions, open Tower dumps, replay S1 and 8107354926, open the board, build the Section 63 pack. Screenshots to `docs/morning/ps03/`.
 

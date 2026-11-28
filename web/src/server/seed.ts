@@ -254,7 +254,7 @@ export async function seed() {
   db.checks.push({ id: 'RC-1175', caseId: 'CR-2026-0098', by: CH, at: ist(2026, 10, 30, 11), name: 'Karan Mehra', number: '', reason: 'Name on SIM swap application form.', matches: [{ personId: 'P-504', fields: ['name (exact)'], strength: 'Weak' }], outcome: 'Open', decisions: [] });
 
   // Certificate draft
-  db.certificates.push({ fileId: fb.id, version: 1, savedAt: ist(2026, 11, 21, 16), savedBy: RV, fields: { device: 'Unit server TRN-JPR-01, Ubuntu 22.04, TRINETRA 1.0', process: 'Received by official email from the Operator Y nodal officer; downloaded on station computer STN-JPR-DESK-04; uploaded to TRINETRA where SHA-256 was computed in the browser and on the server.', responsible: '', operatorCert: '' } });
+  db.certificates.push({ fileId: fb.id, version: 1, savedAt: ist(2026, 11, 21, 16), savedBy: RV, fields: { device: 'Unit server TRN-JPR-01, Ubuntu 22.04, ANIK 1.0', process: 'Received by official email from the Operator Y nodal officer; downloaded on station computer STN-JPR-DESK-04; uploaded to ANIK where SHA-256 was computed in the browser and on the server.', responsible: '', operatorCert: '' } });
 
   // Other notifications for officers
   notify({ to: RV, category: 'Data', caseId: K, text: 'suspectB_operatorY.xlsx is ready. 347 rows, 13 issues to review.', href: `/cases/${K}/evidence/${fb.id}/quality`, action: 'Open quality report', detail: 'Format Operator Y CDR v2.', at: ist(2026, 11, 13, 10, 46), read: true });

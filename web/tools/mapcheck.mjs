@@ -10,7 +10,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${page.url()
 page.on('pageerror', (e) => errors.push(`[${page.url()}] PAGEERROR ${e.message}`));
 await page.goto(base + '/login');
 await page.fill('#oid', officer);
-await page.fill('#pw', 'Trinetra@2026');
+await page.fill('#pw', 'Anik@2026');
 await page.click('button[type=submit]');
 await page.waitForURL('**/login/verify');
 await page.waitForTimeout(800);
@@ -25,9 +25,9 @@ await go('/cases/CR-2026-0214/analysis/location');
 const r = await page.evaluate(() => {
   return { banner: document.querySelector('.map-banner')?.textContent || '', canvas: !!document.querySelector('canvas.maplibregl-canvas'), places: [...document.querySelectorAll('.place-mk')].map((x) => x.getAttribute('aria-label')) };
 });
-const layers = await page.evaluate(() => window.__trinetraMap?.getStyle().layers.map((l) => l.id) || []);
-const feats = await page.evaluate(() => { const m = window.__trinetraMap; if (!m) return {}; const n = (id) => (m.getLayer(id) ? m.queryRenderedFeatures({ layers: [id] }).length : -1); return { roads: n('roads-major') + n('roads-highway'), labels: n('localities'), wedges: n('wedges-fill') }; });
-const sector = await page.evaluate(() => { const m = window.__trinetraMap; const src = m?.getSource('wedges'); const fc = src?._data; const f = fc?.features?.[0]; if (!f) return null; const ring = f.geometry.coordinates[0]; let A = 0, cx = 0, cy = 0; for (let i = 0; i < ring.length - 1; i++) { const [x0, y0] = ring[i], [x1, y1] = ring[i + 1]; const k = x0 * y1 - x1 * y0; A += k; cx += (x0 + x1) * k; cy += (y0 + y1) * k; } const c = [cx / (3 * A), cy / (3 * A)]; return { cell: f.properties.cell, centroid: c, apex: ring[0] }; });
+const layers = await page.evaluate(() => window.__anikMap?.getStyle().layers.map((l) => l.id) || []);
+const feats = await page.evaluate(() => { const m = window.__anikMap; if (!m) return {}; const n = (id) => (m.getLayer(id) ? m.queryRenderedFeatures({ layers: [id] }).length : -1); return { roads: n('roads-major') + n('roads-highway'), labels: n('localities'), wedges: n('wedges-fill') }; });
+const sector = await page.evaluate(() => { const m = window.__anikMap; const src = m?.getSource('wedges'); const fc = src?._data; const f = fc?.features?.[0]; if (!f) return null; const ring = f.geometry.coordinates[0]; let A = 0, cx = 0, cy = 0; for (let i = 0; i < ring.length - 1; i++) { const [x0, y0] = ring[i], [x1, y1] = ring[i + 1]; const k = x0 * y1 - x1 * y0; A += k; cx += (x0 + x1) * k; cy += (y0 + y1) * k; } const c = [cx / (3 * A), cy / (3 * A)]; return { cell: f.properties.cell, centroid: c, apex: ring[0] }; });
 let ok = r.canvas;
 if (r.banner) { console.log('basemap: not installed; banner shown:', r.banner.trim()); if (layers.some((l) => /roads|water|area|boundary/.test(l))) { console.log('FAIL generated base layers present', layers); ok = false; } }
 else { console.log('basemap layers', layers.length, 'rendered roads', feats.roads, 'labels', feats.labels); if (!(feats.roads > 0)) { console.log('FAIL no rendered roads'); ok = false; } }

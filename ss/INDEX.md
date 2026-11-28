@@ -1,4 +1,4 @@
-# TRINETRA screenshots
+# ANIK screenshots
 
 164 screenshots of every route (A1 to Q5) and the main features, taken on the training server with synthetic data. Viewport 1440 by 900; full-page captures where the page is longer.
 

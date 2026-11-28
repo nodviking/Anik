@@ -1,6 +1,6 @@
-# TRINETRA
+# ANIK
 
-CDR and IPDR investigation workspace for cyber police officers. Built from `docs/TRINETRA_Product_IA_UX_Architecture_Spec.pdf`. All data is synthetic.
+CDR and IPDR investigation workspace for cyber police officers. Built from `docs/ANIK_Product_IA_UX_Architecture_Spec.pdf`. All data is synthetic.
 
 ## Run it
 
@@ -25,7 +25,7 @@ docker compose up --build    # http://localhost:8080
 
 ### Training accounts
 
-Password for every account: `Trinetra@2026`. The second-factor step shows the current training code.
+Password for every account: `Anik@2026`. The second-factor step shows the current training code.
 
 | Officer ID | Person | Role |
 |---|---|---|

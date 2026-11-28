@@ -11,7 +11,7 @@ const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${page.url().replace('http://localhost:5173', '')}] ${m.text().slice(0, 200)}`); });
 page.on('pageerror', (e) => errors.push(`[${page.url().replace('http://localhost:5173', '')}] PAGEERROR ${e.message.slice(0, 200)}`));
 await page.goto('http://localhost:5173/login');
-await page.fill('#oid', officer); await page.fill('#pw', 'Trinetra@2026'); await page.click('button[type=submit]');
+await page.fill('#oid', officer); await page.fill('#pw', 'Anik@2026'); await page.click('button[type=submit]');
 await page.waitForURL('**/login/verify'); await page.waitForTimeout(700);
 const code = ((await page.textContent('body')).match(/current code (\d{3}) (\d{3})/) || []).slice(1).join('');
 if (code) for (let i = 0; i < 6; i++) await page.fill(`[aria-label="Digit ${i + 1}"]`, code[i]); else await page.click('text=Use security key').catch(() => {});

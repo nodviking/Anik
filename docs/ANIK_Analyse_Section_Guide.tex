@@ -1,0 +1,620 @@
+\documentclass[11pt,a4paper]{article}
+
+% ------------------------------------------------------------------ Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper, left=0.8in, right=0.8in, top=0.85in, bottom=0.85in, headheight=14pt]{geometry}
+\usepackage{xcolor}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[breakable, skins]{tcolorbox}
+\usepackage{hyperref}
+
+% ------------------------------------------------------------------ StoreEnv / ANIK Palette
+\definecolor{AnikBg}{HTML}{EFEFED}
+\definecolor{AnikSurface}{HTML}{F4F4F3}
+\definecolor{AnikInk}{HTML}{0A0A0A}
+\definecolor{AnikInk2}{HTML}{3A3A3A}
+\definecolor{AnikMuted}{HTML}{66665F}
+\definecolor{AnikAccent}{HTML}{FF5A1F}
+\definecolor{AnikAccentInk}{HTML}{DB3500}
+\definecolor{AnikAccentSoft}{HTML}{FFE8E0}
+\definecolor{AnikBorder}{HTML}{D6D6D2}
+\definecolor{AnikWarn}{HTML}{B7791F}
+\definecolor{AnikWarnSoft}{HTML}{FBF1DE}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=AnikAccentInk,
+  urlcolor=AnikAccentInk,
+  citecolor=AnikAccentInk,
+  pdftitle={ANIK: Comprehensive Technical Specification of the Analyse Section},
+  pdfauthor={ANIK Engineering and Investigative Architecture}
+}
+
+% ------------------------------------------------------------------ Typography & Headings
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\setlist[itemize]{topsep=3pt, itemsep=2pt, parsep=0pt, leftmargin=1.4em}
+\setlist[enumerate]{topsep=3pt, itemsep=2pt, parsep=0pt, leftmargin=1.6em}
+
+\titleformat{\section}
+  {\Large\bfseries\color{AnikInk}}
+  {\textcolor{AnikAccentInk}{\thesection.}}{0.6em}{}
+  [\vspace{2pt}{\color{AnikBorder}\titlerule[0.8pt]}]
+
+\titleformat{\subsection}
+  {\large\bfseries\color{AnikInk2}}
+  {\thesubsection}{0.6em}{}
+
+\titleformat{\subsubsection}
+  {\normalsize\bfseries\color{AnikAccentInk}}
+  {\thesubsubsection}{0.6em}{}
+
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{7pt}{2pt}
+
+% ------------------------------------------------------------------ Header & Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{AnikMuted}\textbf{ANIK} \textbar{} Analyse Section Technical Reference}
+\fancyhead[R]{\small\color{AnikMuted}Routes \texttt{F1}--\texttt{F19}, \texttt{D8}}
+\fancyfoot[L]{\small\color{AnikMuted}Evidence-First CDR/IPDR Investigation Workspace}
+\fancyfoot[R]{\small\color{AnikMuted}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% ------------------------------------------------------------------ Callout Boxes
+\newtcolorbox{rulebox}[1][]{
+  enhanced, breakable,
+  colback=AnikSurface, colframe=AnikBorder,
+  coltitle=AnikInk, fonttitle=\bfseries\small,
+  boxrule=0.6pt, arc=4pt, left=8pt, right=8pt, top=6pt, bottom=6pt,
+  title={#1}
+}
+
+\newtcolorbox{formulabox}[1][]{
+  enhanced, breakable,
+  colback=AnikAccentSoft!45, colframe=AnikAccentInk!60,
+  coltitle=AnikAccentInk, fonttitle=\bfseries\small,
+  boxrule=0.6pt, arc=4pt, left=8pt, right=8pt, top=6pt, bottom=6pt,
+  title={#1}
+}
+
+\newtcolorbox{caveatbox}[1][]{
+  enhanced, breakable,
+  colback=AnikWarnSoft!70, colframe=AnikWarn!80,
+  coltitle=AnikInk, fonttitle=\bfseries\small,
+  boxrule=0.6pt, arc=4pt, left=8pt, right=8pt, top=6pt, bottom=6pt,
+  title={#1}
+}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\route}[1]{\colorbox{AnikSurface}{\texttt{\small #1}}}
+
+\begin{document}
+
+% ------------------------------------------------------------------ Title Block
+\begin{tcolorbox}[
+  enhanced, colback=AnikInk, colframe=AnikInk,
+  arc=6pt, left=16pt, right=16pt, top=16pt, bottom=16pt
+]
+  {\color{AnikAccent}\small\bfseries\MakeUppercase{ANIK Architecture \& Feature Specification}}\\[6pt]
+  {\color{white}\huge\bfseries The Analyse Section: Complete Guide to Analytic Engines, Visualisations, and Forensic Workflows}\\[8pt]
+  {\color{AnikBg}\normalsize Comprehensive specification of routes \texttt{F1}--\texttt{F19} and \texttt{D8}, underlying TypeScript and Python/Polars/DuckDB algorithms, deterministic visualisation contracts, role-based access controls, URL query schemas, and evidentiary provenance.}
+\end{tcolorbox}
+
+\vspace{4pt}
+\begin{tabularx}{\textwidth}{@{}l X l X@{}}
+  \toprule
+  \textbf{Workspace Scope} & \code{/cases/:caseId/analysis/*}, \code{/network}, \code{/quality} & \textbf{Reference Case} & \code{CR-2026-0214} (PS03 Extortion) \\
+  \textbf{Permitted Roles} & \code{IO}, \code{AN}, \code{SV}, \code{RV} (Auditors denied) & \textbf{Core Engines} & In-Page TS + FastAPI / Polars / DuckDB \\
+  \textbf{Design Language} & StoreEnv (\code{--bg}, \code{--surface}, \code{--accent}) & \textbf{Output Contract} & Non-conclusive leads with row citations \\
+  \bottomrule
+\end{tabularx}
+
+\vspace{4pt}
+\tableofcontents
+\vspace{6pt}
+
+% ================================================================== SECTION 1
+\section{Architectural Overview \& Design Principles}
+
+The \textbf{Analyse} section of \textbf{ANIK} is the primary analytical workspace used by Cyber Police Investigating Officers (\code{IO}), Analysts (\code{AN}), Supervisors (\code{SV}), and Legal Reviewers (\code{RV}) to interrogate Call Detail Records (CDRs), Internet Protocol Detail Records (IPDRs), IMEI-wise CDRs, and multi-operator Cell Tower Dumps. Across the application navigation shell (\code{CasePanel} in \code{web/src/shells/Shells.tsx}), the \textit{Investigate} group exposes four core destinations: \textit{Ask} (\code{/assistant}), \textit{Analyse} (\code{/analysis}), \textit{Map} (\code{/analysis/location}), and \textit{Board} (\code{/boards}). Within \textit{Analyse}, twenty distinct routes (\code{F1}--\code{F19} plus case-wide \code{D8}) transform normalised telecommunications evidence into verifiable, citation-backed investigative leads.
+
+\subsection{Evidentiary Philosophy: Leads to Check, Never Conclusions}
+Every module in the Analyse section adheres to strict evidentiary and linguistic constraints enforced across both the UI copy gate (\code{tools/lint-copy.mjs} and \code{scripts/copy\_lint.py}) and the backend analytics layer:
+\begin{itemize}
+  \item \textbf{Non-conclusive phrasing:} Analytical outputs never assert guilt, criminal intent, or physical identity. Co-location warns that \textit{``Same tower does not mean same place''}; Dark Calls labels matches as \textit{``Possible internet calls: content and app unknown''}; Silent Handover labels transitions as \textit{``handover pattern to check''} rather than \textit{``same person''}.
+  \item \textbf{Row-level provenance:} Every computed metric, chart mark, table row, and lead card carries structured \code{Citation} references (\code{\{fileId, row, recordId\}}). Selecting any citation opens the global \code{EvidenceProvider} slide-over drawer (\code{web/src/components/evidence.tsx}), displaying up to 300 resolved rows with the exact raw line as received from the telecom operator (\code{row\_text}), source file name, clickable preview deep link (\code{/evidence/:fileId/preview?row=N}), and SHA-256 receipt hash.
+  \item \textbf{Read-only integrity \& dataset versioning:} Analyses operate exclusively on active, non-superseded, non-excluded, non-damaged files (\code{activeFiles(caseId)}) and filter out unusable rows unless explicitly inspected in Data Quality (\code{D8}). Whenever files are excluded, superseded, or quality-corrected, \code{case.datasetVersion} increments and previously verified findings citing altered files automatically revert to \code{Unverified} with \code{needsReverify = true}.
+\end{itemize}
+
+\subsection{Role-Based Access Control (RBAC) \& Audit Trail}
+Access to every route and API endpoint in Analyse is governed at two independent layers: client routing (\code{web/src/routeTable.ts}) and server-side enforcement (\code{reader()} in \code{api4.ts}, \code{runLog()} in \code{api2.ts}, and \code{allowed()} in \code{backend/app/auth/permissions.py}):
+\begin{itemize}
+  \item \textbf{Read access (\code{IO}, \code{AN}, \code{SV}, \code{RV}):} Investigating Officers, Analysts, Supervisors, and Legal Reviewers assigned to the case (or unit Supervisors in read-only mode) can run and inspect all Analyse tools. Auditors (\code{AU}) and Administrators (\code{AD}) are blocked with HTTP \code{403} from record-level analyses.
+  \item \textbf{Mutation access (\code{IO}, \code{AN}, and \code{SV} where permitted):} Pinning cards to boards, saving unverified finding drafts, dismissing patterns or leads with reasons, confirming/dismissing co-travel alerts, and tuning case thresholds require edit-mode access for \code{IO} or \code{AN} (plus \code{SV} for alert actions).
+  \item \textbf{Immutable hash-chained audit logging:} Every view, tool execution, threshold change, export, alert decision, and bystander unmasking writes a record into the SHA-256 hash-chained audit log ($h_n = \text{SHA-256}(h_{n-1} \parallel \text{event}_n)$) tagged with the exact route code (e.g., \code{F1}, \code{F12}, \code{F19}).
+\end{itemize}
+
+\subsection{Shared Frame, Navigation Chrome \& Action Bar}
+All tool sub-pages under Analyse are wrapped in \code{AnalyseFrame} (\code{web/src/components/AnalyseFrame.tsx}), providing uniform navigation and export ergonomics:
+\begin{enumerate}
+  \item \textbf{Quick return \& keyboard shortcuts:} An \textit{All tools} backlink returns to \code{F1}, bound globally to \code{Backspace} and \code{Alt+ArrowLeft} (ignored when focus rests inside \code{input}, \code{textarea}, \code{select}, or \code{contenteditable} elements).
+  \item \textbf{Tool switcher \& breadcrumb:} A header dropdown allows single-click jumping across all 18 registered tools in \code{TOOLS}, paired with a live breadcrumb (\textit{Analyse / [Tool Label]}).
+  \item \textbf{Standard \code{ResultActions} bar:} Every analytical finding exposes three uniform actions:
+    \begin{itemize}
+      \item \textbf{Pin to board:} Opens \code{PinButton} dialog to pin a structured \code{BoardCard} (preserving citations) to an existing board or a newly created \textit{``Pinned items''} board.
+      \item \textbf{Save finding draft:} Available to \code{IO}/\code{AN} when at least one citation exists; creates an \code{Unverified} finding linked back to the originating route URL and query parameters (\code{origin: \{kind: 'analysis', ref, label\}}), capped at 300 citations per draft.
+      \item \textbf{Ask about this:} Opens the Ask assistant (\code{G1}) pre-populated with a context-aware investigative question derived from the active result.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Dual-Engine Computation \& Unit Server Verification}
+ANIK computes analytics in two mirrored implementations: an in-page TypeScript module (\code{analytics.ts}, \code{analytics2.ts}, \code{analytics3.ts}) and a Python FastAPI unit server backed by \textbf{Polars} and \textbf{DuckDB} (\code{backend/app/analytics/}). On critical forensic views—specifically \textbf{Tower Dumps} (\code{F19}), \textbf{Handset and SIM Changes} (\code{F7}), and \textbf{Data Quality} (\code{D8})—the \code{UnitCheck} component independently queries the FastAPI unit server, compares its figures against the in-page result, verifies every operator file's row count and SHA-256 digest against \code{MANIFEST.csv}, and displays a status badge (\textit{Same figures} vs \textit{Figures differ}) along with execution latency in milliseconds. When the unit server is unreachable, \code{UnitCheck} fails gracefully and states that displayed figures originate from the in-page server.
+
+% ================================================================== SECTION 2
+\section{Analyse Home (\texttt{F1}) \& Three-Tier Visual Hierarchy}
+
+Route \route{F1} (\code{/cases/:caseId/analysis}, implemented in \code{F1-analysis-home.tsx}) serves as the command deck for an investigation. Rather than presenting a flat grid of equal-weight widgets, \code{F1} enforces a strict three-tier visual hierarchy compliant with ANIK's StoreEnv surface system (\code{--bg} warm grey canvas, \code{--surface} floating rounded white cards, \code{--surface-2} inset inputs, and a single \code{--accent} orange highlight reserved for the strongest investigative signal). Build-time hierarchy tests enforce that each route renders a single \code{data-level="1"} hero region whose bounding box area is at least $1.6\times$ that of the largest \code{data-level="2"} card.
+
+\subsection{Tier Architecture}
+\begin{description}[style=nextline, leftmargin=1.2em]
+  \item[Hero Zone (\code{data-level="1"}): Key Leads Strip]
+  Rendered across the top of \code{F1} via \code{analyseBoard.tiers(caseId)}, the \code{keyleads} section surfaces up to three wide hero cards computed by the oracle-checked tools (\code{keyLeads()} in \code{api4.ts}). Each card pairs a plain-English statement, one large tabular figure with unit label, and a purpose-built inline SVG mini-visual:
+  \begin{enumerate}
+    \item \textbf{Hub Number (\code{kind: 'hub'}):} Identifies a number contacting all subjects (e.g., in \code{CR-2026-0214}, \code{9772650381} links all six subjects with 460 voice records) alongside a six-bar vertical SVG chart for \code{S1}--\code{S6}.
+    \item \textbf{Second SIM in Known Handset (\code{kind: 'sim'}):} Surfaces a handset carrying an unattributed SIM (e.g., \code{S6}'s old handset carrying \code{7023849156} from 23 Sep) with a two-span timeline SVG highlighting the new SIM in accent orange.
+    \item \textbf{Dump Route Follower (\code{kind: 'route'}):} Surfaces a non-subject number following \code{S1}'s movement corridor across tower dumps (e.g., \code{8107354926} across 3 dump sites on 24 Sep) with a two-polyline Marey mini-route SVG (solid ink for \code{S1}, dashed orange for the follower).
+  \end{enumerate}
+
+  \item[Tier 1 (\code{data-level="2"}): Start Here (4 Large Visual Cards)]
+  Displayed in a 2-column grid of tall (320\,px) analytical cards, each powered by deterministic shared chart components from \code{web/src/viz/charts.tsx}:
+  \begin{itemize}
+    \item \textbf{Tower Dumps (\code{PresencePlot}):} Plots subjects, flagged numbers, and faint bystanders across dumped cell sites around the reported handover window ($\pm 3$\,h / $+2$\,h).
+    \item \textbf{Handsets Carrying a Second SIM (\code{HandsetRibbon}):} Displays per-IMEI horizontal lanes with coloured SIM segments and change-point markers.
+    \item \textbf{Activity on Handover Day (\code{Swimlanes}):} Shows one horizontal timeline lane per subject with call ticks, tower-area segments, and the dashed handover time marker.
+    \item \textbf{Shared Numbers (\code{RankedBars}):} Ranks the top numbers shared by two or more subjects, splitting outgoing/incoming counts in two grey tones with night-activity ticks.
+  \end{itemize}
+
+  \item[Tier 2: More Tools (Customisable \code{WidgetBoard})]
+  Remaining analytical tools (excluding Tier 1 and unavailable Tier 3 IPDR tools) render as compact live cards inside the shared \code{WidgetBoard} component (\code{web/src/components/WidgetBoard.tsx}). Each card displays a primary metric (\code{Big}), summary line (\code{Line}), sparkline (\code{Spark}), hourly histogram (\code{MiniBars}), or ranked bars (\code{RankBars}) and opens its full tool route on click while saving vertical scroll position (\code{wb-scroll-Analyse board}) for seamless return.
+  \begin{itemize}
+    \item \textbf{Customise mode:} Clicking \textit{Customise} enables HTML5 drag-and-drop reordering and full keyboard manipulation via the card handle (\code{data-handle}): arrow keys move a card across the 3-column grid, \code{Shift+Arrow} cycles widget size (\code{S}, \code{M}, \code{W}, \code{T}), \code{Delete}/\code{Backspace} hides a card, and \code{Escape} cancels edits. Hidden cards appear as \code{+} restore pills in the banner, and \textit{Reset} restores the crime-head default layout.
+    \item \textbf{Crime-head defaults \& persistence:} Extortion cases default to \code{EXTORTION\_ORDER} (prioritising \code{dumps}, \code{devices}, \code{common}, \code{cotravel}, \code{day}), whereas fraud cases default to \code{FRAUD\_ORDER} (prioritising \code{leads}, \code{contacts}, \code{common}, \code{direct}, \code{timeline}). Custom layouts persist per officer and case (\code{db.analyseLayouts[officerId|caseId]}) and emit \code{analysis.board.layout} audit events.
+  \end{itemize}
+
+  \item[Tier 3: Needs Data (Muted IPDR Bar)]
+  When \code{ipdr.n === 0}, \textbf{CGNAT resolver}, \textbf{Dark calls}, and \textbf{IPDR sessions} are removed from the main board and collapsed into a single slim footer strip stating \textit{``Needs IPDR. None received.''} with a direct action button linking to \code{/requisitions/new?case=:caseId\&kind=IPDR}.
+\end{description}
+
+\subsection{Complete Route \& Tool Inventory}
+Table~\ref{tab:inventory} summarises every route and tool exposed inside the Analyse section.
+
+\begin{longtable}{@{}l l l l p{5.5cm}@{}}
+\caption{Complete Inventory of Analyse Section Routes and Tools} \label{tab:inventory} \\
+\toprule
+\textbf{ID} & \textbf{Tool / Page} & \textbf{Path (under \code{/cases/:caseId})} & \textbf{Query Ver.} & \textbf{Primary Function} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Tool / Page} & \textbf{Path (under \code{/cases/:caseId})} & \textbf{Query Ver.} & \textbf{Primary Function} \\
+\midrule
+\endhead
+\code{F1} & Analysis home & \code{/analysis} & -- & 3-tier hero leads, charts, and customisable widget board \\
+\code{F2} & Contact frequency & \code{/analysis/contacts} & \code{contacts v1.3} & Per-subject ranked contacts, talk time, and night counts \\
+\code{F3} & Common numbers & \code{/analysis/common} & \code{common v1.2} & Multi-subject shared contacts, SVG Venn filter, direct links \\
+\code{F4} & Activity timeline & \code{/analysis/timeline} & \code{timeline v1.1} & Multi-lane zoomable IST timeline with cross-lane shared links \\
+\code{F5} & Location / Map & \code{/analysis/location} & \code{tower\_seq v1.2} & Offline MapLibre sector map, stop playback, coverage \\
+\code{F6} & Co-location & \code{/analysis/colocation} & \code{colocation v1.1} & Same-tower encounters within configurable gap window \\
+\code{F7} & Handset \& SIM & \code{/analysis/devices} & \code{device\_chg v1.1} & 14-digit IMEI swaps, IMEI-wise multi-SIM ribbons \\
+\code{F8} & IPDR sessions & \code{/analysis/ipdr} & \code{ipdr\_match v1.0} & Session explorer, IP/port/time match, destination bars \\
+\code{F9} & Patterns & \code{/analysis/patterns} & \code{patterns v1.2} & 5 threshold-driven rule checks with dismissal workflow \\
+\code{F10} & Tower in case & \code{/analysis/towers/:cellId} & -- & Cell metadata, sector map, per-subject usage breakdown \\
+\code{F11} & Contact network & \code{/network} & -- & Layered \code{LinkView}, \code{LinkMatrix}, Cytoscape \code{fcose} graph \\
+\code{F12} & CGNAT resolver & \code{/analysis/cgnat} & -- & Rule-based login parser, DuckDB attribution, CDR context \\
+\code{F13} & Co-travel & \code{/analysis/cotravel} & -- & Time-aware LCS convoy matcher, alerts, movement replay \\
+\code{F14} & Silent handover & \code{/analysis/handover} & -- & Silence + nearby start + shared contact / hourly profile \\
+\code{F15} & Dark calls & \code{/analysis/darkcalls} & -- & UDP VoIP bursts inside voice CDR gaps, partner matching \\
+\code{F16} & Lead Hunter & \code{/analysis/leads} & -- & 13 weighted automated checks ranked by log-scaled score \\
+\code{F17} & Calls between & \code{/analysis/direct} & \code{direct\_links v1.0} & Deduplicated pairwise direct calls/SMS among subjects \\
+\code{F18} & Night activity & \code{/analysis/night} & -- & Contacts filtered to case night hours, ranked by volume \\
+\code{F19} & Tower dumps & \code{/analysis/dumps} & -- & Multi-site dump presence, masking, route followers \\
+\code{D8} & Data quality & \code{/quality} & -- & Ranked file/row quality issues with remediation links \\
+\bottomrule
+\end{longtable}
+
+% ================================================================== SECTION 3
+\section{Lead Hunter (\texttt{F16}): Automated Pattern Triage}
+
+\textbf{Lead Hunter} (\route{F16}, \code{/cases/:caseId/analysis/leads}) orchestrates thirteen deterministic investigative checks across CDRs, IMEI-wise CDRs, tower dumps, IPDRs, and cross-case indices, ranking all surfaced leads with a transparent, inspectable score.
+
+\subsection{Scoring Formula \& Check Catalogue}
+Each check key $k$ carries an integer weight $w_k \in [4, 10]$ defined in \code{LEAD\_CHECKS} (\code{web/src/server/analytics2.ts}). Given $R$ supporting source rows (or records in a linked case), the ranking score is computed as:
+
+\begin{formulabox}[Lead Hunter Scoring Formula]
+\[
+  \text{score}(k, R) = \operatorname{round}_{0.1}\!\Big( w_k \cdot \big(1 + \log_2(1 + R)\big) \Big)
+\]
+Results are sorted primarily by crime-head / playbook priority order (when configured, e.g., prioritising \code{shared-all}, \code{new-sim}, \code{route} for extortion cases, or \code{convoy}, \code{handover}, \code{swap}, \code{window-only} for financial fraud playbooks), and secondarily by descending \code{score}.
+\end{formulabox}
+
+Table~\ref{tab:leadchecks} lists all 13 checks, their weights, and their exact triggering conditions.
+
+\begin{longtable}{@{}l c p{9.2cm}@{}}
+\caption{Lead Hunter Named Checks (\code{LEAD\_CHECKS})} \label{tab:leadchecks} \\
+\toprule
+\textbf{Check Key} & \textbf{Weight} & \textbf{Trigger Condition \& Output Details} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Check Key} & \textbf{Weight} & \textbf{Trigger Condition \& Output Details} \\
+\midrule
+\endhead
+\code{shared-all} & 10 & Non-subject number appearing in CDRs of all suspects ($\ge 3$ suspects). Links to \code{/common}. \\
+\code{new-sim} & 9 & An IMEI-wise CDR shows a new SIM inserted into a known subject's handset while the original SIM continues elsewhere. \\
+\code{sim-swap} & 9 & Original SIM ceases activity ($\le 1$\,h overlap) and a new number begins using the same 14-digit IMEI. \\
+\code{convoy} & 9 & Co-travel LCS run length $\ge 5$ consecutive matched stops between two numbers on a single day. \\
+\code{handover} & 9 & Top 3 results from \code{silentHandover(caseId)} showing spatial/temporal handoff with contact or profile overlap. \\
+\code{route} & 8 & Non-subject tower-dump number matching \code{S1}'s ordered dump sites within 15\,min (\code{dumpRoute}), with no CDRs yet. \\
+\code{handover-calls} & 7 & Calls among suspects within $\pm 30$\,min of the complaint's reported handover timestamp (\code{case.handover.at}). \\
+\code{night-shared} & 7 & Shared number with $\ge 10$ total records where $\ge 50\%$ occur during case night hours. \\
+\code{cross-case} & 6 & Identifier appearing in another unit case where \code{crossCase} is enabled; restricted cases show aggregate counts only. \\
+\code{swap} & 6 & Handset (IMEI) change occurring within $\pm 48$\,h of a reported platform login timestamp. \\
+\code{caller-after} & 5 & Direct calls from any suspect to the complainant (\code{V}) within 24\,h after the reported handover time. \\
+\code{window-only} & 5 & External number with $\ge 8$ records whose activity lies 100\% within $\pm 72$\,h of reported logins (excluding service numbers). \\
+\code{many-sims} & 4 & Multiple IMSIs observed on the same handset (\code{SIM change} events from \code{deviceChanges}). \\
+\bottomrule
+\end{longtable}
+
+\subsection{Bystander Unmasking \& Dismissal Auditability}
+Tower dump rows default to masked display (\code{maskNumber}) to protect uninvolved citizens. Whenever Lead Hunter surfaces a dump-only number because it followed a subject's route, \code{recordUnmasking()} displays the number unmasked and automatically appends a single \code{privacy.number.unmasked} event per case and number to the audit log. Officers with edit rights may dismiss any lead via a confirmation dialog requiring a mandatory written reason (\code{lead.dismissed}), removing it from the active list while preserving the dismissal in case activity.
+
+% ================================================================== SECTION 4
+\section{Communication \& Contact Network Analysis (\texttt{F2}, \texttt{F3}, \texttt{F17}, \texttt{F18}, \texttt{F11})}
+
+This cluster answers \textit{who talks to whom, how often, when, and through which intermediaries}.
+
+\subsection{F2: Contact Frequency (\code{/analysis/contacts}, \code{contacts v1.3})}
+\code{F2} aggregates every usable CDR record by \code{(subject, b\_party)} pair via \code{A.contacts(caseId, filter)}:
+\begin{itemize}
+  \item \textbf{Controls:} Segmented subject selector (\textit{All subjects} or individual \code{S1}--\code{S6}, \code{V}) and a \textit{Night only} switch evaluated dynamically against \code{nightOf(caseId)}.
+  \item \textbf{Metrics computed:} Record count (with proportional inline horizontal bar highlighted in \code{--accent} for shared numbers), cumulative talk time (\code{duration\_s}), night record count, distinct active days, first/last contact timestamps, and automatic party classification tags (\code{Subject X}, \code{service} from \code{db.serviceNumbers}, or \code{shared} when contacted by $\ge 2$ subjects).
+  \item \textbf{Interaction:} Defaults to top 15 rows per page sorted by descending count; each row embeds a collapsed \code{Cites} chip and clickable \code{Num} link to \code{E6} (\textit{Number in case}).
+\end{itemize}
+
+\subsection{F3: Common Numbers (\code{/analysis/common}, \code{common v1.2})}
+\code{F3} identifies external numbers contacted by two or more suspect subjects (\code{suspects(caseId)} excludes complainants and related numbers so victim contacts do not pollute suspect intersection sets):
+\begin{itemize}
+  \item \textbf{Filters:} Multi-select subject checkboxes, time-of-day chips (\textit{Any}, \textit{Night}, \textit{Day}), minimum per-subject threshold (\code{min}), and \textit{Hide known service numbers} (reports exact hidden count).
+  \item \textbf{Interactive SVG Venn Diagram:} For 2 or 3 selected subjects, renders a clickable SVG overlap diagram showing counts in each intersection region (with the 3-way intersection highlighted in \code{--accent}). Clicking any region applies a \code{region} filter chip to the adjacent table.
+  \item \textbf{Multi-column table \& direct footer:} Displays per-subject call counts alongside an accent-bar \code{Total} column and \code{Night} count, plus a bottom panel listing direct calls and SMS between the selected subjects.
+\end{itemize}
+
+\subsection{F17: Calls Between Subjects (\code{/analysis/direct}, \code{direct\_links v1.0})}
+\code{F17} isolates direct voice and SMS communications between any two case subjects. Because two subjects' CDRs often record the same call from opposite ends, \code{directLinks()} normalises pairs alphabetically (\code{[a, b].sort()}) and deduplicates using the composite key \code{a + b + start\_ts}. Directional tallies (\textit{First to second} vs \textit{Second to first}) are derived from \code{MO}/\code{SMS-O} versus \code{MT}/\code{SMS-T} flags relative to the sorted pair order.
+
+\subsection{F18: Night Activity (\code{/analysis/night})}
+\code{F18} filters \code{A.contacts()} to the case's configured night window (\code{thresholds.nightStart} to \code{nightEnd}, defaulting to 22:00--06:00 IST with midnight wrap-around support: $h \ge h_{\text{start}} \lor h < h_{\text{end}}$ when $h_{\text{start}} > h_{\text{end}}$). Multi-subject chip toggles narrow the ranked table, which highlights shared numbers with accent bars and provides one-click \code{ResultActions}.
+
+\subsection{F11: Contact Network (\code{/network})}
+\code{F11} provides three complementary visualisations of inter-subject topology via header tabs:
+\begin{enumerate}
+  \item \textbf{Who links the subjects (\code{LinkView}, default):} Designed to prevent the label overlap typical of hairball graphs. Suspects sit in a single horizontal header row; shared numbers appear as rows underneath with area-proportional circular dots (diameter $10 + 22\sqrt{v / \max}$\,px) and vertical guide rails terminating at each subject's last shared row. Direct calls between subjects are rendered above the header row as cubic Bezier arcs sorted by span length so apex count labels never collide. Non-shared contacts collapse into \code{+N other} pills linking to \code{F2}. Hovering any subject or shared row dims unrelated rows and arcs.
+  \item \textbf{Matrix (\code{LinkMatrix}):} A print-friendly, sortable tabular heatmap where cells are shaded proportionally using CSS \code{color-mix(in oklab, var(--accent-line) p\%, var(--surface))} with $p = \operatorname{round}(10 + 60 \cdot v/\max)$. Clicking any row opens the cited records drawer.
+  \item \textbf{Full graph (\code{NetworkGraph} via Cytoscape.js \code{fcose}):} Renders a deterministic force-directed network seeded on a circle for subjects and a deterministic ID hash for contacts (\code{quality: 'proof'}, \code{randomize: false}, \code{animate: false}). Subjects render as 40\,px ink circles, shared numbers as 18\,px white circles with 3\,px accent borders, and single-subject contacts as 8\,px dots whose labels appear on hover. Includes a minimum-records slider (1--40), a 150-node readability guard, 2$\times$ PNG export, and an \textit{Open on board} button that converts visible nodes/edges into a 24\,px grid-snapped link board (\code{H2}).
+\end{enumerate}
+
+% ================================================================== SECTION 5
+\section{Temporal \& Behavioural Pattern Engines (\texttt{F4}, \texttt{F9})}
+
+\subsection{F4: Activity Timeline (\code{/analysis/timeline}, \code{timeline v1.1})}
+\code{F4} plots all usable CDR events for selected subjects along a single synchronised IST time axis:
+\begin{itemize}
+  \item \textbf{Presets \& zoom:} Automatically computes case-aware range presets (\textit{Reported day}, \textit{Hand over window} $\pm 2$\,h, \textit{Full authority period}) plus custom \code{datetime-local} inputs. Scrolling the mouse wheel over the SVG performs in-place cursor-anchored zooming (scale factor $k = 0.7$ zoom-in, $k = 1.4$ zoom-out, clamped above a 10-minute minimum span).
+  \item \textbf{Mark encoding:} Voice calls render as circles; SMS messages render as 8\,px squares. Events involving shared numbers are coloured in \code{--accent}, and thin cross-lane connector lines link consecutive events to the same shared number across different subject lanes (when separated by $\le \text{span}/6$).
+  \item \textbf{Interactive inspection:} Clicking any mark or row in the synchronised table opens a \code{SidePanel} displaying timestamp, party link, duration, tower link, and citation chip. \textit{Pin range to board} saves up to 300 citations from the active window as a timeline card.
+\end{itemize}
+
+\subsection{F9: Patterns to Check (\code{/analysis/patterns}, \code{patterns v1.2})}
+\code{F9} executes five transparent, threshold-parameterised rule detectors across every suspect in the case (\code{A.patterns(caseId)}):
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+\toprule
+\textbf{Pattern Kind} & \textbf{Threshold Parameters} & \textbf{Detection Logic} \\
+\midrule
+\textbf{Night activity} & \code{nightStart}, \code{nightEnd}, \code{nightShare} & Triggers if $\operatorname{round}(100 \cdot |\text{nightRecs}| / |\text{recs}|) \ge \text{nightShare}$. \\
+\textbf{Burst then silence} & \code{burstMin}, \code{burstHours}, \code{silenceDays} & Non-subject contact with $\ge \text{burstMin}$ calls in $\le \text{burstHours}$\,h followed by $\ge \text{silenceDays}$ days of silence until dataset end. \\
+\textbf{New contact} & \code{newContactMin} & First contact occurs $\ge 20$ days after dataset start, accumulates $\ge \text{newContactMin}$ records within $\le 72$\,h. \\
+\textbf{One-way contact} & \code{oneWayMin} & $\ge \text{oneWayMin}$ records with a non-subject number where 100\% are outgoing or 100\% are incoming (excluding bursts). \\
+\textbf{Long silence} & \code{silenceDays} & Consecutive records of a suspect separated by $\ge \text{silenceDays}$ days. \\
+\bottomrule
+\end{tabularx}
+\caption{Rule-Based Pattern Detectors in \code{F9}}
+\label{tab:patterns}
+\end{table}
+
+Officers (\code{IO}/\code{AN}) can inspect and modify all 9 case thresholds (including \code{colocGap}) in the right-hand panel; clicking \textit{Apply thresholds} recalculates all patterns and writes \code{analysis.thresholds.changed} (storing before/after JSON) to the audit log. Individual patterns can be opened in an inline \code{RecordTable} drawer, pinned, or dismissed with a required reason into the \textit{Dismissed} tab.
+
+% ================================================================== SECTION 6
+\section{Spatial, Tower \& Co-Movement Intelligence (\texttt{F5}, \texttt{F6}, \texttt{F10}, \texttt{F13}, \texttt{F19})}
+
+\begin{caveatbox}[Spatial Interpretation Guardrail]
+ANIK strictly enforces the invariant: \textit{``Tower shows approximate coverage area, not an exact position.''} Towers are rendered as directional sector wedges rather than point pins, and all map views expose the \code{HowLocationWorks} drawer detailing: (1) CDR/IPDR cell-ID provenance, (2) sector wedge geometry (urban radii of hundreds of metres vs rural radii of kilometres), (3) temporal sparsity (locations are known only at call/SMS/session instants), (4) legal authority and DoT December 2021 two-year retention limits, (5) accuracy caveats (cell reuse, roaming, stale tower lists, switch-clock IST), and (6) per-subject coverage statistics.
+\end{caveatbox}
+
+\subsection{F5: Location and Movement / Map (\code{/analysis/location})}
+\code{F5} provides an offline MapLibre GL spatial workspace served entirely from local \code{corridor.pmtiles} Protomaps archives (\code{ops/maps/}) with zero external map tile requests. Sector polygons are generated deterministically by \code{sector(lat, lon, azimuth, beamwidth, radius)} (default \code{radius = 600}\,m, \code{24} arc steps between $\text{az} \pm \text{bw}/2$, or a full $360^\circ$ circle when $\text{bw} \ge 360^\circ$):
+\[
+  \Delta\lambda(\theta) = \frac{r \sin\theta}{111320 \cos\phi}, \qquad \Delta\phi(\theta) = \frac{r \cos\theta}{111320}.
+\]
+Key features inside \code{F5} include:
+\begin{itemize}
+  \item \textbf{Hand over window hero (\code{data-level="1"}):} When the case records a complaint handover time, a top hero strip displays the $\pm 2$\,h window, subject presence chips (clicking a chip switches subject and time window), and a \textit{Replay the window} button.
+  \item \textbf{Ordered stop compression (\code{tower\_sequence v1.2}):} Consecutive records served by the same \code{cell\_first} collapse into numbered \code{Stop} objects holding \code{first}, \code{last}, and \code{count}; records whose cell ID is missing from \code{cell\_master.csv} are separated into an \code{unknown} warning banner linking to \code{/reference/towers/import}.
+  \item \textbf{Subject comparison \& playback:} Selecting a second subject overlays a dashed comparison path and highlights co-location rings (same tower within 45 minutes). Stops can be stepped manually via buttons or \code{ArrowLeft}/\code{ArrowRight} keys, or animated at 1 stop/second via \textit{Play}. Between stops, the sidebar explicitly prints \textit{``Unknown for X min''}.
+  \item \textbf{Coverage \& Usual Towers (\code{usual\_towers v1.0}):} The right rail computes per-subject authority coverage (days located out of authorised days, percentage of events carrying a cell ID, and top 3 gaps $> 12$\,h) plus top 3 Day and Night usual towers. Stops export to CSV with an embedded caveat header, and the map exports via print layout.
+\end{itemize}
+
+\subsection{F10: Tower in Case (\code{/analysis/towers/:cellId})}
+Accessed from any \code{TowerLink} across Analyse or Records, \code{F10} displays reference tower metadata (Cell ID, operator, coordinates to 4 decimal places, azimuth, beamwidth, area name, source import, valid-from date), a zoomed sector map (\code{zoom=13}), and a per-subject summary table (\code{towerUse}) with links to open filtered records or pin the tower card. Unknown cell IDs present a direct prompt to import the operator tower list.
+
+\subsection{F6: Co-Location (\code{/analysis/colocation}, \code{colocation v1.1})}
+\code{F6} detects pairs of suspects served by the identical \code{cell\_first} within a selectable time gap (\code{10, 15, 30, 45, 60, 120} minutes; default 45\,min) and optional time-of-day filter:
+\begin{itemize}
+  \item \textbf{1-to-1 greedy matching:} For each record of subject $X$ at cell $c$, the engine finds the closest unused record of subject $Y$ at cell $c$ within the gap $\Delta t \le \text{gap}_{\max}$, preventing duplicate pairing of one call against multiple calls.
+  \item \textbf{Split inspection:} Selecting any row highlights the tower sector on the adjacent \code{MapView} and opens a \code{SidePanel} showing both subjects' full record details side by side with a \textit{Pin to board} button.
+\end{itemize}
+
+\subsection{F13: Co-Travel and Convoy (\code{/analysis/cotravel})}
+\code{F13} detects numbers whose geographic tower sequences move together across a day, even when they never call or message each other directly.
+
+\subsubsection{Daily Sequence Construction \& Spatial Equivalence}
+Using \code{seqIndex(caseId)} (cached per \code{datasetVersion}), ANIK merges located events from CDRs, tower dumps, and non-CGNAT IPDR sessions per subject/number, sorts chronologically per IST day, and collapses consecutive identical cells. Two cells $c_1, c_2$ are classified by \code{placeRel(c1, c2, nearKm)}:
+\begin{itemize}
+  \item \textbf{\code{same}:} Identical cell ID or matching site prefix (first 7 characters and site slice \code{slice(-4, -1)}, representing sectors of the same physical tower).
+  \item \textbf{\code{near}:} Haversine distance $d_{\text{km}}(c_1, c_2) \le \text{nearKm}$ (default $1.5$\,km), where
+    \[
+      d_{\text{km}}(a, b) = 2R \arcsin\!\sqrt{\sin^2\!\left(\frac{\Delta\phi}{2}\right) + \cos\phi_a \cos\phi_b \sin^2\!\left(\frac{\Delta\lambda}{2}\right)}, \quad R = 6371\text{\,km}.
+    \]
+  \item \textbf{\code{far}:} Otherwise (or if either cell is missing).
+\end{itemize}
+
+\subsubsection{Time-Aware LCS Algorithm \& Convoy Scoring}
+Given daily sequences $X$ ($|X|=n$) and $Y$ ($|Y|=m$), \code{lcsRun()} defines a valid match $(i, j)$ when $\text{placeRel}(X_i.\text{cell}, Y_j.\text{cell}, \text{nearKm}) \neq \text{'far'}$ and $|X_i.t - Y_j.t| \le \text{windowMin}$ (default 10\,min). Dynamic programming maintains both the global LCS table $L[i][j]$ and the consecutive-run table $R[i][j]$:
+\[
+  R[i][j] = \begin{cases} R[i-1][j-1] + 1 & \text{if } (i-1, j-1) \text{ matches,} \\ 0 & \text{otherwise.} \end{cases}
+\]
+Pairs meeting $|R_{\max}| \ge \text{minRun}$ (default 4) are scored, with a $1.5\times$ multiplier when the pair has zero direct calls or SMS:
+
+\begin{formulabox}[Co-Travel Convoy Score]
+\[
+  \text{score} = \operatorname{round}\!\Big( (10 \cdot |\text{run}| + 2 \cdot \text{total}_{\text{LCS}} + 3 \cdot |\text{sites}|) \times \begin{cases} 1.5 & \text{if direct} = 0 \\ 1.0 & \text{if direct} > 0 \end{cases} \Big)
+\]
+Dump-only numbers matching a subject's daily route via \code{dumpRoute()} ($\ge 2$ close stops) are also surfaced with a $+5$ offset.
+\end{formulabox}
+
+\subsubsection{Automated Alerts \& Interactive Movement Replay}
+When a dataset version updates, \code{refreshAlerts()} automatically raises an \code{Open} alert for any convoy with $\text{run} \ge 6$ and $\text{direct} = 0$ (and notifies all unit Supervisors immediately on \code{S1 Critical} cases). Officers can \textit{Confirm} an alert (creating an unverified finding draft) or \textit{Dismiss} it with a reason. The embedded \code{ReplayInner} player animates both movers linearly between tower coordinates using \code{requestAnimationFrame} at \code{1x}, \code{4x}, or \code{16x} speed, with step-back/step-forward event controls, a timeline scrubber, and live highlighting of matched events.
+
+\subsection{F19: Tower Dumps (\code{/analysis/dumps})}
+\code{F19} analyses bulk cell-tower dump files (\code{req === 'cell'}) collected across multiple operators around an incident:
+\begin{itemize}
+  \item \textbf{Site cards (\code{dumpSites}):} Aggregates dump files by \code{site\_id} (or cell ID), showing time span, row count, and contributing operators (e.g., Airtel, Jio, Vodafone Idea). Clicking a site card filters the presence table.
+  \item \textbf{Presence \& bystander masking (\code{dumpPresence}):} Lists every 10-digit Indian mobile number present in the filtered site/time window (\code{HH:MM} inputs), ordered by first-seen timestamp across sites. By default, only case subjects and lead-flagged numbers appear; toggling \textit{Show bystanders too} reveals non-case numbers masked via \code{maskNumber()}.
+  \item \textbf{Multi-site commonality \& route followers:} Highlights numbers seen at all dumped sites (\code{dumpCommon}) and runs \code{dumpRoute()} to detect unknown numbers appearing at $\ge 2$ of \code{S1}'s sites in identical chronological order within 15 minutes (in \code{CR-2026-0214}, surfacing \code{8107354926} at all 3 sites). Includes \code{UnitCheck} Polars parity verification.
+\end{itemize}
+
+% ================================================================== SECTION 7
+\section{Device, SIM \& Silent Handover Forensics (\texttt{F7}, \texttt{F14})}
+
+\subsection{F7: Handset and SIM Changes (\code{/analysis/devices}, \code{device\_changes v1.1})}
+\code{F7} combines two complementary device-tracking analyses across number-wise CDRs, IMEI-wise CDRs, and tower dumps:
+\begin{enumerate}
+  \item \textbf{Multi-SIM Handsets (\code{SimChanges} via \code{X3.simChanges}):} Groups all non-damaged, non-duplicate records by 14-digit IMEI (\code{imei14}, excluding the Luhn check digit so 14-digit and 15-digit operator exports align). Whenever a handset carries multiple SIMs where at least one belongs to a case subject, it classifies the transition:
+    \begin{itemize}
+      \item \textit{Number stops, new number starts on the same handset:} Original SIM's last non-dump record occurs $\le 1$\,h after the new SIM's first record (e.g., \code{S3} \code{9784031562} $\to$ \code{9785517093} on IMEI \code{013048126542806}).
+      \item \textit{New SIM in a known handset:} Original SIM continues active on a different handset while a new SIM uses the old handset (e.g., \code{S6}'s handset \code{866179602982907} carrying \code{7023849156} from 23 Sep).
+    \end{itemize}
+  \item \textbf{Single-SIM Handset \& SIM Swaps (\code{A.deviceChanges}):} Scans each subject's chronological CDRs for IMEI or IMSI transitions. Single-occurrence IMEIs (count $= 1$ when multiple IMEIs exist) are excluded from swap detection and isolated into a \textit{Possible data errors} panel to avoid false alarms from switch glitches. Each detected swap displays the exact last-before and first-after records, a proportional SVG usage bar, an expandable table of surrounding records, a direct \textit{Open device} link (\code{E7}), and for \code{IO}s, a \textit{Draft requisition for new IMEI} shortcut.
+\end{enumerate}
+\code{F7} embeds \code{UnitCheck} (\code{kind="sims"}) to verify identical change-point counts against the FastAPI/Polars backend.
+
+\subsection{F14: Silent Handover (\code{/analysis/handover})}
+\code{F14} detects burner/replacement-SIM transitions between suspects even without shared IMEI evidence. Controlled by three parameters—\textit{New number within} (\code{gapMin}, default 15\,min), \textit{Distance up to} (\code{radiusKm}, default 2\,km), and \textit{Silence of at least} (\code{silenceH}, default 6\,h)—\code{silentHandover()} evaluates every silence onset of suspect $S$ at a known tower against every other suspect $O$'s very first active record:
+\begin{itemize}
+  \item \textbf{Spatial-temporal filter:} Requires $0 \le t_{\text{first}}(O) - t_{\text{silent}}(S) \le \text{gapMin}$ and tower Haversine distance $d \le \text{radiusKm}$.
+  \item \textbf{Behavioural corroboration:} Requires either $\ge 1$ shared contact with $S$'s top-5 contacts within 24\,h of $O$'s activation, OR an hourly activity cosine similarity $\text{sim}(H_S, H_O) \ge 0.6$, where $H_X \in \mathbb{R}^{24}$ is the normalised 24-hour call-count vector.
+\end{itemize}
+
+\begin{formulabox}[Silent Handover Scoring Formula]
+\[
+  \text{score} = \operatorname{round}\!\left( 40 \cdot |\text{shared}| + 30 \cdot \cos(H_S, H_O) + 20 \cdot \left(1 - \frac{d}{\text{radiusKm}}\right) + 10 \cdot \left(1 - \frac{\text{gap}}{\text{gapMin}}\right) \right)
+\]
+Results with $\text{score} \ge 40$ (top 2) also generate automated \code{handover} alerts after dataset updates.
+\end{formulabox}
+
+% ================================================================== SECTION 8
+\section{IPDR, CGNAT Attribution \& Dark Calls (\texttt{F8}, \texttt{F12}, \texttt{F15})}
+
+Because telecom operators frequently assign thousands of mobile subscribers behind a single Carrier-Grade NAT (CGNAT) public IPv4 address, IPDR analysis in ANIK enforces strict attribution rules. Whenever a case has no IPDR files (\code{!ps03.hasIpdr(caseId)}), \code{F12} and \code{F15} render the honest \code{NeedsIpdr} empty state with a direct \textit{Draft IPDR requisition} button.
+
+\subsection{F8: IPDR Sessions and IP Attribution (\code{/analysis/ipdr})}
+\code{F8} combines a full session explorer with a structured IP/port/time attribution form:
+\begin{itemize}
+  \item \textbf{Timezone normalisation:} Accepts timestamps with explicit \code{Z}, \code{UTC}, or \code{+05:30} offsets (or manual \code{UTC}/\code{IST} selector) and converts to IST wall-clock epoch.
+  \item \textbf{CGNAT multi-subscriber warning (\code{ipdr\_match v1.0}):} Matches sessions within a $\pm 60$\,s clock tolerance. If multiple subscribers match a public IP without a narrowing port and timestamp, \code{F8} refuses to guess and displays a warning banner listing all matching subscribers in the case data, prompting the officer to supply port and time.
+  \item \textbf{Indicative destinations (\code{ipdr\_destinations v1.0}):} Groups sessions by \code{service\_hint} (derived from reference IP ranges in \code{N5}) in a horizontal \code{Bars} chart, explicitly labelled \textit{``indicative only''}.
+\end{itemize}
+
+\subsection{F12: CGNAT Resolver (\code{/analysis/cgnat})}
+\code{F12} is a forensic parser and resolver designed for raw login lines pasted from bank, wallet, or social-platform replies (e.g., \code{Login from 49.36.112.12:40112 on 12-Oct-2026 at 02:45:09 UTC}).
+
+\begin{rulebox}[Zero-Guessing Policy in \code{parseLoginLine}]
+The rule-based parser (\code{analytics2.ts} in TS; \code{cgnat.py} in Python using DuckDB) extracts fields deterministically without an LLM:
+\begin{itemize}
+  \item \textbf{IP \& Port:} Matches IPv4 (\code{a.b.c.d:port}), bracketed IPv6 (\code{[addr]:port}), bare IPv6, or explicit \code{port} keywords (\code{1..65535}).
+  \item \textbf{Date:} Supports ISO (\code{YYYY-MM-DD}), textual month (\code{12-Oct-2026}, \code{Oct 12, 2026}), slash/dot (\code{DD/MM/YYYY}, \code{YYYY/MM/DD}). When day and month are both $\le 12$, it parses as DMY and displays an explicit amber \code{dateOrderNote} warning.
+  \item \textbf{Time \& Zone:} Supports 24-hour and 12-hour (\code{am}/\code{pm}) clocks, flagging missing seconds. \textbf{It never guesses a missing timezone:} if no \code{Z}, \code{UTC}, \code{GMT}, \code{IST}, or numeric offset is present, it blocks resolution and asks the officer to select the zone.
+\end{itemize}
+\end{rulebox}
+
+\subsubsection{Live Highlighting \& Four Resolution States}
+As the officer types or selects a sample document line, \code{Highlight} renders colour-coded \code{<mark>} spans for IP, port, date, time, and zone alongside detected field chips. Upon clicking \textit{Resolve}, \code{resolveCgnat()} checks IPDR sessions matching \code{public\_ip}, \code{port} (either exact \code{public\_port} or within CGNAT block \code{port\_start..port\_end}), and timestamp within $\pm \text{tolerance}$ (default 60\,s):
+\begin{enumerate}
+  \item \textbf{\code{needs-input}:} Lists missing or invalid fields.
+  \item \textbf{\code{none}:} Displays converted UTC/IST times, lists the 3 nearest sessions on that IP by minute distance, and provides a \textit{Widen the tolerance} button ($\max(300, 5 \times \text{tol})$\,s).
+  \item \textbf{\code{several}:} Lists every matching session with its match reason (exact inside session vs clock-tolerance edge) and a \textit{Use this session} button—the system never auto-selects among candidates.
+  \item \textbf{\code{one}:} Displays the attributed subscriber (\code{Num} + \code{Subj}), IMEI (if present in IPDR), session span and port block, nearest CDR events before and after the login within $\pm \text{windowMin}$ (default 15\,min), approximate tower area, an embedded \code{MapView} highlighting the before/after tower, a \code{MiniTimeline} SVG showing calls around the login, \code{ResultActions}, and quick links to \textit{Add to report} or \textit{Draft a requisition for subscriber details}.
+\end{enumerate}
+
+\subsection{F15: Dark Calls (\code{/analysis/darkcalls})}
+\code{F15} surfaces potential encrypted VoIP calls (e.g., WhatsApp, Telegram, Signal) that leave no trace in voice CDRs. Both \code{darkCalls()} (TS) and \code{dark\_calls()} (Python/Polars) filter IPDR sessions matching:
+\[
+  \text{dest\_port} = \text{port}\;(\text{default } 3478\text{ STUN/TURN}) \;\land\; \text{proto} = \text{UDP} \;\land\; (\text{bytes\_up} + \text{bytes\_down}) \ge \text{minBytes}\;(\text{default } 20{,}000)
+\]
+Any burst overlapping an active \code{MO} or \code{MT} voice call of the same subject is discarded. Surviving bursts sit strictly inside a voice-CDR silence gap (\code{gapFrom} to \code{gapTo}). If another case subject exhibits a UDP burst to the same port whose start and end timestamps both align within $\pm 5$\,s, they are paired as \textit{Matched in}. A three-lane SVG diagram (\textit{Voice calls}, \textit{Silence}, \textit{UDP 3478}) visualises the top candidate, paired with a detailed table and \code{ResultActions}.
+
+% ================================================================== SECTION 9
+\section{Case-Wide Data Quality (\texttt{D8}) \& Diagnostic Remedies}
+
+Linked directly from the Analyse tools board and Case Quality (\code{/cases/:caseId/quality}), \route{D8} (\code{D8-case-quality.tsx}) provides a ranked, actionable audit of every data integrity hazard across all files in the case.
+
+\subsection{Hero, File Bars \& Ranked Issue Catalogue}
+At \code{data-level="1"}, \code{D8} states the single largest quality issue by row count, followed by the \code{FileBars} stacked horizontal chart decomposing every non-image, non-tower-list file into five segments: \textit{used}, \textit{duplicate}, \textit{same event in another file}, \textit{damaged copy}, and \textit{out of scope}. Below the chart, \code{qualityList()} ranks seven distinct issue classes by descending affected row count:
+\begin{enumerate}
+  \item \textbf{Spreadsheet damaged copy (\code{damaged}):} Detects CSV/XLSX files opened and re-saved in spreadsheet software where long numeric identifiers (MSISDNs or IMEIs) were corrupted into scientific notation (\code{E+}), losing trailing digits (e.g., 3,574 rows in the PS03 received copy). Action: \textit{Exclude this copy}.
+  \item \textbf{Exact duplicate rows (\code{duplicate}):} Identical rows repeated within a single file (e.g., 12 rows in \code{S6}'s Jio CDR); one copy is retained. Action: \textit{Open the rows} (\code{D5}).
+  \item \textbf{Overlapping parts of one subject (\code{same\_event}):} Rows appearing in both a multi-part CDR (e.g., 949 overlapping rows between \code{9001472836\_1.csv} and \code{\_2.csv}) or repeated inside an IMEI-wise CDR; counted once in analytics while preserving both sources. Action: \textit{See both sources} (\code{D3}).
+  \item \textbf{Cell missing from the tower list (\code{unknown\_tower}):} Non-dump records referencing a cell ID absent from \code{cell\_master.csv} (e.g., \code{404-70-1305-150418939} on 11 rows). Action: \textit{Request tower details} (\code{K2} requisition).
+  \item \textbf{Operator formatting normalisations:} Tracks 10-digit Vodafone Idea target numbers normalised to \code{+91} and mixed-case Jio \code{in}/\code{out} vs \code{IN}/\code{OUT} call-type tokens.
+  \item \textbf{Declared total differs from rows:} Flags files where the operator header banner's declared record count mismatches parsed data rows.
+  \item \textbf{Records not received:} Explicitly lists absent record types (e.g., \textit{``No IPDR, no BSNL records, and no subscriber details except the Jio banners''}) with a \textit{Draft IPDR requisition} button.
+\end{enumerate}
+Like \code{F7} and \code{F19}, \code{D8} runs \code{UnitCheck} (\code{kind="quality"}) to confirm exact agreement between the client module and the FastAPI/Polars backend.
+
+% ================================================================== SECTION 10
+\section{Shared Visualisation Contract, Cross-Module Integration \& Ground-Truth Verification}
+
+\subsection{Shared Visualisation Library (\code{web/src/viz/})}
+Every analytical chart in Analyse and Ask adheres to the nine rules in \code{docs/data-display.md} and is implemented once inside \code{web/src/viz/charts.tsx} and \code{web/src/viz/data.ts}:
+\begin{itemize}
+  \item \textbf{ChartFrame wrapper:} Provides a finding-oriented title, a \textit{Show as table} toggle (\code{aria-pressed}) rendering a clean numeric HTML table, an \code{sr-only} screen-reader summary generated from the same data, and click-to-open-evidence on every mark.
+  \item \textbf{Real-width rendering (\code{useWidth}):} Measures container width via \code{ResizeObserver} so SVG labels remain crisp at 12\,px tabular numerals without scaling distortion.
+  \item \textbf{Visual primitives:} \code{RankedBars}, \code{ActivityCalendar} (day-by-hour heatmap), \code{Swimlanes}, \code{RouteChart} (Marey corridor plot ordered east-to-west by tower longitude with unknown cells anchored next to their most frequent predecessor), \code{HandsetRibbon}, \code{PresencePlot}, \code{FileBars}, and \code{BigNumber}.
+  \item \textbf{Deterministic Ask bridge (\code{fromTool.ts}):} Maps Assistant tool outputs to allowed \code{ChartSpec} kinds (\code{rank-multiples}, \code{rank}, \code{route}, \code{ribbon}, \code{presence}, \code{filebars}). The local LLM (\code{qwen3:8b}) never generates numbers or coordinates; \code{chartNumbers()} and \code{chartCites()} validate that every plotted value and citation originates strictly from the case's tool output.
+\end{itemize}
+
+\subsection{Downstream Integration Across ANIK}
+Insights discovered in Analyse flow directly into the rest of the investigative lifecycle:
+\begin{itemize}
+  \item \textbf{Evidence Boards (\code{H2}):} Pinning from any tool (\code{ResultActions}) or exporting a \code{ContactNetwork} (\code{F11}) creates grid-snapped, citation-bearing cards merged across open browser windows via Yjs.
+  \item \textbf{Findings \& Four-Eyes Verification (\code{I1}, \code{I2}, \code{I8}):} \textit{Save finding draft} records the originating Analyse URL and source rows. Only a second officer (never the author) can verify a finding after completing the three-point checklist; verified findings feed the chronological \textit{Courtroom Storyboard} (\code{I8}) and \textit{Section 63 BSA Pack} (\code{I9}).
+  \item \textbf{Requisitions (\code{K2}):} Missing IPDRs (\code{F1}/\code{F8}/\code{F12}/\code{F15}), unknown towers (\code{D8}/\code{F10}), new IMEIs (\code{F7}), and CGNAT subscriber lookups (\code{F12}) launch pre-filled legal requisition drafts checked against recorded legal authority scopes (\code{C5}).
+\end{itemize}
+
+\subsection{PS03 Ground-Truth Verification (\code{CR-2026-0214})}
+ANIK's test suites (\code{golden.test.ts}, \code{facts.test.ts}, \code{data.test.ts}, and \code{backend/tests/test\_ps03\_facts.py}) verify all Analyse algorithms against the synthetic PS03 extortion dataset (\code{oracle.json}):
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+\toprule
+\textbf{Analyse Module} & \textbf{Oracle Metric} & \textbf{Verified Ground-Truth Value in \code{CR-2026-0214}} \\
+\midrule
+\code{F3} / \code{F11} / \code{F16} & Shared Hub Number & \code{9772650381} across all 6 suspects (\code{S1}: 97, \code{S2}: 88, \code{S3}: 69, \code{S4}: 77, \code{S5}: 58, \code{S6}: 71 voice records). \\
+\code{F17} & Direct Subject Pairs & 7 active pairs: \code{S1-S3} (6), \code{S1-S4} (22), \code{S2-S4} (14), \code{S2-S6} (18), \code{S2-V} (87), \code{S3-S4} (16), \code{S5-S6} (12). \\
+\code{F7} & Handset Swaps & \code{S1}: \code{354198651676284} $\to$ \code{355856973513357} (15-09); \code{S6}: \code{866179602982907} $\to$ \code{014512765492572} (21-09). \\
+\code{F7} / \code{F16} & Multi-SIM Handsets & IMEI \code{86617960298290x}: \code{S6} (2,103 rows) $\to$ \code{7023849156} (16 rows, from 23-09); IMEI \code{013048126542806}: \code{S3} (3,574 rows) $\to$ \code{9785517093} (579 rows, from 29-09). \\
+\code{F19} / \code{F13} & Dump Route & \code{S1} and \code{8107354926} appear at all 3 dump sites on 24-09-2026 in matched road order; \code{7023849156}, \code{8107354926}, \code{S1}, \code{S3}, \code{S4}, \code{V} present at Vaishali Nagar, Ajmer. \\
+\code{D8} & Data Quality Issues & 3,574 \code{E+} damaged rows; 949 \code{S1} overlapping rows; 12 exact duplicates; 11 rows on missing cell \code{404-70-1305-150418939}. \\
+\bottomrule
+\end{tabularx}
+\caption{PS03 Oracle Verification Benchmarks Across the Analyse Section}
+\label{tab:oracle}
+\end{table}
+
+% ================================================================== SECTION 11
+\section{Canonical Data Contracts, URL Query Schemas \& Backend Reference}
+
+\subsection{Normalised Record Schemas \& Default Case Thresholds}
+All Analyse queries operate over normalised \code{CallRecord}, \code{IpdrSession}, and \code{Tower} structures (\code{web/src/server/types.ts} and \code{backend/app/analytics/frames.py}):
+\begin{itemize}
+  \item \textbf{Identifiers \& timestamps:} Phone numbers normalise to E.164 (\code{+91} + 10 digits); handsets keep both full \code{imei} and 14-digit \code{imei14}; all timestamps store IST wall-clock epochs (UTC operator IPDR files shift by $+5.5$\,h at ingestion).
+  \item \textbf{Record source separation:} Standard CDRs (\code{req: 'number' | 'imei'}) feed \code{caseRecords()}; bulk tower dumps (\code{req: 'cell'}) are isolated in \code{dumpRecords()} so bystanders never pollute contact frequency or common-number intersections.
+  \item \textbf{Default thresholds (\code{DEFAULT\_THRESHOLDS}):} Table~\ref{tab:thresholds} records the baseline parameters initialised for every new case before officer tuning in \code{F9} or playbook application.
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l c l Y@{}}
+\toprule
+\textbf{Threshold Key} & \textbf{Default} & \textbf{Unit} & \textbf{Consumed By} \\
+\midrule
+\code{nightStart} / \code{nightEnd} & \code{22} / \code{6} & Hour (IST, 24\,h) & \code{F2}, \code{F3}, \code{F6}, \code{F9}, \code{F11}, \code{F16}, \code{F18}, \code{F19} \\
+\code{nightShare} & \code{40} & Percent (\%) & \code{F9} (\textit{Night activity} rule) \\
+\code{burstMin} / \code{burstHours} & \code{30} / \code{36} & Records / Hours & \code{F9} (\textit{Burst then silence} rule) \\
+\code{silenceDays} & \code{5} & Days & \code{F9} (\textit{Burst then silence} \& \textit{Long silence}) \\
+\code{newContactMin} & \code{15} & Records & \code{F9} (\textit{New contact} rule, $\ge 20$\,d after start) \\
+\code{oneWayMin} & \code{12} & Records & \code{F9} (\textit{One-way contact} rule) \\
+\code{colocGap} & \code{45} & Minutes & \code{F6} (\textit{Co-location} default gap) \\
+\bottomrule
+\end{tabularx}
+\caption{Default Case Thresholds (\code{web/src/server/store.ts})}
+\label{tab:thresholds}
+\end{table}
+
+\subsection{Deep-Linkable URL Query Parameter Contracts}
+Every filter, slider, and selection inside Analyse is encoded in the browser URL query string via \code{useSearchParams()}, ensuring reproducible links for saved findings (\code{origin.ref}), notifications, and Ask \code{openAs} handoffs:
+
+\begin{longtable}{@{}l l p{8.8cm}@{}}
+\caption{URL Query Parameter Contracts Across Analyse Routes} \label{tab:urlparams} \\
+\toprule
+\textbf{Route} & \textbf{Query Keys} & \textbf{Semantics \& Default Behaviour} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Route} & \textbf{Query Keys} & \textbf{Semantics \& Default Behaviour} \\
+\midrule
+\endhead
+\code{F2} & \code{subject}, \code{tod} & Subject letter (\code{all} default) and \code{tod=night}. \\
+\code{F3} & \code{subjects}, \code{tod}, \code{min}, \code{hide}, \code{region} & Comma-separated letters, \code{night|day}, min count, \code{hide=1} (service), Venn region key. \\
+\code{F4} & \code{from}, \code{to}, \code{subjects} & Epoch ms or \code{datetime-local} bounds (defaults to handover day or authority span). \\
+\code{F5} & \code{subject}, \code{compare}, \code{from}, \code{to} & Primary subject, comparison subject letter, and window bounds. \\
+\code{F6} & \code{pair}, \code{gap}, \code{tod} & Sorted 2-letter pair (e.g., \code{S1S2}), gap in min (\code{45}), \code{night|day}. \\
+\code{F8} & \code{ip}, \code{port}, \code{t}, \code{traw} & Public IP, port integer, converted IST epoch ms, raw input string. \\
+\code{F11} & \code{view}, \code{min}, \code{tod}, \code{service} & \code{links|matrix|graph}, min edge weight (\code{1} or \code{6}), \code{tod=night}, \code{service=1}. \\
+\code{F12} & \code{line}, \code{zone}, \code{tol}, \code{win}, \code{pick} & Raw login string, zone override, tolerance s (\code{60}), CDR window min (\code{15}), chosen session ID. \\
+\code{F13} & \code{win}, \code{run}, \code{near}, \code{sel}, \code{a}, \code{b}, \code{day} & LCS time window min (\code{10}), min run (\code{4}), near km (\code{1.5}), selected pair/day key. \\
+\code{F14} & \code{gap}, \code{r}, \code{quiet} & New-number window min (\code{15}), radius km (\code{2}), silence hours (\code{6}). \\
+\code{F15} & \code{port}, \code{min} & Target UDP port (\code{3478}), minimum burst bytes (\code{20000}). \\
+\code{F18} & \code{s} & Comma-separated subject letters for night-activity filtering. \\
+\code{F19} & \code{site}, \code{from}, \code{to}, \code{show} & Dump site key, \code{HH:MM} IST window on 24 Sep, \code{show=all} (unfiltered bystanders). \\
+\bottomrule
+\end{longtable}
+
+\subsection{FastAPI Unit Server Endpoints \& Polars/DuckDB Execution}
+When connected to the Python unit server (\code{backend/app/main.py}), Analyse parity checks and tool executions route through authenticated HTTP endpoints protected by per-launch 256-bit session tokens (\code{X-Anik-Token}) or mutual TLS client certificates:
+\begin{itemize}
+  \item \code{GET /api/tools} \& \code{POST /api/cases/\{case\_id\}/tools/\{name\}}: Exposes the 17-tool analytical registry (\code{registry.py}) backed by \textbf{Polars} dataframes (\code{ps03\_tools.py}, \code{movement.py}) and \textbf{DuckDB} SQL queries (\code{cgnat.py}).
+  \item \code{GET /api/cases/\{case\_id\}/files}: Validates every ingested file on disk against \code{MANIFEST.csv} row counts and SHA-256 checksums, powering the integrity line inside \code{UnitCheck}.
+  \item \code{GET /api/cases/\{case\_id\}/records}: Streams paginated, source-cited CDR and dump records directly from the Polars frame, enforcing \code{records.read} permissions and writing \code{records.viewed} audit entries.
+\end{itemize}
+
+\end{document}
