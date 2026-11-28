@@ -888,4 +888,6 @@ export const hi: Record<keyof typeof en, string> = {
   'up.m.Byhand': 'हाथ से',
   'q.notGiven': 'नहीं दिया गया',
   'q.workbook': 'पढ़ी गई एक्सेल शीट (पंक्तियाँ)',
+  'pt.burst': '{number} ने {to} तक के 30 मिनट में {events} कॉल कीं।',
+  'an.colocation': 'दो सब्जेक्ट {w} मिनट के भीतर एक ही टावर पर रहे, ऐसे पल: {n}।',
 };

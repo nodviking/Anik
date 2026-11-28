@@ -1,0 +1,28 @@
+{
+ "case": "CR-2026-0301",
+ "facts": [
+  {"id": "hub", "plain": "Every suspect calls one number (the hub) 7001800008.",
+   "analysis": "common", "params": {"subjects": ["7001100001", "7001200002", "7001300003", "7001400004", "7001500005", "7001600006"]},
+   "expect": {"path": "numbers[0]", "number": "7001800008", "subjects": 6},
+   "ask": "Which number do all the suspects call?"},
+  {"id": "night", "plain": "Suspect 1 and Suspect 2 talk late at night.",
+   "analysis": "night", "params": {"subject": "7001100001"}, "expect": {"path": "pairs[0]", "number": "7001200002"},
+   "ask": "raat mein 7001100001 kisse baat karta hai"},
+  {"id": "handset_swap", "plain": "Suspect 2 (7001200002) changes handset on 01-08-2026.",
+   "analysis": "devices", "params": {}, "expect": {"handset_change": "7001200002", "since": "2026-08-01"},
+   "ask": "7001200002 ने फ़ोन कब बदला?"},
+  {"id": "sim_swap", "plain": "Suspect 3's handset carries a new SIM, 7001300099, from 15-08-2026.",
+   "analysis": "devices", "params": {}, "expect": {"sim_change_numbers": ["7001300003", "7001300099"]},
+   "ask": "Did anyone put a new SIM in a suspect's phone?"},
+  {"id": "colocation", "plain": "Suspect 1 and Suspect 4 are on the same tower on 05-08-2026, 9 minutes apart.",
+   "analysis": "colocation", "params": {"subjects": ["7001100001", "7001400004"], "window_min": 15, "from": "05-08-2026", "to": "05-08-2026"},
+   "expect": {"moment": ["7001100001", "7001400004"], "cell": "404-70-1402-21007", "max_minutes": 15},
+   "ask": "Were 7001100001 and 7001400004 at the same tower on 05-08-2026?"},
+  {"id": "ip_lookup", "plain": "Public IP 106.0.5.20, port 41234, at 12-08-2026 21:38:10 is Suspect 1.",
+   "analysis": "ipdr_lookup", "params": {"ip": "106.0.5.20", "port": 41234, "at": "12-08-2026 21:38:10"}, "expect": {"subscribers": ["7001100001"]},
+   "ask": "Who used IP 106.0.5.20 port 41234 at 12-08-2026 21:38:10?"},
+  {"id": "burst", "plain": "Suspect 1 makes 10 calls in the half hour before the extortion message of 12-08-2026 21:40.",
+   "analysis": "patterns", "params": {"subject": "7001100001"}, "expect": {"burst_number": "7001100001", "before": "2026-08-12 21:40:00", "min_events": 8},
+   "ask": "Any unusual burst of calls by 7001100001?"}
+ ]
+}

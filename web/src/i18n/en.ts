@@ -886,4 +886,6 @@ export const en = {
   'up.m.Byhand': 'By hand',
   'q.notGiven': 'Not given',
   'q.workbook': 'Excel sheets read (rows)',
+  'pt.burst': '{number} made {events} calls in the 30 minutes up to {to}.',
+  'an.colocation': 'Moments two subjects were on the same tower within {w} minutes: {n}.',
 };

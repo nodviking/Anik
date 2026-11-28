@@ -30,13 +30,20 @@ def test_legacy_off_hides_old_case_and_pages(fresh_state: Path, monkeypatch: pyt
     assert "F5" in routes.allowed(("IO",)) and allowed(o, "records.read", "CR-2026-0214")
 
 
-def test_demo_case_seeds_through_v5(fresh_state: Path) -> None:
+def test_demo_case_seeds_through_v5_and_every_planted_fact_is_found(fresh_state: Path) -> None:
+    import sys
+
     from app.ingest import demo, store
-    story = demo.seed()
-    assert story and story["rows"] > 200_000
+    story = demo.seed(scale=0.15)
+    assert story
     fs = store.files(demo.CASE)
-    assert len(fs) == 31 and all(f["status"] == "imported" for f in fs)
-    assert sum(f["quality"]["rows"] for f in fs) > 240_000
+    layouts = {(f["layout"], f["operator"]) for f in fs}
+    assert len(layouts) == 12 and all(f["status"] == "imported" for f in fs)  # every layout of the index
+    assert all((f.get("provenance") or {}).get("sender") for f in fs)  # custody details on every file
     labels = {s["value"]: s["label"] for s in store.subjects(demo.CASE)}
-    assert labels["7000100001"] == "Caller who threatened the victims"
+    assert labels["7001900009"] == "Complainant" and labels["7001100001"].startswith("Suspect 1")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "seed"))
+    from check_facts import check
+    res = check(demo.CASE)
+    assert all(r["analysis"] for r in res), [(r["fact"], r["evidence"]) for r in res if not r["analysis"]]
     assert demo.seed() is None  # once only

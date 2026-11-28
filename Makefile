@@ -3,7 +3,7 @@ certs:
 	sh ops/pki/make-dev-certs.sh
 check:
 	cd web && npm run typecheck && node tools/lint-copy.mjs && node tools/i18n-check.mjs
-	backend/.venv/bin/ruff check backend scripts ops/proxy && cd backend && .venv/bin/mypy app
+	backend/.venv/bin/ruff check backend scripts seed ops/proxy && cd backend && .venv/bin/mypy app
 test:
 	cd web && npm test
 	cd backend && .venv/bin/python -m pytest -q

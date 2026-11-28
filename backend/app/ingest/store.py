@@ -206,7 +206,7 @@ def _next_id(case_id: str) -> str:
 def provenance_of(p: dict[str, Any] | None) -> dict[str, str]:
     """Who sent the file, when it was received and how: free text, kept short, into the chain of custody."""
     p = p or {}
-    return {k: str(p.get(k) or "").strip()[:200] for k in ("sender", "received_on", "medium") if str(p.get(k) or "").strip()}
+    return {k: str(p.get(k) or "").strip()[:200] for k in ("sender", "received_on", "medium", "reference") if str(p.get(k) or "").strip()}
 
 
 def new_file(case_id: str, name: str, src: Path, sha: str, by: str, move: bool = False, wait: bool = False, provenance: dict[str, Any] | None = None) -> str:

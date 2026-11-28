@@ -2,6 +2,7 @@
 
 Newest first. One line per commit: time, hash, summary.
 
+- 2026-11-29 01:24 (this commit) feat(seed): the demo case built through the real importer, with planted facts that are tested
 - 2026-11-29 00:56 ed5d439 docs(v5): routing score, the v5 demo, field check and the smaller gaps in the test report
 - 2026-11-29 00:56 0d7ea48 feat(evidence, report): provenance on upload, Excel operator files, Hindi PDF report
 - 2026-11-29 00:43 8392300 fix(import): the field check on the organisers' sample flags no file; coverage requires it

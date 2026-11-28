@@ -243,10 +243,43 @@ def patterns(s: Scope, subject: str | None = None) -> dict[str, Any]:
         for r in con.execute(f"""SELECT target, other, start::DATE d, count(*) n, arg_min(file_id, start), arg_min(line_no, start) FROM {q} AND other IS NOT NULL AND service = 'VOICE' AND duration < 10
               GROUP BY 1, 2, 3 HAVING count(*) >= 5 ORDER BY n DESC LIMIT 20""", a).fetchall():
             found.append({"rule": "short_burst", "number": r[0], "other": r[1], "day": str(r[2]), "events": r[3], "cite": _cite(r[4], r[5])})
+        # call bursts: 8 or more outgoing calls by one number within 30 minutes (each burst once, at its busiest point)
+        for r in con.execute(f"""SELECT target, start, n, file_id, line_no FROM (SELECT target, start, file_id, line_no,
+              count(*) OVER (PARTITION BY target ORDER BY start RANGE BETWEEN INTERVAL 30 MINUTE PRECEDING AND CURRENT ROW) AS n
+              FROM {q} AND service IN ('VOICE', 'VIDEO') AND direction = 'OUT') WHERE n >= 8
+              QUALIFY row_number() OVER (PARTITION BY target, date_trunc('hour', start) ORDER BY n DESC, start DESC) = 1 ORDER BY n DESC LIMIT 20""", a).fetchall():
+            found.append({"rule": "burst", "number": r[0], "to": _j(r[1]), "events": r[2], "cite": _cite(r[3], r[4])})
+        found.sort(key=lambda x: {"burst": 0, "night_only": 1, "short_burst": 2, "busy_day": 3, "gap": 4}.get(str(x["rule"]), 9))
         return _out(s, len(found), ("an.patterns", {"n": len(found)}), patterns=found[:200])
     finally:
         con.close()
 
+
+
+def colocation(s: Scope, subjects: list[str] | None = None, window_min: int = 15, limit: int = 60) -> dict[str, Any]:
+    """Two subjects served by the same cell within window_min minutes of each other: each moment with both rows cited."""
+    subs = _subjects(s, subjects)
+    con = connect()
+    try:
+        if len(subs) < 2:
+            return _out(s, 0, ("an.common.needTwo", {}), moments=[], pairs=[])
+        marks = ", ".join("?" for _ in subs)
+        q, a = _base(s, f"target IN ({marks}) AND cell_first IS NOT NULL")
+        con.execute(f"CREATE TEMP TABLE pts AS SELECT target, cell_first AS cell, start, epoch(start) AS t, file_id, line_no FROM {q}", [*a, *subs])
+        w = int(window_min) * 60
+        rows = con.execute(f"""SELECT a.target, b.target, a.cell, a.start, b.start, abs(a.t - b.t) / 60.0 AS gap, a.file_id, a.line_no, b.file_id, b.line_no
+              FROM pts a JOIN pts b ON a.cell = b.cell AND a.target < b.target AND b.t BETWEEN a.t - {w} AND a.t + {w}
+              QUALIFY row_number() OVER (PARTITION BY a.target, b.target, a.cell, date_trunc('hour', a.start) ORDER BY abs(a.t - b.t)) = 1
+              ORDER BY a.start LIMIT 5000""").fetchall()
+        pairs: dict[tuple[str, str], int] = {}
+        for r in rows:
+            pairs[(r[0], r[1])] = pairs.get((r[0], r[1]), 0) + 1
+        moments = [{"a": r[0], "b": r[1], "cell": r[2], "at_a": _j(r[3]), "at_b": _j(r[4]), "minutes": round(r[5], 1), "cite_a": _cite(r[6], r[7]), "cite_b": _cite(r[8], r[9])} for r in rows]
+        top = sorted(pairs.items(), key=lambda x: -x[1])
+        return _out(s, len(rows), ("an.colocation", {"n": len(rows), "pairs": len(pairs), "w": window_min}), window_min=window_min,
+                    pairs=[{"a": k[0], "b": k[1], "moments": n} for k, n in top], moments=moments[:limit] if len(moments) > limit else moments)
+    finally:
+        con.close()
 
 def ipdr_lookup(s: Scope, ip: str, port: int | None, at: str, tolerance_s: int = 60) -> dict[str, Any]:
     """Given a public IP, port and time: the subscriber sessions that held them."""
@@ -357,7 +390,7 @@ def compare(case_id: str, sides: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 ANALYSES: dict[str, Callable[..., dict[str, Any]]] = {"contacts": contacts, "common": common, "network": network, "night": night, "ratio": ratio, "devices": devices, "locations": locations,
-            "patterns": patterns, "cgnat": cgnat, "services": services, "summary": summary}
+            "patterns": patterns, "cgnat": cgnat, "services": services, "summary": summary, "colocation": colocation}
 
 
 def run(name: str, s: Scope, p: dict[str, Any]) -> dict[str, Any]:
@@ -370,7 +403,9 @@ def run(name: str, s: Scope, p: dict[str, Any]) -> dict[str, Any]:
     if name in ("contacts", "night", "locations", "patterns") and p.get("subject"):
         kw["subject"] = str(p["subject"])
         s.subject = None  # the analysis applies the subject itself (as target), not as any party
-    if name in ("common", "network") and p.get("subjects"):
+    if name == "colocation" and p.get("window_min"):
+        kw["window_min"] = int(p["window_min"])
+    if name in ("common", "network", "colocation") and p.get("subjects"):
         kw["subjects"] = [str(x) for x in p["subjects"]]
     return fn(s, **kw)
 
