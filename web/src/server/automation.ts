@@ -66,6 +66,7 @@ export const auto = {
   cancel: (id: string) => send<Job>(`/api/jobs/${encodeURIComponent(id)}/cancel`, {}),
   rerun: (id: string) => send<Job>(`/api/jobs/${encodeURIComponent(id)}/rerun`, {}),
   status: () => send<RunnerStatus>('/api/automation/status'),
+  nightlyNow: () => send<Job>('/api/automation/nightly/run', {}),
   intake: (caseId: string) => send<Intake>(`/api/cases/${encodeURIComponent(caseId)}/intake`),
   resolve: (caseId: string, f: IntakeFile, action: 'import_day_first' | 'dismiss') => send<{ status: string }>(`/api/cases/${encodeURIComponent(caseId)}/intake/resolve`, { sha256: f.sha256, seen_at: f.seen_at, action }),
   refresh: (caseId: string) => send<Refresh>(`/api/cases/${encodeURIComponent(caseId)}/refresh/latest`),

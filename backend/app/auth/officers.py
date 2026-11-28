@@ -20,7 +20,12 @@ SUPERVISORS = [o for o, (r, _) in DEV_OFFICERS.items() if "SV" in r]
 ADMINS = [o for o, (r, _) in DEV_OFFICERS.items() if "AD" in r]
 
 
+SYSTEM = "AUTOMATION"  # the unit's own scheduled jobs: no role in the permission table, no case membership
+
+
 def get(officer_id: str, device: str | None = None) -> Officer:
+    if officer_id == SYSTEM:
+        return Officer(SYSTEM, ("SYS",), set(), device=None)
     roles, cases = DEV_OFFICERS[officer_id]
     return Officer(officer_id, roles, set(cases), device=device)
 

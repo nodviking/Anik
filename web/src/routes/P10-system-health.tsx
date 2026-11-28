@@ -23,6 +23,7 @@ function AutomationRunner() {
         ['Last nightly run', night ? `${fmtDateTime(ms(night.at))}: ${Object.entries(night.results).map(([k, v]) => `${k} ${typeof v === 'object' && v && 'ok' in v ? ((v as { ok: boolean }).ok ? 'passed' : 'failed') : String(v)}`).join(', ')}` : 'Not run yet (01:30 IST)'],
         ['Last daily digest', d.last_digest ? fmtDateTime(ms(d.last_digest)) : 'Not sent yet (09:00 IST)'],
       ]} />
+      <div style={{ marginTop: 10 }}><Button small onClick={async () => { await auto.nightlyNow(); setTimeout(() => st.refetch(), 4000); }}>Run the nightly checks now</Button></div>
       {d.failures.length > 0 && <><h3 style={{ margin: '12px 0 6px', fontSize: 15 }}>Last failures</h3><ul className="list-ruled">{d.failures.map((f) => <li key={f.id} className="item"><a href={`/automation/jobs/${f.id}`} className="mono small">{f.id}</a><span className="grow small">{f.label}{f.case_id ? `, ${f.case_id}` : ''}: {f.error}</span><span className="small muted nowrap">{fmtDateTime(ms(f.finished_at))}</span></li>)}</ul></>}
     </>
   );

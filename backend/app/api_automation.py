@@ -105,6 +105,14 @@ def mount(app: Any, officer: Any) -> None:
         _manage(o, runner.get(job_id))
         return job_view(o, runner.rerun(job_id, o.id)) or {}
 
+    @router.post("/api/automation/nightly/run")
+    def nightly_now(o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not any(r in ("SV", "AD") for r in o.roles):
+            raise HTTPException(403, "Supervisors and administrators run the nightly checks by hand.")
+        j = runner.enqueue("unit.nightly", on_behalf="AUTOMATION", trigger=f"nightly checks run by hand by {o.id}", key=f"nightly:manual:{int(time.time())}")
+        audit(o.id, "automation.nightly.requested", o.device, job=j["id"])
+        return job_view(o, j) or {}
+
     @router.get("/api/automation/status")
     def automation_status(o: Officer = Depends(officer)) -> dict[str, Any]:
         if not allowed(o, "automation.unit"):

@@ -7,7 +7,23 @@ import { AccentControl, accentLabAllowed } from '../shell/AccentLab';
 import { defaultPrefs } from '../server/store';
 import type { Preferences } from '../server/types';
 import { auto } from '../server/automation';
+import { AutomationPaused, useAuto } from '../components/automation';
 import { unitProvider, unitSetProvider, unitTestProvider, type AiProvider } from '../server/unit';
+
+/** v4: the daily automation digest at 09:00 IST, kept on the unit server. */
+function DigestSwitch() {
+  const q = useAuto(['prefs'], () => auto.prefs());
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="span-12 panel" aria-labelledby="digest-h">
+      <h2 id="digest-h" style={{ marginBottom: 4 }}>Daily automation digest</h2>
+      <p className="small muted" style={{ marginBottom: 10 }}>At 09:00 a short Inbox item lists files imported, refreshes, watchlist hits and drafted requisitions from the last day.</p>
+      {q.down ? <AutomationPaused compact /> : !q.data ? <p className="small muted">{q.error || 'Checking.'}</p> : (
+        <label className="switch"><input type="checkbox" role="switch" checked={q.data.digest} disabled={busy} onChange={async (e) => { setBusy(true); await auto.setPrefs({ digest: e.target.checked }); await q.refetch(); setBusy(false); }} />Send me the daily digest</label>
+      )}
+    </section>
+  );
+}
 
 /** Ask's model: local Ollama (default) or gpt-oss-120b on Groq. Switching on Groq needs a key the first time. */
 function AiModelSection() {
@@ -92,6 +108,7 @@ export default function PreferencesPage() {
           <p style={{ marginTop: 12 }}>A and B both contacted +91 98293 01930 at night.</p>
           <div className="row"><Button kind="primary">Verify finding</Button><Button>Pin to board</Button></div>
         </section>
+        <DigestSwitch />
         <section className="span-12 panel" id="notifications">
           <h2 style={{ marginBottom: 12 }}><span className="secno">04</span>Notifications</h2>
           <div className="tablewrap"><table className="t"><thead><tr><th><button>Event</button></th><th><button>How you are told</button></th></tr></thead><tbody>
