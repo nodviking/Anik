@@ -270,3 +270,95 @@ are met with under a second to spare; the cost is CSV splitting and cleaning in 
 - **Provenance on upload** (who sent the file, received on, medium) is not asked on the new upload page; the
   file's SHA-256, size, uploader and time are kept.
 - **xlsx operator files** are not read by the v5 engine (every file in the sample is CSV).
+
+
+## Follow-up (29-11-2026): model routing, the v5 demo, field check, smaller gaps
+
+### Ask: the model routes, the rules are the fallback
+
+The model chosen in Preferences (local Ollama `qwen3:8b`, or Groq `gpt-oss-120b` when the officer opted in) only
+picks one v5 analysis and its parameters, as JSON constrained to a schema. Every fact and citation still comes from
+that analysis; numbers, IPs and IMEIs the model returns are kept only when they appear in the question. The guilt and
+identity guards run first; the rules route when the model is off, slow or unusable. Relative dates count back from
+the case's last record. `scripts/v5_route_eval.py` asks 15 questions (English, Hindi, Hinglish, unusual wording,
+typos, relative dates, one unanswerable). A question passes when the analysis and its parameters are right and the
+answer has cited facts (or says the data does not show it, where that is expected).
+
+| Router | Correct | Fell back to the rules | Time for all 15 |
+|---|---|---|---|
+| Rules only (model off) | **12 of 15** | n/a | 0.3 s |
+| Local model (Ollama, qwen3:8b) | **15 of 15** | 0 | 51.1 s |
+| Groq (gpt-oss-120b) | **15 of 15** | 0 | 12.6 s |
+
+The rules miss "how many times did A and B speak" (two numbers without the word between), "a number all our
+suspects keep calling" (no keyword for common) and "ने फ़ोन कब बदला" (a word between फ़ोन and बदला). Groq rate-limited
+the first run (HTTP 429): calls now retry once after the time Groq asks for, at most 5 s.
+
+| # | Question | Expected | Rules | Ollama | Groq |
+|---|---|---|---|---|---|
+| 1 | Who did 7000100001 talk to the most? | contacts | Pass | Pass | Pass |
+| 2 | How many times did 7000100001 and 7000900002 speak, and when was the first call? | between | Fail (contacts) | Pass | Pass |
+| 3 | Is there any number that all our suspects keep calling? | common | Fail (contacts) | Pass | Pass |
+| 4 | Which number did 7000100001 ring late at night? | night | Pass | Pass | Pass |
+| 5 | Trace the movement of 7000100001 across towers on 20-07-2026 | locations | Pass | Pass | Pass |
+| 6 | 7000200002 ने फ़ोन कब बदला? | devices | Fail (nodata) | Pass | Pass |
+| 7 | 7000100001 रात में किससे बात करता है? | night | Pass | Pass | Pass |
+| 8 | संदिग्धों के साझा नंबर कौन से हैं? | common | Pass | Pass | Pass |
+| 9 | 7000300003 pichle hafte kahan kahan gaya tha | locations | Pass | Pass | Pass |
+| 10 | bhai 7000100001 ka sabse zyada baat kisse hoti hai | contacts | Pass | Pass | Pass |
+| 11 | who usd ip 106.0.0.10 port 40001 on 20-07-2026 10:15:30 | ipdr_lookup | Pass | Pass | Pass |
+| 12 | which apps or services do the internet sessions show | services | Pass | Pass | Pass |
+| 13 | any phone swaps or imie changes for 7000200002 last week? | devices | Pass | Pass | Pass |
+| 14 | Anything odd in the records, like the phone going quiet for days? | patterns | Pass | Pass | Pass |
+| 15 | What was the weather in Jaipur on the day of the hand over? | nodata | Pass | Pass | Pass |
+
+### The demo starts on the v5 path
+
+- `CR-2026-0301`, "Sextortion calls and money mules, Jaipur": synthetic, seeded once through the v5 importer when the
+  unit server starts (`ANIK_DEMO_SEED=0` turns it off). 31 files, 250,616 rows: one file of every layout plus six months
+  of a story at believable volumes (`_generators/ps03/synth_story.py`): about 90 calls a day for the caller, a long tail
+  of everyday contacts, busy tower dumps of the hand-over afternoon, a month of IPDR behind a shared CGNAT address.
+- Without `ANIK_LEGACY_DEMO=1` the unit server lists only cases opened on it, refuses the old demo cases in every
+  case-scoped permission, offers only the v5 pages (`backend/app/legacy.py`) and does not seed the old training case;
+  the page hides every other route and menu item.
+- Hindi walk over every route each role can reach (`REACHABLE=1 node tools/i18n-walk.mjs`), with the demo case:
+
+| Role (officer) | Reachable routes | With English interface words |
+|---|---|---|
+| Lead IO (RJ-CYB-2231) | 44 | 0 |
+| Analyst (RJ-CYB-3058) | 43 | 0 |
+| Supervisor (RJ-CYB-1102) | 42 | 0 |
+| Reviewer (RJ-LGL-0412) | 40 | 0 |
+| Auditor (RJ-AUD-0207) | 28 | 0 |
+| Administrator (RJ-CYB-2690) | 27 | 0 |
+
+  Words not counted as English: data (numbers, names, file names, case titles, the officer's own questions), product
+  names (Ollama, Groq, Qwen, the Groq address) and abbreviations kept in both languages (CDR, IPDR, IMEI, SMS, FIR).
+  The older pages still in English (about 1,185 literal strings) are reachable only with `ANIK_LEGACY_DEMO=1`.
+- The browser flow (`web/tools/v5-flows.mjs`) passes 31 of 31 with legacy off.
+
+### Field check on the organisers' sample (counts only)
+
+`scripts/v5_field_check.py` first flagged 29 of 110 files. Causes and fixes:
+
+| Flag | Files | Cause | Fix |
+|---|---|---|---|
+| public IP missing, 12 to 75% | Airtel IPDR (8 files) | A field with two source columns (`Source_Public_IPv4`, `Source_Public_IPv6`) read only the first column in the header | Parser fix: the first column with a value wins, row by row (also destination IP) |
+| public IP missing, 100% | Airtel private-IPv6 report (2 files) | Rows carry only the IPv6 address | Layout fix: public IP is the IPv4 address, else the IPv6 one (IPv6 is not shared behind NAT) |
+| duration missing | Jio CDR (11 files) | Every empty duration was on an SMS row | Report fix: a duration is missing only on a call |
+| public port missing | Jio DOT31 IPDR (8 files) | IPv6 address allocations with no port in the source | Report fix: a port is needed only behind NAT (IPv4); the IP lookup treats an IPv6 match without a port as exact |
+| outside period, 2 to 4 rows | Airtel IPDR by public IP (3 files) | Sessions starting seconds into the last minute of a window given to the minute | A period given to the minute covers the whole minute |
+
+After the fixes: **0 of 110 files flagged**, row counts unchanged (100% of data lines read in every file), and 0 of
+18 synthetic files flagged. `scripts/v5_parser_coverage.py` now passes only when the field check flags nothing and
+every recognised file reads at least 98% of its data lines.
+
+### Smaller gaps
+
+- Add evidence asks who sent the files, when they were received and how; it goes into the audit event, the file's
+  custody on the quality page and the report's file list.
+- `.xlsx` and `.xls` operator files are read sheet by sheet through the same layout registry (the workbook stays the
+  write-once original); tests compare them with the CSV row for row.
+- The draft report PDF follows the officer's language, made with fpdf2 and HarfBuzz shaping and Noto Sans Devanagari
+  (SIL Open Font License). Hindi renders correctly and stays text. Known limit: copying Hindi out of the PDF can insert
+  control characters at conjuncts and give a pre-base vowel sign in display order.
