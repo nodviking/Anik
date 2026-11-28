@@ -50,31 +50,40 @@
   --sticky: #f6e7a6;
   --newsprint: #f4f1ea;
 
-  /* card lift on hover (StoreEnv): no shadow at rest */
-  --shadow-hover: 0 1px 2px rgba(14, 14, 14, 0.04), 0 8px 24px rgba(14, 14, 14, 0.06);
+  /* StoreEnv terminal & dark showcase surfaces */
+  --term: #0b0b0b;
+  --term-2: #161616;
+  --term-line: #262626;
+  --term-ink: #f5f5f5;
+
+  /* card lift on hover (StoreEnv): hairline rest, soft lift on hover */
+  --shadow-rest: 0 1px 2px rgba(10, 10, 10, 0.04);
+  --shadow-hover: 0 1px 2px rgba(10, 10, 10, 0.04), 0 12px 28px rgba(10, 10, 10, 0.07);
 
   /* overlays */
-  --scrim: rgba(14, 14, 14, 0.36);
-  --ink-a10: rgba(14, 14, 14, 0.1);
-  --ink-a20: rgba(14, 14, 14, 0.2);
-  --ink-a40: rgba(14, 14, 14, 0.4);
-  --inv-a15: rgba(255, 255, 255, 0.15);
-  --inv-a70: rgba(255, 255, 255, 0.7);
+  --scrim: rgba(10, 10, 10, 0.4);
+  --ink-a10: rgba(10, 10, 10, 0.08);
+  --ink-a20: rgba(10, 10, 10, 0.18);
+  --ink-a40: rgba(10, 10, 10, 0.4);
+  --inv-a15: rgba(255, 255, 255, 0.14);
+  --inv-a70: rgba(255, 255, 255, 0.72);
 
-  /* radius */
+  /* radius (StoreEnv) */
+  --r-sheet: 28px;
   --r-rail: 24px;
   --r-panel: 24px;
-  --r-card: 20px;
-  --r-input: 14px;
+  --r-card: 22px;
+  --r-input: 12px;
   --r-pill: 999px;
 
   /* spacing */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
 
-  --shadow-pop: 0 8px 24px rgba(14, 14, 14, 0.08);
+  --shadow-pop: 0 12px 32px rgba(10, 10, 10, 0.1);
 
-  /* type */
+  /* type (StoreEnv Inter + Inter Tight display + JetBrains Mono) */
   --font: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --display: 'Inter Tight', 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   --serif: 'Source Serif 4', Georgia, serif;
   --font-hi: 'Noto Sans Devanagari', 'Inter', sans-serif;
@@ -87,6 +96,7 @@
   --fs-label: 13px;
 
   --rail-w: 72px;
+  --main-w: 288px;
   --panel-w: 248px;
   --drawer-w: 440px;
   --row-h: 44px;
@@ -113,4 +123,14 @@ html[data-density='Compact'] { --row-h: 36px; }
 html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-motion='reduce'] *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion='full']) *, html:not([data-motion='full']) *::before, html:not([data-motion='full']) *::after { animation: none !important; transition: none !important; }
+}
+
+/* StoreEnv home hero: black card with a warm orange glow from the upper right */
+:root {
+  --hero-bg:
+    radial-gradient(60% 90% at 62% 18%, rgba(214, 140, 96, 0.85) 0%, rgba(160, 82, 40, 0.55) 35%, rgba(0, 0, 0, 0) 70%),
+    radial-gradient(50% 80% at 98% 30%, rgba(196, 92, 34, 0.9) 0%, rgba(0, 0, 0, 0) 70%),
+    #050505;
+  --hero-ink: #ffffff;
+  --hero-ink-2: rgba(255, 255, 255, 0.78);
 }

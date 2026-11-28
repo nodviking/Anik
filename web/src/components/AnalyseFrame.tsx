@@ -65,15 +65,15 @@ export function AnalyseFrame({ children }: { children: ReactNode }) {
   return (
     <div className="analyse-tool">
       <div className="toolbar">
-        <Link to={board} className="backlink plain"><ArrowLeft size={16} aria-hidden="true" />All tools</Link>
+        <Link to={board} className="backlink plain"><ArrowLeft size={16} aria-hidden="true" />Analyse</Link>
         <label className="toolswitch">
-          <span className="sr-only">Jump to another tool</span>
-          <select className="input" value={tool.slug} onChange={(e) => nav(toolPath(caseId, e.target.value))}>
-            {TOOLS.map((t) => <option key={t.slug} value={t.slug}>{t.label}</option>)}
+          <span className="sr-only">Open another tool</span>
+          <select className="input" value="" onChange={(e) => e.target.value && nav(toolPath(caseId, e.target.value))}>
+            <option value="" disabled>Open another tool</option>
+            {TOOLS.filter((t) => t.slug !== tool.slug).map((t) => <option key={t.slug} value={t.slug}>{t.label}</option>)}
           </select>
         </label>
       </div>
-      <p className="crumb"><span className="dot" aria-hidden="true" /><Link to={board}>Analyse</Link> / {tool.label}</p>
       {children}
     </div>
   );

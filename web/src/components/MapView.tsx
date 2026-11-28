@@ -61,7 +61,7 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
         style: baseStyle(st),
       });
       m.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
-      m.on('load', () => { map.current = m; setReady(true); if (import.meta.env.DEV) (window as unknown as { __trinetraMap?: MLMap }).__trinetraMap = m; });
+      m.on('load', () => { map.current = m; setReady(true); if (import.meta.env.DEV) (window as unknown as { __anikMap?: MLMap }).__anikMap = m; });
     });
     return () => { dead = true; map.current?.remove(); map.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

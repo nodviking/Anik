@@ -1,11 +1,10 @@
-// F1 Analyse: a board of live mini results, one per tool. Level 1 on each widget is its figure or sentence;
-// the whole card opens the full tool. Customise mode moves, resizes and hides widgets; the layout is kept per
-// officer and case, with a unit default from the case type.
+// F1 Analyse: three-tier StoreEnv layout. Key leads hero (level 1), Start here charts (level 2),
+// customisable More tools board, and Needs data bar when IPDR is absent.
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { HandsetRibbon, PresencePlot, RankedBars, Swimlanes } from '../viz/charts';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { ArrowUpRight } from 'lucide-react';
+import { HandsetRibbon, PresencePlot, RankedBars, Swimlanes } from '../viz/charts';
 import { analyseBoard } from '../lib/api';
 import { Load, PageHead, useApi } from '../components/ui';
 import { MiniBars, RankBars, Spark, WidgetBoard, useRestoreScroll, type Slot, type WidgetDef, type WidgetSize } from '../components/WidgetBoard';
@@ -63,21 +62,54 @@ const TIER3 = new Set(['cgnat', 'darkcalls', 'ipdr']);
 type T = Awaited<ReturnType<typeof analyseBoard.tiers>>;
 type Lead = T['leads'][number];
 
-/** Mini visuals for the key leads: six bars, a two span ribbon, a two line route. */
+/** Clean mini visuals for the key leads: grey context, single accent focus, crisp baseline. */
 function Mini({ l }: { l: Lead }) {
   if (l.kind === 'hub') {
     const v = l.mini as number[]; const max = Math.max(1, ...v);
-    return <svg viewBox="0 0 120 44" className="kl-mini" preserveAspectRatio="none" aria-hidden="true">{v.map((n, i) => <g key={i}><rect x={i * 20 + 2} y={34 - (n / max) * 30} width={14} height={(n / max) * 30} rx={2} fill="var(--accent-line)" /><text x={i * 20 + 9} y={43} textAnchor="middle" className="kl-tick">S{i + 1}</text></g>)}</svg>;
+    return (
+      <svg viewBox="0 0 132 52" className="kl-mini" aria-hidden="true">
+        <line x1={2} x2={130} y1={38} y2={38} stroke="var(--border-strong)" strokeWidth={1} />
+        {v.map((n, i) => {
+          const h = Math.max(3, (n / max) * 32);
+          const top = n === max;
+          return (
+            <g key={i}>
+              <rect x={i * 21 + 4} y={38 - h} width={15} height={h} rx={3} fill={top ? 'var(--accent-line)' : 'var(--ink-2)'} opacity={top ? 1 : 0.72} />
+              <text x={i * 21 + 11.5} y={49} textAnchor="middle" className="kl-tick">S{i + 1}</text>
+            </g>
+          );
+        })}
+      </svg>
+    );
   }
   if (l.kind === 'sim') {
-    const m = l.mini as { from: number; to: number; spans: { from: number; to: number; isNew: boolean }[] }; const x = (t: number) => 2 + ((t - m.from) / Math.max(1, m.to - m.from)) * 116;
-    return <svg viewBox="0 0 120 44" className="kl-mini" aria-hidden="true">{m.spans.map((sp, i) => <rect key={i} x={x(sp.from)} y={i ? 24 : 10} width={Math.max(3, x(sp.to) - x(sp.from))} height={10} rx={3} fill={sp.isNew ? 'var(--accent-line)' : 'var(--ink-30)'} />)}</svg>;
+    const m = l.mini as { from: number; to: number; spans: { from: number; to: number; isNew: boolean }[] };
+    const x = (t: number) => 4 + ((t - m.from) / Math.max(1, m.to - m.from)) * 124;
+    return (
+      <svg viewBox="0 0 132 52" className="kl-mini" aria-hidden="true">
+        <rect x={4} y={12} width={124} height={10} rx={5} fill="var(--surface-2)" />
+        <rect x={4} y={30} width={124} height={10} rx={5} fill="var(--surface-2)" />
+        {m.spans.map((sp, i) => (
+          <rect key={i} x={x(sp.from)} y={sp.isNew ? 30 : 12} width={Math.max(8, x(sp.to) - x(sp.from))} height={10} rx={5} fill={sp.isNew ? 'var(--accent-line)' : 'var(--ink-2)'} />
+        ))}
+      </svg>
+    );
   }
   const m = l.mini as { sites: string[]; a: { t: number; site: number }[]; b: { t: number; site: number }[] };
   const ts = [...m.a, ...m.b].map((p) => p.t); const t0 = Math.min(...ts), t1 = Math.max(...ts);
-  const x = (t: number) => 4 + ((t - t0) / Math.max(1, t1 - t0)) * 112, y = (i: number) => 4 + (i / Math.max(1, m.sites.length - 1)) * 36;
-  return <svg viewBox="0 0 120 44" className="kl-mini" aria-hidden="true"><polyline points={m.a.map((p) => `${x(p.t)},${y(p.site)}`).join(' ')} fill="none" stroke="var(--ink)" strokeWidth={2} /><polyline points={m.b.map((p) => `${x(p.t)},${y(p.site)}`).join(' ')} fill="none" stroke="var(--accent-line)" strokeWidth={2} strokeDasharray="4 3" /></svg>;
+  const x = (t: number) => 6 + ((t - t0) / Math.max(1, t1 - t0)) * 120;
+  const y = (i: number) => 8 + (i / Math.max(1, m.sites.length - 1)) * 36;
+  return (
+    <svg viewBox="0 0 132 52" className="kl-mini" aria-hidden="true">
+      {m.sites.map((s, i) => <line key={s} x1={6} x2={126} y1={y(i)} y2={y(i)} stroke="var(--border)" strokeWidth={1} />)}
+      <polyline points={m.a.map((p) => `${x(p.t)},${y(p.site)}`).join(' ')} fill="none" stroke="var(--ink)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points={m.b.map((p) => `${x(p.t)},${y(p.site)}`).join(' ')} fill="none" stroke="var(--accent-line)" strokeWidth={2} strokeDasharray="4 3" strokeLinecap="round" strokeLinejoin="round" />
+      {m.b.map((p, i) => <circle key={i} cx={x(p.t)} cy={y(p.site)} r={2.5} fill="var(--accent-line)" />)}
+    </svg>
+  );
 }
+
+const LEAD_KIND: Record<Lead['kind'], string> = { hub: 'Shared hub', sim: 'SIM in old handset', route: 'Route match' };
 
 function Tiers({ caseId }: { caseId: string }) {
   const q = useApi(['analyse-tiers', caseId], () => analyseBoard.tiers(caseId));
@@ -85,11 +117,17 @@ function Tiers({ caseId }: { caseId: string }) {
     <Load q={q} lines={6}>{(t) => (
       <>
         {t.leads.length > 0 && <section className="keyleads" data-level="1" aria-label="Key leads">
-          {t.leads.map((l) => (
-            <Link key={l.kind} to={l.href} className="kl plain">
-              <span className="eyebrow" style={{ margin: 0 }}>Key lead</span>
+          {t.leads.map((l, idx) => (
+            <Link key={l.kind} to={l.href} className={`kl plain ${idx === 0 ? 'primary' : ''}`}>
+              <div className="kl-top">
+                <span className="eyebrow" style={{ margin: 0 }}>{LEAD_KIND[l.kind]}</span>
+                <ArrowUpRight size={16} className="kl-go" aria-hidden="true" />
+              </div>
               <span className="kl-s">{l.sentence}.</span>
-              <span className="kl-row"><span className="kl-fig"><span className="n">{l.figure}</span><span className="u">{l.figLabel}</span></span><Mini l={l} /></span>
+              <span className="kl-row">
+                <span className="kl-fig"><span className="n">{l.figure}</span><span className="u">{l.figLabel}</span></span>
+                <Mini l={l} />
+              </span>
             </Link>
           ))}
         </section>}
@@ -112,7 +150,7 @@ export default function AnalyseHome() {
   useRestoreScroll('Analyse board', !!q.data);
   return (
     <div>
-      <PageHead eyebrow="Analyse" title="Analyse." sub="Key leads first, then the tools to start with. Every figure opens the rows behind it." />
+      <PageHead title="Analyse." sub="Key leads first, then the tools to start with. Every figure opens the rows behind it." />
       <Tiers caseId={caseId} />
       <Load q={q} lines={8}>
         {(d) => {
@@ -121,8 +159,7 @@ export default function AnalyseHome() {
           const layout = (d.layout as Slot[]).filter((x) => defs.some((w) => w.id === x.id)).map((x) => ({ ...x, size: x.size === 'W' || x.size === 'M' ? 'S' as const : x.size }));
           return (
             <>
-              <h2 className="sechead tierhead">More tools</h2>
-              <WidgetBoard name="Analyse board" defs={defs} layout={layout}
+              <WidgetBoard name="Analyse board" heading="More tools" defs={defs} layout={layout}
                 onSave={async (l) => { await analyseBoard.save(caseId, l); qc.setQueryData(['analyse-board', caseId], { ...d, layout: l }); }}
                 onReset={async () => { const l = await analyseBoard.reset(caseId); qc.setQueryData(['analyse-board', caseId], { ...d, layout: l }); return l as Slot[]; }} />
               {noIpdr && <section className="tier3" aria-label="Needs data">

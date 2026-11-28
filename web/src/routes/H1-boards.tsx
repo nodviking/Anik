@@ -24,7 +24,7 @@ export default function Boards() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Boards" sub="Working diagrams of subjects, numbers, places and notes." how={() => setHow(true)} actions={canEdit && d.mode === 'edit' && <div style={{ position: 'relative' }}>
+        <PageHead title="Boards" sub="Working diagrams of subjects, numbers, places and notes." how={() => setHow(true)} actions={canEdit && d.mode === 'edit' && <div style={{ position: 'relative' }}>
           <Button kind="primary" className="main" icon={<Plus size={18} />} onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu}>New board</Button>
           {menu && <div className="menu" role="menu"><button role="menuitem" onClick={async () => { const b = await boards.create(caseId, true); qc.invalidateQueries({ queryKey: [caseId] }); nav(`/cases/${caseId}/boards/${b.id}`); }}><Wand2 size={16} />From data</button><button role="menuitem" onClick={async () => { const b = await boards.create(caseId, false); nav(`/cases/${caseId}/boards/${b.id}`); }}><Plus size={16} />Blank</button></div>}
         </div>} />

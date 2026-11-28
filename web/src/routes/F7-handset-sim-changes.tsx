@@ -14,7 +14,7 @@ export default function DeviceChanges() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead eyebrow="Analyse" title="Handset and SIM changes" sub="Handsets matched on 14 digit IMEI across CDRs by number and by IMEI." />
+        <PageHead title="Handset and SIM changes" sub="Handsets matched on 14 digit IMEI across CDRs by number and by IMEI." />
         <SimChanges caseId={caseId} />
         <h2 className="gap24" style={{ marginBottom: 12 }}>Handset changes on one SIM</h2>
         {d.changes.length === 0 ? <Empty text="No handset or SIM changes in the records." /> : <div className="stack">{d.changes.map((c, i) => {
@@ -30,9 +30,12 @@ export default function DeviceChanges() {
                 <div className="span-6"><div className="label">Last record before</div><p className="nowrap small">{fmtDateTime(c.before.start_ts, true)} · {c.kind === 'Handset change' ? <Imei caseId={caseId} imei={c.from} /> : c.from} · {c.before.call_type} <Num caseId={caseId} n={c.before.b_party} /></p><Cites cites={citesOf([c.before])} /></div>
                 <div className="span-6"><div className="label">First record after</div><p className="nowrap small">{fmtDateTime(c.after.start_ts, true)} · {c.kind === 'Handset change' ? <Imei caseId={caseId} imei={c.to} /> : c.to} · {c.after.call_type} <Num caseId={caseId} n={c.after.b_party} /></p><Cites cites={citesOf([c.after])} /></div>
               </div>
-              <svg viewBox="0 0 900 50" width="100%" role="img" aria-label="Usage of old and new" style={{ marginTop: 12 }}>
-                <rect x="0" y="8" width={(c.beforeCount / total) * 900} height="16" fill="var(--border-strong)" /><rect x={(c.beforeCount / total) * 900} y="8" width={(c.afterCount / total) * 900} height="16" fill="var(--accent)" />
-                <text x="4" y="42" fontSize="12" fontFamily="JetBrains Mono">old {c.from}: {c.beforeCount} records</text><text x="896" y="42" fontSize="12" fontFamily="JetBrains Mono" textAnchor="end">new {c.to}: {c.afterCount} records</text>
+              <svg viewBox="0 0 900 50" width="100%" role="img" aria-label="Usage of old and new" style={{ marginTop: 14 }}>
+                <rect x="0" y="8" width="900" height="16" rx="8" fill="var(--surface-2)" />
+                <rect x="0" y="8" width={(c.beforeCount / total) * 900} height="16" rx="8" fill="var(--border-strong)" />
+                <rect x={(c.beforeCount / total) * 900} y="8" width={(c.afterCount / total) * 900} height="16" rx="8" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
+                <text x="4" y="42" fontSize="12" fontFamily="var(--mono)" fill="var(--ink-2)">old {c.from}: {c.beforeCount} records</text>
+                <text x="896" y="42" fontSize="12" fontFamily="var(--mono)" fill="var(--accent-ink)" fontWeight="600" textAnchor="end">new {c.to}: {c.afterCount} records</text>
               </svg>
               <details style={{ marginTop: 8 }}><summary>Records around the change</summary><table className="t"><tbody>{d.around[i].map((r) => <tr key={r.record_id} className={r.record_id === c.after.record_id ? 'hl' : ''}><td className="nowrap small">{fmtDateTime(r.start_ts)}</td><td>{r.call_type}</td><td><Num caseId={caseId} n={r.b_party} /></td><td className="small">{fmtDuration(r.duration_s)}</td><td className="mono small">{c.kind === 'Handset change' ? r.imei : r.imsi}</td></tr>)}</tbody></table></details>
             </section>

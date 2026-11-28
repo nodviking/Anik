@@ -70,7 +70,7 @@ export default function EvidenceFiles() {
       const canEx = (f: EvidenceFile) => !!s?.roles.includes('IO') && d.mode === 'edit' && f.status !== 'Excluded' && f.status !== 'Superseded';
       return (
         <div className={cur ? 'with-panel' : ''}>
-          <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Evidence" sub="Every file as received, with its processing stage and data quality." actions={<>
+          <PageHead title="Evidence" sub="Every file as received, with its processing stage and data quality." actions={<>
             {canAdd && d.mode === 'edit' && <LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`} icon={<Upload size={18} />}>Add files</LinkButton>}
             <MoreMenu label="More evidence actions" items={[{ label: 'Download hash report', onClick: () => hashReport(caseId) }, { label: 'Training samples', onClick: () => setSamples(true) }]} />
           </>} />
@@ -83,7 +83,8 @@ export default function EvidenceFiles() {
             const missing = new Set(db.records.filter((r) => r.case_id === caseId && r.flags.includes('unknown_tower') && r.req !== 'cell' && !r.flags.includes('damaged')).map((r) => r.cell_first)).size;
             const imgs = files.length - data.length;
             const parts = [`${ready} files ready`, damaged ? `${damaged} damaged copy excluded` : '', needs ? `${needs} need column mapping` : '', missing ? `${missing} cell${missing === 1 ? '' : 's'} missing from the tower list` : '', imgs ? `${imgs} images` : ''].filter(Boolean);
-            return <section className="ev-hero" data-level="1" aria-label="Pipeline health"><p className="ev-hero-t">{parts.join(', ')}.</p><LinkButton to={`/cases/${caseId}/quality`}>Review data quality</LinkButton></section>;
+            const hasGaps = damaged > 0 || needs > 0 || missing > 0;
+            return <section className="ev-hero" data-level="1" aria-label="Pipeline health"><div className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span className="eyebrow" style={{ margin: 0 }}>Pipeline health</span><p className="ev-hero-t">{parts.join(', ')}.</p></div><LinkButton kind={hasGaps ? 'primary' : undefined} to={`/cases/${caseId}/quality`}>Review data quality</LinkButton></section>;
           })()}
           <div className="row" style={{ marginBottom: 4 }}>
             <Tabs active={tab} onChange={setTab} items={[{ key: 'files', label: 'Files', count: files.length }, { key: 'processing', label: 'Processing' }, { key: 'coverage', label: 'Coverage' }]} />

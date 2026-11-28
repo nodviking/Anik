@@ -17,7 +17,7 @@ export default function NightActivity() {
       const toggle = (l: string) => { const cur = subs || []; const n = cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]; const p = new URLSearchParams(sp); if (n.length) p.set('s', n.join(',')); else p.delete('s'); setSp(p, { replace: true }); };
       return (
         <>
-          <PageHead eyebrow="Analyse" title="Night activity" sub={`Contacts made between ${d.hours} IST, set in case thresholds.`} />
+          <PageHead title="Night activity" sub={`Contacts made between ${d.hours} IST, set in case thresholds.`} />
           <div className="filterbar"><span className="seg">{d.subjects.map((x) => <button key={x.letter} className={subs?.includes(x.letter) ? 'on' : ''} onClick={() => toggle(x.letter)}>Subject {x.letter}</button>)}</span></div>
           <p className="answerline">{top ? `Most night contact: ${top.subject} with ${fmtMsisdn(top.number)}, ${top.count} records.` : 'No night records.'}</p>
           {d.rows.length === 0 ? <Empty text="No records in night hours." /> : <>

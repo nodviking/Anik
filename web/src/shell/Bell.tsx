@@ -25,8 +25,8 @@ export function Bell() {
   const d = q.data;
   return (
     <div className="bell" ref={ref}>
-      <button className="iconbtn" style={{ position: 'relative', width: 40, height: 40 }} aria-label={`Notifications, ${unread} unread`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <BellIcon size={18} strokeWidth={1.75} />{unread > 0 && <span className="badge" style={{ position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: '50%', background: 'var(--accent)', boxShadow: '0 0 0 2px var(--surface)' }} aria-hidden />}
+      <button type="button" className="iconbtn bellbtn" aria-label={`Notifications, ${unread} unread`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <BellIcon size={18} strokeWidth={1.75} />{unread > 0 && <span className="badge" aria-hidden />}
       </button>
       {open && (
         <div className="menu" style={{ width: 360 }} role="dialog" aria-label="Notifications">

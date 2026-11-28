@@ -39,7 +39,7 @@ function CgnatResolverInner() {
   const q = useApi([caseId, 'cgnat', line, zone, tol, win, pick], () => analyse.cgnat(caseId, line, { zone, tolerance: tol, windowMin: win, pick }), { enabled: true });
   return (
     <>
-      <PageHead eyebrow="Analyse" title="CGNAT resolver" sub="Paste a login line from a reply. Times convert to IST; the zone is never guessed." />
+      <PageHead title="CGNAT resolver" sub="Paste a login line from a reply. Times convert to IST; the zone is never guessed." />
       <section className="panel" style={{ marginBottom: 16 }}>
         <Field label="Paste a line from the reply" id="cg-line" help="IP and port, date, time and zone. IPv6 in brackets with a port also works.">
           <textarea id="cg-line" className="input" style={{ minHeight: 72, fontFamily: 'var(--mono)', fontSize: 14 }} value={text} onChange={(e) => setText(e.target.value)} placeholder="Login from 49.36.112.12:40112 on 12-Oct-2026 at 02:45:09 UTC" />
@@ -127,14 +127,17 @@ function Result({ caseId, d, onPick, onWiden }: { caseId: string; d: Data; onPic
 
 function MiniTimeline({ t, win, rows }: { t: number; win: number; rows: NonNullable<Data['r']['cdr']>['window'] }) {
   const W = 420, from = t - win * 60000, span = win * 120000;
-  const x = (v: number) => 10 + ((v - from) / span) * (W - 20);
+  const x = (v: number) => 16 + ((v - from) / span) * (W - 32);
   return (
-    <svg viewBox={`0 0 ${W} 70`} width="100%" role="img" aria-label="Calls around the login">
-      <line x1={10} x2={W - 10} y1={35} y2={35} stroke="var(--border-strong)" />
-      <line x1={x(t)} x2={x(t)} y1={10} y2={60} stroke="var(--accent)" strokeWidth={2} />
-      <text x={x(t)} y={68} textAnchor="middle" fontSize="11" fill="var(--accent-ink)">login</text>
-      {rows.map((r) => <g key={r.record_id}><circle cx={x(r.start_ts)} cy={35} r={5} fill="var(--ink)" /><text x={x(r.start_ts)} y={24} textAnchor="middle" fontSize="10" fill="var(--ink-2)">{fmtTime(r.start_ts)}</text></g>)}
-      <text x={10} y={68} fontSize="10" fill="var(--ink-3)">-{win} min</text><text x={W - 10} y={68} fontSize="10" textAnchor="end" fill="var(--ink-3)">+{win} min</text>
+    <svg viewBox={`0 0 ${W} 78`} width="100%" role="img" aria-label="Calls around the login">
+      <rect x={16} y={32} width={W - 32} height={8} rx={4} fill="var(--surface-2)" />
+      <line x1={16} x2={W - 16} y1={36} y2={36} stroke="var(--border-strong)" />
+      <line x1={x(t)} x2={x(t)} y1={10} y2={58} stroke="var(--accent)" strokeWidth={2} strokeDasharray="3 3" />
+      <rect x={x(t) - 20} y={58} width={40} height={18} rx={9} fill="var(--accent-soft)" />
+      <text x={x(t)} y={70} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--accent-ink)">login</text>
+      {rows.map((r, i) => <g key={r.record_id}><circle cx={x(r.start_ts)} cy={36} r={5} fill="var(--ink)" stroke="var(--surface)" strokeWidth={1.5} /><text x={x(r.start_ts)} y={i % 2 ? 52 : 24} textAnchor="middle" fontSize="10" fontFamily="var(--mono)" fill="var(--ink-2)" className="vz-halo">{fmtTime(r.start_ts)}</text></g>)}
+      <text x={16} y={71} fontSize="10" fontFamily="var(--mono)" fill="var(--ink-3)">-{win} min</text>
+      <text x={W - 16} y={71} fontSize="10" fontFamily="var(--mono)" textAnchor="end" fill="var(--ink-3)">+{win} min</text>
     </svg>
   );
 }

@@ -23,7 +23,7 @@ export default function ContactFrequency() {
       const max = Math.max(1, ...rows.map((r) => r.count));
       return (
         <>
-          <PageHead eyebrow="Analyse" title="Contact frequency" sub={`Numbers ranked by calls and messages${night ? `, night only (${d.night})` : ''}. Query contacts v${d.version}.`} />
+          <PageHead title="Contact frequency" sub={`Numbers ranked by calls and messages${night ? `, night only (${d.night})` : ''}.`} />
           <div className="filterbar">
             <span className="seg" role="group" aria-label="Subject">{[{ letter: 'all' }, ...d.subs].map((x) => <button key={x.letter} className={subject === x.letter ? 'on' : ''} onClick={() => set('subject', x.letter === 'all' ? null : x.letter)}>{x.letter === 'all' ? 'All subjects' : `Subject ${x.letter}`}</button>)}</span>
             <label className="switch"><input type="checkbox" checked={night} onChange={(e) => set('tod', e.target.checked ? 'night' : null)} />Night only</label>

@@ -1,4 +1,4 @@
-// Chart data for TRINETRA's shared visuals, computed from the case records only (never by a model). Each mark
+// Chart data for ANIK's shared visuals, computed from the case records only (never by a model). Each mark
 // carries its source rows, so a click opens exactly the rows behind it. See docs/data-display.md.
 import { db } from '../server/store';
 import * as A from '../server/analytics';

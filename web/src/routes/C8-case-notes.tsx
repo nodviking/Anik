@@ -11,7 +11,7 @@ import { useSession } from '../shells/session';
 import { db } from '../server/store';
 import type { Citation, Note } from '../server/types';
 
-const QKEY = 'trinetra.noteQueue';
+const QKEY = 'anik.noteQueue';
 function md(s: string) { return s.split('\n').map((l, i) => { const li = /^\s*[-*] /.test(l); const html = l.replace(/^\s*[-*] /, '').split(/(\*\*[^*]+\*\*)/).map((p, j) => p.startsWith('**') ? <strong key={j}>{p.slice(2, -2)}</strong> : <span key={j}>{p}</span>); return li ? <li key={i}>{html}</li> : <p key={i} style={{ margin: '2px 0' }}>{html}</p>; }); }
 
 export default function CaseNotes() {

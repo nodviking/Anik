@@ -16,7 +16,7 @@ export default function AdminOverview() {
       ];
       return (
         <>
-          <PageHead eyebrow="Administration" title="Administration" sub="Status of users, storage, background jobs, AI service, audit chain and backups." />
+          <PageHead title="Administration" sub="Status of users, storage, background jobs, AI service, audit chain and backups." />
           {d.adminLocked && <Banner link={{ label: 'Open verification', to: '/admin/audit/verify' }}>An audit chain break was found. Administrator changes are locked until reviewed.</Banner>}
           <section className="panel" style={{ marginBottom: 24 }}><ul className="list-ruled">{lines.map((l) => <li key={l} className="item">{l}</li>)}</ul></section>
           <Stats items={[{ v: d.active, l: 'active accounts', to: '/admin/users?status=active' }, { v: d.disabled, l: 'disabled accounts', to: '/admin/users?status=disabled' }, { v: d.failed, l: 'failed jobs', to: '/admin/system' }, { v: fmtBytes(d.storage), l: 'originals stored', to: '/admin/system' }]} />

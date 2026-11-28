@@ -38,7 +38,7 @@ export function Explorer({ caseId, title, sub, extraActions }: { caseId: string;
       const curRec = viewRows.find((r) => r.record_id === rec);
       return (
         <div className={selC || curRec ? 'with-panel' : ''}>
-          <PageHead eyebrow={<span className="mono">{caseId}</span>} title={title} sub={sub} actions={<>
+          <PageHead title={title} sub={sub} actions={<>
             {extraActions}
             {canExport && <Button kind="primary" className="main" icon={<Download size={16} />} onClick={() => setExp(true)}>Export</Button>}
             <MoreMenu label="More record actions" items={[

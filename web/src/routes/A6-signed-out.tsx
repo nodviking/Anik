@@ -15,7 +15,7 @@ const REASONS: Record<string, string> = {
 export default function SignedOut() {
   const [sp] = useSearchParams();
   useEffect(() => {
-    document.title = 'Signed out · TRINETRA';
+    document.title = 'Signed out · ANIK';
     if (auth.pending()) { auth.logout(REASONS[sp.get('reason') || 'you']); bumpSession(); }
     queryClient.clear();
   }, [sp]);

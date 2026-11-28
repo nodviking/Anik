@@ -52,7 +52,7 @@ function FullGraph({ tabs }: { tabs: React.ReactNode }) {
       const curEdges = d.edges.filter((e) => e.to === sel || e.from === sel);
       return (
         <div className={cur ? 'with-panel' : ''}>
-          <PageHead eyebrow="Analyse" title="Contact network" sub={`Lines with at least ${min} records; width by volume. ${d.hidden} numbers below the threshold.`} children={tabs} actions={<>
+          <PageHead title="Contact network" sub={`Lines with at least ${min} records; width by volume. ${d.hidden} numbers below the threshold.`} children={tabs} actions={<>
             <Button icon={<Download size={16} />} onClick={() => { const png = cyRef.current?.png({ full: true, scale: 2, bg: 'white' }); if (png) { const a = document.createElement('a'); a.href = png; a.download = `${caseId}-network.png`; a.click(); } }}>Export image</Button>
             {s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit' && <Button kind="primary" icon={<LayoutGrid size={16} />} onClick={toBoard} disabled={tooMany}>Open on board</Button>}
           </>} />
@@ -115,7 +115,7 @@ function Layered({ caseId, view, tabs }: { caseId: string; view: string; tabs: R
       const top = d.rows[0];
       return (
         <>
-          <PageHead eyebrow="Analyse" title="Contact network" sub={top ? <>{d.rows.length} numbers are shared by two or more subjects. The most shared is <span className="mono">{/^\+/.test(top.number) ? fmtMsisdn(top.number) : top.number}</span>, with {top.subjects.length} subjects and {top.total} records.</> : 'No number is shared by two or more subjects.'} actions={s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit' && <Button kind="primary" icon={<LayoutGrid size={16} />} onClick={toBoard}>Open on board</Button>}>{tabs}</PageHead>
+          <PageHead title="Contact network" sub={top ? <>{d.rows.length} numbers are shared by two or more subjects. The most shared is <span className="mono">{/^\+/.test(top.number) ? fmtMsisdn(top.number) : top.number}</span>, with {top.subjects.length} subjects and {top.total} records.</> : 'No number is shared by two or more subjects.'} actions={s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit' && <Button kind="primary" icon={<LayoutGrid size={16} />} onClick={toBoard}>Open on board</Button>}>{tabs}</PageHead>
           <div className="parambar">
             <label className="field" style={{ minWidth: 240 }}><span className="flabel">Minimum records per number: <span className="mono">{min}</span></span><input type="range" min={1} max={60} value={min} onChange={(e) => set('min', e.target.value === '1' ? null : e.target.value)} /></label>
             <label className="switch"><input type="checkbox" checked={tod === 'night'} onChange={(e) => set('tod', e.target.checked ? 'night' : null)} />Night only ({d.night})</label>

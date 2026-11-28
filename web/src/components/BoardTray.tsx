@@ -12,7 +12,7 @@ import type { BoardCard, BoardState } from '../server/types';
 export type TrayCard = Omit<BoardCard, 'id' | 'x' | 'y' | 'w' | 'h'>;
 const TABS = ['Subjects', 'Numbers', 'Places', 'Findings', 'Images', 'Answers'] as const;
 type Tab = (typeof TABS)[number];
-export const DRAG_TYPE = 'application/x-trinetra-card';
+export const DRAG_TYPE = 'application/x-anik-card';
 
 const cites = (rs: { file_id: string; row_no: number; record_id: string }[]) => rs.map((r) => ({ fileId: r.file_id, row: r.row_no, recordId: r.record_id }));
 

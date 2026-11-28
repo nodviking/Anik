@@ -29,7 +29,7 @@ export default function Storyboard() {
       ]) as BlobPart], { type: DOCX_MIME }));
       return (
         <>
-          <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Findings and reports" sub="The storyboard tells the verified facts in time order, each with its rows." actions={<>
+          <PageHead title="Findings and reports" sub="The storyboard tells the verified facts in time order, each with its rows." actions={<>
             <Button icon={<Download size={16} />} onClick={docx} disabled={!d.sentences.length}>DOCX</Button>
             <Button icon={<Printer size={16} />} onClick={() => window.print()} disabled={!d.sentences.length}>PDF</Button>
           </>} />

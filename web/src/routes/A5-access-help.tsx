@@ -7,7 +7,7 @@ import { Button } from '../components/ui';
 import { db } from '../server/store';
 
 export default function AccessHelp() {
-  useEffect(() => { document.title = 'Access help · TRINETRA'; }, []);
+  useEffect(() => { document.title = 'Access help · ANIK'; }, []);
   const u = db.units[0];
   return (
     <AccessLayout>

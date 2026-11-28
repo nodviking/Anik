@@ -18,7 +18,7 @@ export default function ScreenLocked() {
   const [pw, setPw] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => { document.title = 'Screen locked · TRINETRA'; ref.current?.focus(); if (p && !p.locked) auth.lock(); }, [p]);
+  useEffect(() => { document.title = 'Screen locked · ANIK'; ref.current?.focus(); if (p && !p.locked) auth.lock(); }, [p]);
   // Content of the workspace is removed from the page while locked; it reloads from the server on unlock.
   useEffect(() => { queryClient.removeQueries(); }, []);
   const unlock = async () => {

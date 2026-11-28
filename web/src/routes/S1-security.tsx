@@ -25,11 +25,11 @@ export default function Security() {
       const pass = d.failing.length === 0 && d.unknown.length === 0;
       const report = () => {
         security.exported();
-        downloadText(`trinetra-security-${new Date().toISOString().slice(0, 10)}.txt`, ['TRINETRA security report', `Generated ${new Date().toISOString()}`, '', ...d.rows.map((r) => `${r.ok === true ? 'PASS' : r.ok === false ? 'FAIL' : 'NOT CHECKED'}  ${r.title}: ${r.evidence}${r.mono ? ` (${r.mono})` : ''}${r.checkedAt ? ` [checked ${new Date(r.checkedAt).toISOString()}]` : ''}`)].join('\n'));
+        downloadText(`anik-security-${new Date().toISOString().slice(0, 10)}.txt`, ['ANIK security report', `Generated ${new Date().toISOString()}`, '', ...d.rows.map((r) => `${r.ok === true ? 'PASS' : r.ok === false ? 'FAIL' : 'NOT CHECKED'}  ${r.title}: ${r.evidence}${r.mono ? ` (${r.mono})` : ''}${r.checkedAt ? ` [checked ${new Date(r.checkedAt).toISOString()}]` : ''}`)].join('\n'));
       };
       return (
         <>
-          <PageHead eyebrow="Security" title="Security." sub="Every control that protects case data, with its evidence. Nothing leaves this machine." actions={<>
+          <PageHead title="Security." sub="Every control that protects case data, with its evidence. Nothing leaves this machine." actions={<>
             <Button icon={<Download size={16} />} onClick={report}>Export security report</Button>
             <Button kind="primary" icon={<ShieldCheck size={16} />} disabled={!!prog} onClick={() => verify(d.files)}>Verify now</Button>
           </>} />

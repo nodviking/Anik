@@ -64,7 +64,7 @@ function Pack({ caseId, d }: { caseId: string; d: D }) {
   const inp = ([k, l, h]: [string, string, string]) => <Field key={k} label={l} id={`s63-${k}`} help={h}><input id={`s63-${k}`} className="input" value={f[k] || ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>;
   return (
     <>
-      <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Findings and reports" sub={d.draftLine} />
+      <PageHead title="Findings and reports" sub={d.draftLine} />
       <OutcomeTabs />
       <div className="row" style={{ alignItems: 'center', gap: 16, margin: '8px 0 40px' }} aria-live="polite">
         <span className="l1" data-level="1" style={{ margin: 0 }}>{!st.data ? 'Checking the originals' : !sel.length ? 'Choose the files for the pack' : st.data.ok ? 'Ready to download' : `Blocked: ${st.data.changed.length} file${st.data.changed.length === 1 ? '' : 's'} changed since receipt`}</span>

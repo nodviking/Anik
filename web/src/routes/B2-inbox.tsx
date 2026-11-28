@@ -31,7 +31,7 @@ export default function Inbox() {
   });
   return (
     <>
-      <PageHead eyebrow="Inbox" title="Inbox" sub="Every notification with its reason and one action. Kept for 180 days." actions={<><Link to="/account/preferences#notifications" className="btn plain">Notification settings</Link><Button disabled={!list.some((n) => !n.read)} onClick={() => setConfirm(true)}>Mark all as read</Button></>} />
+      <PageHead title="Inbox" sub="Every notification with its reason and one action. Kept for 180 days." actions={<><Link to="/account/preferences#notifications" className="btn plain">Notification settings</Link><Button disabled={!list.some((n) => !n.read)} onClick={() => setConfirm(true)}>Mark all as read</Button></>} />
       <Load q={q}>{(d) => (
         <>
           <Tabs active={filter} items={CATS.filter((c) => c === 'all' || c === 'unread' || d.counts[c]).map((c) => ({ key: c, label: c === 'all' ? 'All' : c === 'unread' ? 'Unread' : c, count: d.counts[c] || 0, to: `/inbox?filter=${c}` }))} />

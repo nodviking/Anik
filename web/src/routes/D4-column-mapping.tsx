@@ -23,7 +23,7 @@ function Mapper({ d, caseId, fileId }: { d: D; caseId: string; fileId: string })
   const [busy, setBusy] = useState(false);
   const [saveFmt, setSaveFmt] = useState(false);
   const [fmtName, setFmtName] = useState(`${d.f.operator} ${d.f.type}`);
-  useEffect(() => { document.title = 'Column mapping · TRINETRA'; }, []);
+  useEffect(() => { document.title = 'Column mapping · ANIK'; }, []);
   const idx = (f: string) => d.f.header.findIndex((h) => m[h] === f);
   const preview = useMemo(() => d.examples.map((r) => {
     const g = (f: string) => { const i = idx(f); return i >= 0 ? r[i] : ''; };

@@ -13,7 +13,7 @@ export default function SilentHandover() {
   const q = useApi([caseId, 'handover', gapMin, radiusKm, silenceH], () => analyse.handover(caseId, { gapMin, radiusKm, silenceH }));
   return (
     <>
-      <PageHead eyebrow="Analyse" title="Silent handover" sub="One number goes quiet, another starts nearby with shared contacts. A pattern to check." />
+      <PageHead title="Silent handover" sub="One number goes quiet, another starts nearby with shared contacts. A pattern to check." />
       <div className="parambar">
         <Field label="New number within, minutes" id="ho-g"><input id="ho-g" className="input" style={{ width: 110 }} value={gapMin} onChange={(e) => set('gap', e.target.value.replace(/\D/g, '') || '15')} /></Field>
         <Field label="Distance up to, km" id="ho-r"><input id="ho-r" className="input" style={{ width: 110 }} value={radiusKm} onChange={(e) => set('r', e.target.value.replace(/[^\d.]/g, '') || '2')} /></Field>

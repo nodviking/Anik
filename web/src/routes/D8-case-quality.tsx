@@ -15,7 +15,7 @@ export default function CaseQuality() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Data quality" sub="Records that are unreliable, duplicated or incomplete, largest first." />
+        <PageHead title="Data quality" sub="Records that are unreliable, duplicated or incomplete, largest first." />
         <p className="l1" data-level="1">{d.items[0] ? `${d.items[0].title}: ${d.items[0].count} rows.` : 'No problems found.'}</p>
         <div className="panel" style={{ marginBottom: 24 }}><FileBars bars={bars} title="Rows per file: used, repeated, damaged and out of scope" /></div>
         <ol className="rank" style={{ listStyle: 'none' }}>{d.items.map((it, i) => (

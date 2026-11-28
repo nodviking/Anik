@@ -26,7 +26,7 @@ export default function AssistantConversation() {
       const last = d.t.answers[d.t.answers.length - 1];
       return (
         <>
-          <PageHead back={{ to: `/cases/${caseId}/assistant`, label: 'All conversations' }} eyebrow={<><span className="mono">{d.t.id}</span>&nbsp;· {officerName(d.t.createdBy)}, {fmtDateTime(d.t.createdAt)}</>} title="Ask." actions={d.t.createdBy === s?.officer.id && <Button onClick={() => setRename(true)}>Rename</Button>} />
+          <PageHead back={{ to: `/cases/${caseId}/assistant`, label: 'All conversations' }} eyebrow={<><span className="mono">{d.t.id}</span>&nbsp;· {officerName(d.t.createdBy)}, {fmtDateTime(d.t.createdAt)}</>} title={d.t.title || 'Conversation'} actions={d.t.createdBy === s?.officer.id && <Button onClick={() => setRename(true)}>Rename</Button>} />
           <div className="grid">
             <div className="span-12" style={{ maxWidth: 1000 }}>
               {d.t.answers.map((a) => <AnswerView key={a.n} showQuestion caseId={caseId} threadId={threadId} a={a} canAct={canAct} onChoice={canAsk ? (c) => ask(c.startsWith('Subject ') ? a.question.replace(/\b(he|she|they|it)\b/i, c) + ` (${c})` : c) : undefined} />)}

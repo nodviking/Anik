@@ -23,7 +23,7 @@ export default function CoTravel() {
   const [dis, setDis] = useState<string | null>(null);
   return (
     <>
-      <PageHead eyebrow="Analyse" title="Co-travel and convoy" sub="Numbers whose tower areas change together through the day, with or without direct calls." />
+      <PageHead title="Co-travel and convoy" sub="Numbers whose tower areas change together through the day, with or without direct calls." />
       <div className="parambar">
         <Field label="Time window, minutes" id="ct-w"><input id="ct-w" className="input" style={{ width: 100 }} value={win} onChange={(e) => set({ win: e.target.value.replace(/\D/g, '') || '10' })} /></Field>
         <Field label="Minimum run" id="ct-r"><input id="ct-r" className="input" style={{ width: 100 }} value={minRun} onChange={(e) => set({ run: e.target.value.replace(/\D/g, '') || '4' })} /></Field>

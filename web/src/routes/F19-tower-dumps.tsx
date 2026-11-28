@@ -25,10 +25,10 @@ export default function TowerDumps() {
       const all3 = d.common.filter((x) => x.sites.length === d.sites.length);
       return (
         <>
-          <PageHead eyebrow="Analyse" title="Tower dumps" sub="Every number on the dumped cells of 24 Sep 2026. Bystander numbers are masked." />
+          <PageHead title="Tower dumps" sub="Every number on the dumped cells of 24 Sep 2026. Bystander numbers are masked." />
           <p className="l1">{all3.length ? `${all3.map((x) => x.code || x.number.slice(3)).join(' and ')} appear at all ${d.sites.length} sites.` : 'No number appears at every site.'}</p>
           <div className="grid" style={{ gap: 12 }}>{d.sites.map((s) => (
-            <button key={s.key} className={`panel span-4 ${site === s.key ? 'grey' : ''}`} style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => set('site', site === s.key ? null : s.key)} aria-pressed={site === s.key}>
+            <button key={s.key} className={`panel span-4 t1card ${site === s.key ? 'active-site' : ''}`} style={{ textAlign: 'left', cursor: 'pointer', minHeight: 0, borderColor: site === s.key ? 'var(--ink)' : undefined, boxShadow: site === s.key ? 'inset 0 0 0 1px var(--ink)' : undefined }} onClick={() => set('site', site === s.key ? null : s.key)} aria-pressed={site === s.key}>
               <div className="l2">{s.label}</div>
               <div className="l3">{fmtTime(s.from)} to {fmtTime(s.to)} · {s.rows} rows</div>
               <div className="chips" style={{ margin: '8px 0 0' }}>{s.operators.map((o) => <span key={o} className="chip plain">{o}</span>)}</div>

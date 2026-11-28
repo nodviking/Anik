@@ -58,7 +58,7 @@ export default function CaseSettings() {
       const closed = d.c.status === 'Closed' || d.c.status === 'Archived';
       return (
         <>
-          <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Settings" sub="Each change explains its effect before it is applied." />
+          <PageHead title="Settings" sub="Each change explains its effect before it is applied." />
           <div className="analyse">
             <nav className="toollist" aria-label="Case settings">{SECS.map(([k, l, dsc]) => <a key={k} href={`#${k}`} onClick={(e) => { e.preventDefault(); setSec(k); history.replaceState(null, '', `#${k}`); }} className={`plain ${sec === k ? 'active' : ''}`}>{l}<span className="d">{dsc}</span></a>)}</nav>
             <div className="toolbody">

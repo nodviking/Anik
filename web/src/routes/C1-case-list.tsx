@@ -2,10 +2,10 @@
 // Grid shows folders (drop files on one to start an upload into that case), List shows the table.
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Plus, FolderOpen, User, FolderCheck, Archive } from 'lucide-react';
 import { cases } from '../lib/api';
 import { useQueryClient } from '@tanstack/react-query';
-import { CaseFolder, NewCaseFolder } from '../components/CaseFolder';
+import { CaseFolder } from '../components/CaseFolder';
 import { handOffFiles } from '../lib/handoff';
 import { Chips, Empty, LinkButton, Load, MoreMenu, PageHead, Status, Table, useApi } from '../components/ui';
 import { fmtDate, relTime } from '../lib/format';
@@ -14,7 +14,6 @@ import { SevChip } from '../shells/Shells';
 import { initials } from '../shell/util';
 import { downloadText, toCsv } from '../lib/download';
 
-const TITLES: Record<string, string> = { any: 'Workspace', all: 'Open cases of your unit', mine: 'Cases you are a member of', review: 'Cases under review', closed: 'Closed and archived cases' };
 const SEV: Record<string, number> = { S1: 1, S2: 2, S3: 3, S4: 4 };
 export default function CaseList() {
   const [sp, setSp] = useSearchParams();
@@ -28,6 +27,7 @@ export default function CaseList() {
   const qc = useQueryClient();
   const [naming, setNaming] = useState<string | null>(null);
   const lib = useApi(['case-library'], () => cases.library());
+  const counts = useApi(['case-counts', s?.officer.id], () => cases.counts());
   const head = sp.get('head') || '';
   const qtext = sp.get('q') || '';
   const pick = sp.get('pick');
@@ -45,24 +45,29 @@ export default function CaseList() {
   const target = pick === 'upload' ? '/evidence/upload' : pick === 'ask' ? '/assistant' : '';
   return (
     <>
-      <PageHead eyebrow={TITLES[f] || 'Unit cases'} title="Cases." sub={pick ? 'Choose the case to continue in.' : 'Each case is a folder. Open one to see its evidence and work.'} actions={<>
-        {canCreate && <LinkButton kind="primary" to="/cases/new" icon={<Plus size={18} />}>New case</LinkButton>}
+      <PageHead title="Cases." sub={pick ? 'Choose the case to continue in.' : 'Each case is a folder. Open one to see its evidence and work.'} actions={<>
         <MoreMenu label="More case list actions" items={[{ label: 'Export list as CSV', onClick: () => { const rows = q.data || []; if (!rows.length || !s?.roles.some((r) => r === 'IO' || r === 'SV')) return; cases.exportList(rows.length); downloadText('case-list.csv', toCsv(['Case number', 'FIR', 'Title', 'Severity', 'Crime head', 'IO', 'Status', 'Last activity'], rows.map((r) => [r.c.id, r.c.fir, r.c.title, r.c.severity || '', r.c.crimeHead, r.io, r.c.status, fmtDate(r.lastActivity)]))); } }]} />
       </>} />
+      <nav className="statcards" aria-label="Which cases">
+        {([['any', 'All cases', 'Every open case of your unit', FolderOpen, counts.data?.all], ['mine', 'Mine', 'Cases you are a member of', User, counts.data?.mine], ['review', 'Under review', 'Waiting for a supervisor', FolderCheck, counts.data?.review], ['closed', 'Closed', 'Closed and archived, read only', Archive, counts.data?.closed]] as const).map(([k, l, d, Ic, n]) => (
+          <button key={k} type="button" className={`statcard ${f === k ? 'on' : ''}`} aria-pressed={f === k} onClick={() => setSp(k === 'any' ? {} : { f: k }, { replace: true })}>
+            <Ic size={20} strokeWidth={1.75} aria-hidden="true" /><span className="grow"><span className="statcard-t">{l}</span><span className="statcard-s">{d}</span></span><span className="statcard-n">{n ?? ''}</span>
+          </button>
+        ))}
+      </nav>
       <div className="caselib">
         <aside className="library" aria-label="Library">
           <div className="libhead"><h2>Library</h2><button type="button" className="iconbtn" aria-label="New collection" onClick={() => setNaming('')}><Plus size={18} /></button></div>
-          <input className="input" data-filters placeholder="Search cases" aria-label="Search cases" value={qtext} onChange={(e) => set('q', e.target.value)} />
-          <div className="seg" role="group" aria-label="Whose cases">
-            {[['any', 'All'], ['mine', 'Mine'], ['shared', 'Shared']].map(([k, l]) => { const on = k === 'shared' ? shared : !shared && (k === 'mine' ? f === 'mine' : f !== 'mine'); return <button key={k} type="button" aria-pressed={on} className={on ? 'on' : ''} onClick={() => { const n = new URLSearchParams(sp); n.delete('shared'); n.delete('f'); if (k === 'mine') n.set('f', 'mine'); if (k === 'shared') n.set('shared', '1'); setSp(n, { replace: true }); }}>{l}</button>; })}
-          </div>
+          <input className="input" data-filters placeholder="Filter by title or FIR" aria-label="Filter cases by title or FIR" value={qtext} onChange={(e) => set('q', e.target.value)} />
+          <label className="check small" style={{ padding: '4px 2px' }}>
+            <input type="checkbox" checked={shared} onChange={(e) => { const n = new URLSearchParams(sp); if (e.target.checked) n.set('shared', '1'); else n.delete('shared'); setSp(n, { replace: true }); }} />
+            Shared across units
+          </label>
           <Load q={lib} lines={6}>{(L) => (
             <nav className="libnav">
-              <button type="button" className={!head && !st && !col ? 'on' : ''} onClick={() => setSp(view === 'list' ? { view } : {}, { replace: true })}><span>All cases</span><span className="n">{L.total}</span></button>
+              <button type="button" className={!head && !st && !col ? 'on' : ''} onClick={() => setSp(view === 'list' ? { view } : {}, { replace: true })}><span>Everything</span><span className="n">{L.total}</span></button>
               <p className="libgroup">By crime head</p>
               {L.heads.map(([h, n]) => <button key={h} type="button" className={head === h ? 'on' : ''} onClick={() => setSp({ head: h, ...(view === 'list' ? { view } : {}) }, { replace: true })}><span className="trunc">{h}</span><span className="n">{n}</span></button>)}
-              <p className="libgroup">By status</p>
-              {L.statuses.map(([x, n]) => <button key={x} type="button" className={st === x ? 'on' : ''} onClick={() => setSp({ st: x, ...(view === 'list' ? { view } : {}) }, { replace: true })}><span>{x}</span><span className="n">{n}</span></button>)}
               {(L.collections.length > 0 || naming != null) && <p className="libgroup">Collections</p>}
               {L.collections.map((c) => <button key={c.id} type="button" className={col === c.id ? 'on' : ''} onClick={() => setSp({ col: c.id }, { replace: true })}><span className="trunc">{c.name}</span><span className="n">{c.n}</span></button>)}
               {naming != null && <form onSubmit={async (e) => { e.preventDefault(); if (!naming.trim()) return; await cases.addCollection(naming); setNaming(null); qc.invalidateQueries({ queryKey: ['case-library'] }); }}><input autoFocus className="input" aria-label="Collection name" placeholder="Name, for example Kota gang" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setNaming(null); }} /></form>}
@@ -78,10 +83,9 @@ export default function CaseList() {
           <Load q={q}>{(rows) => {
             const sorted = [...rows].sort((a, b) => (+(a.c.status === 'Closed') - +(b.c.status === 'Closed')) || (SEV[a.c.severity || 'S4'] - SEV[b.c.severity || 'S4']) || b.lastActivity - a.lastActivity);
             if (view === 'list') return rows.length === 0 ? <Empty text="No cases in this list." /> : <Table rows={sorted} cols={cols} rowKey={(r) => r.c.id} onRow={(r) => nav(`/cases/${r.c.id}${target}`)} defaultSort={{ key: 'sev', dir: 'asc' }} caption="Cases" />;
-            return (
+            return sorted.length === 0 ? <Empty text="No cases in this list." action={canCreate ? <LinkButton kind="primary" to="/cases/new">New case</LinkButton> : undefined} /> : (
               <ul className="foldergrid">
                 {sorted.map((r) => <li key={r.c.id}><CaseFolder f={r.folder} onDropFiles={r.member ? (id, fl) => { handOffFiles(id, fl); nav(`/cases/${id}/evidence/upload`); } : undefined} /></li>)}
-                {canCreate && <li><NewCaseFolder /></li>}
               </ul>
             );
           }}</Load>

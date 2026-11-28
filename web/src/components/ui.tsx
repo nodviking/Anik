@@ -23,7 +23,7 @@ export function LinkButton({ to, kind = 'secondary', small, icon, children }: { 
 // ---------- Page head and tabs ----------
 /** Page header: eyebrow, huge title ending in an orange full stop, one line of grey copy (at most 90 characters). */
 export function PageHead({ title, sub, actions, children, eyebrow, how, compact, back }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode; eyebrow?: ReactNode; how?: () => void; compact?: boolean; back?: { to: string; label: string } }) {
-  useEffect(() => { if (typeof title === 'string') document.title = `${title} · TRINETRA`; }, [title]);
+  useEffect(() => { if (typeof title === 'string') document.title = `${title} · ANIK`; }, [title]);
   const shown = typeof title === 'string' ? <>{title.replace(/[.]$/, '')}<span className="stop">.</span></> : title;
   return (
     <header className={`pagehead enter ${compact ? 'compact' : ''}`}>

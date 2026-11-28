@@ -10,7 +10,7 @@ export default function ChooseUnit() {
   const nav = useNavigate();
   const q = useApi(['me-units'], () => me.profile());
   const [unit, setUnit] = useState('');
-  useEffect(() => { document.title = 'Choose working unit · TRINETRA'; }, []);
+  useEffect(() => { document.title = 'Choose working unit · ANIK'; }, []);
   useEffect(() => { if (q.data && q.data.units.length === 1) { auth.chooseUnit(q.data.units[0].unitId).then(() => { bumpSession(); nav('/home', { replace: true }); }); } if (q.data && !unit) setUnit(auth.pending()?.unitId || q.data.units[0].unitId); }, [q.data, nav, unit]);
   return (
     <AccessLayout>

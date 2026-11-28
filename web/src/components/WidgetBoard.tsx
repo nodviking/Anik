@@ -13,7 +13,7 @@ export interface WidgetDef { id: string; label: string; isNew?: boolean; to?: st
 const SIZES: WidgetSize[] = ['S', 'M', 'W', 'T'];
 const SIZE_LABEL: Record<WidgetSize, string> = { S: 'Small', M: 'Medium', W: 'Wide', T: 'Tall' };
 
-export function WidgetBoard({ name, defs, layout, onSave, onReset }: { name: string; defs: WidgetDef[]; layout: Slot[]; onSave: (l: Slot[]) => void; onReset: () => Promise<Slot[]> }) {
+export function WidgetBoard({ name, heading, defs, layout, onSave, onReset }: { name: string; heading?: ReactNode; defs: WidgetDef[]; layout: Slot[]; onSave: (l: Slot[]) => void; onReset: () => Promise<Slot[]> }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Slot[]>(layout);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -53,8 +53,11 @@ export function WidgetBoard({ name, defs, layout, onSave, onReset }: { name: str
 
   return (
     <div className={`wboard ${editing ? 'editing' : ''}`}>
-      <div className="wboard-bar">
-        {editing ? <Button kind="primary" onClick={done}>Done</Button> : <Button onClick={start}>Customise</Button>}
+      <div className="wboard-head">
+        {heading ? <h2 className="sechead tierhead" style={{ margin: 0 }}>{heading}</h2> : <span />}
+        <div className="wboard-bar">
+          {editing ? <Button kind="primary" small onClick={done}>Done</Button> : <Button small onClick={start}>Customise</Button>}
+        </div>
       </div>
       {editing && (
         <div className="wbanner" role="region" aria-label={`Customise ${name}`}>

@@ -14,7 +14,7 @@ export default function AddUser() {
   if (done) return (
     <>
       <PageHead title="Account created" sub="Print these one-time sign-in instructions for handover." actions={<><Button onClick={() => window.print()}>Print instructions</Button><Button kind="primary" onClick={() => nav(`/admin/users/${f.id}`)}>Open account</Button></>} />
-      <div className="panel" style={{ maxWidth: 640 }}><p><strong>{f.name}</strong>, Officer ID <span className="mono">{f.id}</span></p><p>Temporary password (valid 24 hours): <span className="mono" style={{ fontSize: 20 }}>{done}</span></p><ol><li>Open TRINETRA on a station computer.</li><li>Sign in with the Officer ID and temporary password.</li><li>Set a new password of at least 12 characters.</li><li>Register the issued authenticator app or security key.</li></ol></div>
+      <div className="panel" style={{ maxWidth: 640 }}><p><strong>{f.name}</strong>, Officer ID <span className="mono">{f.id}</span></p><p>Temporary password (valid 24 hours): <span className="mono" style={{ fontSize: 20 }}>{done}</span></p><ol><li>Open ANIK on a station computer.</li><li>Sign in with the Officer ID and temporary password.</li><li>Set a new password of at least 12 characters.</li><li>Register the issued authenticator app or security key.</li></ol></div>
     </>
   );
   return (

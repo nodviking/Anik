@@ -17,16 +17,22 @@ export default function LeadHunter() {
   return (
     <Load q={q}>{(d) => (
       <>
-        <PageHead eyebrow="Analyse" title="Lead Hunter" sub={`Named checks run on the case${d.playbook ? `, ordered by the playbook ${d.playbook}` : ''}. Leads to check, not conclusions.`} />
-        <p className="answerline">{d.leads.length} lead{d.leads.length === 1 ? '' : 's'} to check.</p>
+        <PageHead title="Lead Hunter" sub={`Named checks run on the case${d.playbook ? `, ordered by the playbook ${d.playbook}` : ''}. Leads to check, not conclusions.`} />
+        <section className="ev-hero" data-level="1" aria-label="Lead Hunter summary" style={{ marginBottom: 20 }}>
+          <div className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span className="eyebrow" style={{ margin: 0 }}>{d.playbook ? `Playbook ${d.playbook}` : 'Ranked checks'}</span>
+            <p className="ev-hero-t">{d.leads.length} lead{d.leads.length === 1 ? '' : 's'} to check</p>
+          </div>
+          {d.leads[0] && <Link to={d.leads[0].href} className="btn plain">Open top lead</Link>}
+        </section>
         {d.leads.length === 0 ? <Empty text="No checks found anything at current settings." /> : (
           <section className="panel" style={{ paddingTop: 8, paddingBottom: 8 }}>
-            {d.leads.map((l) => (
+            {d.leads.map((l, i) => (
               <div key={l.id} className="leadrow">
-                <div className="sc" title="Score">{l.score}</div>
+                <div className={`sc ${i === 0 ? 'top' : ''}`} title="Score">{l.score}</div>
                 <div>
-                  <div className="small muted">{d.checks.find((c) => c.key === l.check)?.label}</div>
-                  <div style={{ fontWeight: 600, margin: '2px 0 4px' }}><Link to={l.href} className="plain">{l.title}</Link></div>
+                  <span className="tag" style={{ marginBottom: 4 }}>{d.checks.find((c) => c.key === l.check)?.label}</span>
+                  <div style={{ fontWeight: 600, fontSize: 16, margin: '4px 0' }}><Link to={l.href} className="plain">{l.title}</Link></div>
                   <div className="body2 small">{l.reason}</div>
                   <div className="row" style={{ marginTop: 8 }}>{l.cites.length > 0 ? <Cites cites={l.cites} title={l.title} /> : <span className="small muted">{l.rows} records in the other case</span>}</div>
                 </div>

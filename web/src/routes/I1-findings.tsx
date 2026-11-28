@@ -23,7 +23,7 @@ export default function Findings() {
       const cur = d.list.find((f) => f.id === open);
       return (
         <div className={cur ? 'with-panel' : ''}>
-          <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Findings and reports" sub="Only verified findings enter a report. A different officer verifies." actions={s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit' && <Button kind="primary" icon={<Plus size={18} />} onClick={() => nav(`/cases/${caseId}/findings/new`)}>New finding</Button>} />
+          <PageHead title="Findings and reports" sub="Only verified findings enter a report. A different officer verifies." actions={s?.roles.some((r) => r === 'IO' || r === 'AN') && d.mode === 'edit' && <Button kind="primary" icon={<Plus size={18} />} onClick={() => nav(`/cases/${caseId}/findings/new`)}>New finding</Button>} />
           <OutcomeTabs />
           {(() => {
             // Hero: how many findings wait for a second officer, and the first one ready to verify.

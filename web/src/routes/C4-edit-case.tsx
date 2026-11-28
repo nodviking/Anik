@@ -24,7 +24,7 @@ function Form({ c }: { c: Case }) {
   const changes = (Object.keys(f) as (keyof F)[]).filter((k) => f[k] !== init[k]);
   const [done, setDone] = useState(false);
   const blocker = useBlocker(changes.length > 0 && !done);
-  useEffect(() => { document.title = 'Edit case details · TRINETRA'; }, []);
+  useEffect(() => { document.title = 'Edit case details · ANIK'; }, []);
   const labels: Record<keyof F, string> = { title: 'Title', crimeHead: 'Crime head', description: 'Description', complainantRef: 'Complainant reference', instructions: 'Case instructions for the assistant' };
   return (
     <>

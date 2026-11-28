@@ -52,7 +52,10 @@ export function AnswerView({ caseId, threadId, a, canAct, onChoice, frozen, show
   return (
     <article className="answer enter" aria-label={`Answer ${a.n}`}>
       <div className="ahead">
-        <span className="eyebrow" style={{ margin: 0 }}>Answer {a.n} · {fmtWhen(a.at)} · {status}{a.supervisor && ' · Supervisor query'}{a.fallback && ' · Template answer'}{chooserNote(a)}</span>
+        <span className="row" style={{ gap: 8 }}>
+          <span className={`tag ${a.kind === 'answer' ? 'acc' : ''}`}>{status}</span>
+          <span className="eyebrow" style={{ margin: 0 }}>Answer {a.n} · {fmtWhen(a.at)}{a.supervisor ? ' · Supervisor' : ''}{a.fallback ? ' · Template' : ''}{chooserNote(a)}</span>
+        </span>
         <span className="row" style={{ gap: 8 }}>
           {canAct && a.kind === 'answer' && <Button small onClick={saveDraft}>Verify</Button>}
           <MoreMenu label={`More actions for answer ${a.n}`} items={[

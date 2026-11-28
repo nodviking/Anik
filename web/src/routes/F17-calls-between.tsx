@@ -15,7 +15,7 @@ export default function CallsBetween() {
       const pairs = d.subjects.length * (d.subjects.length - 1) / 2;
       return (
         <>
-          <PageHead eyebrow="Analyse" title="Calls between subjects" sub="Direct calls and SMS between subject numbers." />
+          <PageHead title="Calls between subjects" sub="Direct calls and SMS between subject numbers." />
           <p className="answerline">{top ? `${top.a} and ${top.b} were in direct contact ${top.count} times; ${d.rows.length} of ${pairs} pairs had any direct contact.` : 'No subject contacted another subject directly.'}</p>
           {d.rows.length === 0 ? <Empty text="No direct contact between subjects." /> : <>
             <Table rows={d.rows} rowKey={(r) => r.a + r.b} defaultSort={{ key: 'count', dir: 'desc' }} pageSize={15} cols={[

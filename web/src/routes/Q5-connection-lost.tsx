@@ -7,7 +7,7 @@ export default function ConnectionLost() {
   const [online, setOnline] = useState(navigator.onLine);
   const [tries, setTries] = useState(1);
   const [last, setLast] = useState(new Date());
-  let queued = 0; try { queued = sessionStorage.getItem('trinetra.noteQueue') ? 1 : 0; } catch { /* storage blocked */ }
+  let queued = 0; try { queued = sessionStorage.getItem('anik.noteQueue') ? 1 : 0; } catch { /* storage blocked */ }
   useEffect(() => { const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener('online', on); window.addEventListener('offline', off); const id = setInterval(() => { setTries((x) => x + 1); setLast(new Date()); setOnline(navigator.onLine); }, 10000); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); clearInterval(id); }; }, []);
   return (
     <>

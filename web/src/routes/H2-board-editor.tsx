@@ -64,7 +64,7 @@ function Editor({ caseId, b, canEdit, canComment, me }: { caseId: string; b: Boa
 
   // Yjs: local changes become updates broadcast to other windows; remote updates merge into this one.
   useEffect(() => {
-    const chan = new BroadcastChannel(`trinetra-board-${caseId}-${b.id}`);
+    const chan = new BroadcastChannel(`anik-board-${caseId}-${b.id}`);
     const ymap = ydoc.getMap<string>('board');
     if (!ymap.get('state')) ymap.set('state', JSON.stringify(b.state));
     const onUpdate = (u: Uint8Array, origin: unknown) => { if (origin !== 'remote') chan.postMessage({ t: 'u', u }); };

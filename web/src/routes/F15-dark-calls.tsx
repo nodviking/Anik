@@ -20,7 +20,7 @@ function DarkCallsInner() {
   const q = useApi([caseId, 'dark', port, minBytes], () => analyse.darkCalls(caseId, { port, minBytes }));
   return (
     <>
-      <PageHead eyebrow="Analyse" title="Dark calls" sub="Possible internet calls: content and app unknown." />
+      <PageHead title="Dark calls" sub="Possible internet calls: content and app unknown." />
       <div className="parambar">
         <Field label="UDP port" id="dc-p" help="3478 is used by STUN and TURN"><input id="dc-p" className="input" style={{ width: 110 }} value={port} onChange={(e) => set('port', e.target.value.replace(/\D/g, '') || '3478')} /></Field>
         <Field label="Minimum bytes" id="dc-b"><input id="dc-b" className="input" style={{ width: 130 }} value={minBytes} onChange={(e) => set('min', e.target.value.replace(/\D/g, '') || '20000')} /></Field>
@@ -48,19 +48,23 @@ function DarkCallsInner() {
 
 function Lanes({ rows, voice }: { rows: Awaited<ReturnType<typeof analyse.darkCalls>>['rows']; voice: Awaited<ReturnType<typeof analyse.darkCalls>>['voice'] }) {
   const r = rows[0];
-  const from = r.start - 3 * 3600000, to = r.end + 3 * 3600000, W = 900;
-  const x = (t: number) => 90 + ((t - from) / (to - from)) * (W - 100);
+  const from = r.start - 3 * 3600000, to = r.end + 3 * 3600000, W = 900, L = 96;
+  const x = (t: number) => L + ((t - from) / (to - from)) * (W - L - 16);
   const v = voice.filter((c) => c.subject === r.subject && c.start_ts > from && c.start_ts < to);
   return (
     <div className="panel" style={{ marginBottom: 16 }}>
-      <h2 style={{ marginBottom: 8 }}>{r.subject}, {fmtDateTime(r.start).slice(0, 10)}: voice calls, silence and internet burst</h2>
-      <svg viewBox={`0 0 ${W} 120`} width="100%" className="lanes3" role="img" aria-label="Three lanes">
-        <text x={0} y={24}>Voice calls</text><text x={0} y={60}>Silence</text><text x={0} y={96}>UDP {r.port}</text>
-        {v.map((c) => <rect key={c.record_id} x={x(c.start_ts)} y={14} width={Math.max(3, x(c.start_ts + c.duration_s * 1000) - x(c.start_ts))} height={14} fill="var(--ink)" />)}
-        <rect x={x(r.gapFrom || from)} y={50} width={x(r.gapTo || to) - x(r.gapFrom || from)} height={14} fill="var(--surface-3)" />
-        <rect x={x(r.start)} y={86} width={Math.max(3, x(r.end) - x(r.start))} height={14} fill="var(--accent)" />
-        {r.partner && <text x={x(r.end) + 6} y={97}>matched in {r.partner.subject}</text>}
-        <text x={90} y={116} fontSize="10">{fmtTime(from)}</text><text x={W - 10} y={116} textAnchor="end" fontSize="10">{fmtTime(to)}</text>
+      <h2 style={{ marginBottom: 10 }}>{r.subject}, {fmtDateTime(r.start).slice(0, 10)}: voice calls, silence and internet burst</h2>
+      <svg viewBox={`0 0 ${W} 128`} width="100%" className="lanes3" role="img" aria-label="Three lanes">
+        {[14, 50, 86].map((y) => <rect key={y} x={L} y={y} width={W - L - 16} height={16} rx={8} fill="var(--surface-2)" />)}
+        <text x={0} y={26} fill="var(--ink)" fontWeight="600" fontSize="12">Voice calls</text>
+        <text x={0} y={62} fill="var(--ink-2)" fontWeight="500" fontSize="12">Voice gap</text>
+        <text x={0} y={98} fill="var(--accent-ink)" fontWeight="600" fontSize="12">UDP {r.port}</text>
+        {v.map((c) => <rect key={c.record_id} x={x(c.start_ts)} y={15} width={Math.max(4, x(c.start_ts + c.duration_s * 1000) - x(c.start_ts))} height={14} rx={4} fill="var(--ink)" />)}
+        <rect x={x(r.gapFrom || from)} y={51} width={Math.max(6, x(r.gapTo || to) - x(r.gapFrom || from))} height={14} rx={4} fill="var(--border-strong)" />
+        <rect x={x(r.start)} y={87} width={Math.max(6, x(r.end) - x(r.start))} height={14} rx={4} fill="var(--accent)" />
+        {r.partner && <text x={Math.min(W - 140, x(r.end) + 8)} y={98} fontSize="11" fontWeight="600" fill="var(--accent-ink)" className="vz-halo">matched in {r.partner.subject}</text>}
+        <text x={L} y={120} fontSize="10" fontFamily="var(--mono)" fill="var(--ink-3)">{fmtTime(from)}</text>
+        <text x={W - 16} y={120} textAnchor="end" fontSize="10" fontFamily="var(--mono)" fill="var(--ink-3)">{fmtTime(to)}</text>
       </svg>
     </div>
   );

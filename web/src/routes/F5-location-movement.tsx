@@ -34,14 +34,14 @@ export default function Location() {
   return (
     <Load q={q}>{(d) => { const subject = d.subject, from = d.from ?? 0, to = d.to ?? 0; return (
       <>
-        <PageHead eyebrow={<span className="mono">{caseId}</span>} title="Map" sub={`Tower areas that served subject ${subject}, in order. Tower area, not exact position.`} actions={<>
+        <PageHead title="Map" sub={`Tower areas that served subject ${subject}, in order. Tower area, not exact position.`} actions={<>
           <HowLocationWorks />
           <Button icon={<Download size={16} />} onClick={() => { analysis.locationExported(caseId, 'CSV'); downloadText(`${caseId}-location-${subject}.csv`, toCsv(['Stop', 'First', 'Last', 'Tower', 'Cell', 'Records'], stops.map((s) => [s.n, fmtDateTime(s.first), fmtDateTime(s.last), s.area, s.cell, s.count]), [`${caseId} subject ${subject}`, 'Tower shows approximate coverage area, not an exact position'])); }}>Export stops</Button>
           <Button icon={<Printer size={16} />} onClick={() => { analysis.locationExported(caseId, 'PDF'); window.print(); }}>Export map</Button>
         </>} />
         <div className="row" style={{ marginBottom: 12 }}>
           <label className="small">Subject <select className="input" style={{ width: 120 }} value={subject} onChange={(e) => set('subject', e.target.value)}>{d.subs.map((x) => <option key={x.letter}>{x.letter}</option>)}</select></label>
-          <label className="small">Compare with <select className="input" style={{ width: 140 }} value={compare} onChange={(e) => set('compare', e.target.value || null)}><option value="">No comparison</option>{d.subs.filter((x) => x.letter !== subject).map((x) => <option key={x.letter}>{x.letter}</option>)}</select></label>
+          <label className="small">Compare with <select className="input" style={{ minWidth: 168 }} value={compare} onChange={(e) => set('compare', e.target.value || null)}><option value="">No comparison</option>{d.subs.filter((x) => x.letter !== subject).map((x) => <option key={x.letter}>{x.letter}</option>)}</select></label>
           <label className="small">From <input type="datetime-local" className="input" style={{ width: 220 }} value={toInputDateTime(from)} onChange={(e) => { const v = fromInputDateTime(e.target.value); if (v) set('from', String(v)); }} /></label>
           <label className="small">To <input type="datetime-local" className="input" style={{ width: 220 }} value={toInputDateTime(to)} onChange={(e) => { const v = fromInputDateTime(e.target.value); if (v) set('to', String(v)); }} /></label>
         </div>
