@@ -44,6 +44,9 @@ async def loop() -> None:
     if os.environ.get("ANIK_SEED", "1") != "0":
         intake.seed_training(hold_back=hold)
     runner.recover()
+    from ..automation import refresh
+
+    refresh.queue_missing()
     last: dict[str, float] = {}
     while True:
         await asyncio.to_thread(tick, time.time(), last)

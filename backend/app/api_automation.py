@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from . import state
 from .auditlog import audit
 from .auth.officers import is_lead_or_supervisor
 from .auth.permissions import Officer, allowed
@@ -16,6 +17,12 @@ from .jobs import runner
 
 router = APIRouter()
 META = ("id", "type", "label", "case_id", "status", "attempts", "max_attempts", "trigger", "on_behalf", "created_at", "started_at", "finished_at", "duration_ms", "inputs_hash", "outputs_hash")
+
+
+class Resolve(BaseModel):
+    sha256: str
+    seen_at: float
+    action: str
 
 
 def job_view(o: Officer, j: dict[str, Any]) -> dict[str, Any] | None:
@@ -101,11 +108,6 @@ def mount(app: Any, officer: Any) -> None:
         return {"folder": str(cs.intake_dir(case_id)), "files": files, "version": cur["version"] if cur else None, "version_files": len(cur["files"]) if cur else 0,
                 "metadata_only": meta_only}
 
-    class Resolve(BaseModel):
-        sha256: str
-        seen_at: float
-        action: str
-
     @router.post("/api/cases/{case_id}/intake/resolve")
     def intake_resolve(case_id: str, body: Resolve, o: Officer = Depends(officer)) -> dict[str, Any]:
         _case(o, case_id, "evidence.upload")
@@ -115,6 +117,23 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(404, str(e)) from e
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
+
+    # ---------------------------------------------------------------- case refresh
+    from .automation import refresh
+
+    @router.get("/api/cases/{case_id}/refresh/latest")
+    def refresh_latest(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not allowed(o, "automation.read", case_id):
+            raise HTTPException(403, "You are not a member of this case.")
+        s = refresh.latest(case_id)
+        if not s:
+            return {"version": None}
+        prev = state.one("SELECT version FROM refresh_snapshots WHERE case_id = ? AND version < ? ORDER BY version DESC LIMIT 1", (case_id, s["version"]))
+        base = {"version": s["version"], "previous": prev["version"] if prev else None, "created_at": s["created_at"], "job_id": s["job_id"], "not_automated": refresh.NOT_AUTOMATED,
+                "queries": [{"name": k, "query": v["query"], "rows": len(v["rows"]), "ms": v["ms"]} for k, v in s["results"].items()]}
+        if any(r in ("AU", "AD") for r in o.roles):
+            return {**base, "lines": len(s["lines"]), "metadata_only": True}
+        return {**base, "lines": s["lines"], "rejected": len(s["rejected"]), "metadata_only": False}
 
     # ---------------------------------------------------------------- Inbox items
     @router.get("/api/automation/items")

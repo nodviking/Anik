@@ -72,3 +72,32 @@ def test_status_open_to_supervisor_admin_auditor_only(job) -> None:
         assert r.status_code == (200 if role in ("SV", "AD", "AU") else 403), role
     s = c.get("/api/automation/status", headers=h("RJ-CYB-2690")).json()
     assert {"queued", "running", "failures", "last_nightly"} <= set(s)
+
+
+def test_intake_and_refresh_endpoints_by_role(fresh_state) -> None:
+    from app.automation import intake
+    intake.seed_training(CASE)
+    intake.after_new_version(CASE, 1, "RJ-CYB-2231", "seed")
+    runner.run_due()
+    for officer, code, meta in [("RJ-CYB-2231", 200, False), ("RJ-CYB-2417", 200, False), ("RJ-CYB-3058", 200, False), ("RJ-CYB-1102", 200, False),
+                                ("RJ-LGL-0412", 200, False), ("RJ-AUD-0207", 403, None), ("RJ-CYB-2690", 403, None)]:
+        r = c.get(f"/api/cases/{CASE}/refresh/latest", headers=h(officer))
+        assert r.status_code == code, officer
+        if code == 200:
+            assert isinstance(r.json()["lines"], list) and r.json()["metadata_only"] is meta
+    for officer, code in [("RJ-CYB-2231", 200), ("RJ-CYB-3058", 200), ("RJ-LGL-0412", 200), ("RJ-CYB-2690", 403)]:
+        assert c.get(f"/api/cases/{CASE}/intake", headers=h(officer)).status_code == code, officer
+    # resolving a held file needs evidence.upload: IO and AN only
+    for officer, code in [("RJ-LGL-0412", 403), ("RJ-CYB-1102", 403)]:
+        assert c.post(f"/api/cases/{CASE}/intake/resolve", json={"sha256": "x", "seen_at": 0, "action": "dismiss"}, headers=h(officer)).status_code == code, officer
+    assert c.post(f"/api/cases/{CASE}/intake/resolve", json={"sha256": "x", "seen_at": 0, "action": "dismiss"}, headers=h("RJ-CYB-2231")).status_code == 404
+
+
+def test_items_are_private_to_their_recipient(fresh_state) -> None:
+    from app.automation import items
+    it = items.deliver("RJ-CYB-2231", kind="t", title="For the lead IO", case_id=CASE)
+    assert [i["id"] for i in c.get("/api/automation/items", headers=h("RJ-CYB-2231")).json()] == [it["id"]]
+    assert c.get("/api/automation/items", headers=h("RJ-CYB-2417")).json() == []
+    assert c.post(f"/api/automation/items/{it['id']}/dismiss", headers=h("RJ-CYB-2417")).status_code == 404
+    assert c.post(f"/api/automation/items/{it['id']}/dismiss", headers=h("RJ-CYB-2231")).json()["state"] == "dismissed"
+    assert c.get("/api/automation/items", headers=h("RJ-CYB-2231")).json() == []

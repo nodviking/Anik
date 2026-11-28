@@ -160,6 +160,19 @@ def direct_pairs() -> dict[str, int]:
     return out
 
 
+def direct_pair_rows() -> list[dict[str, Any]]:
+    """direct_pairs with citations: each pair, its call count (same rule as direct_pairs) and its first source rows."""
+    v = events().filter(~pl.col("sms"))
+    out = []
+    for a, na in SUBJECTS.items():
+        for b, nb in SUBJECTS.items():
+            if a < b:
+                d = v.filter(((pl.col("target") == na) & (pl.col("other") == nb)) | ((pl.col("target") == nb) & (pl.col("other") == na))).unique(subset=["caller", "callee", "ts", "dur"], keep="first", maintain_order=True)
+                if d.height:
+                    out.append({"pair": f"{a}-{b}", "records": d.height, "sources": [f"{r['file']} : {r['row_no']}" for r in d.head(3).iter_rows(named=True)]})
+    return out
+
+
 def dump_sites_per_number() -> dict[str, int]:
     cells = pl.read_csv(DATA / "04_reference" / "cell_master.csv", infer_schema_length=0).select("cell_id", "site_id")
     # Exact cell ID join; cells missing from the tower list have no site and are not counted as one.
@@ -249,9 +262,11 @@ def co_travel(max_gap_min: int = 15) -> list[dict[str, Any]]:
             continue
         others = d.filter((pl.col("req") == "cell") & (pl.col("target") != num) & pl.col("target").str.contains(r"^\d{10}$"))
         j = others.join(mine, on="site_id", suffix="_s").filter((pl.col("ts") - pl.col("ts_s")).abs() <= pl.duration(minutes=max_gap_min))
-        g = j.group_by("target").agg(pl.col("site_id").n_unique().alias("sites"), pl.col("site_name").unique().alias("names")).filter(pl.col("sites") >= 2)
+        g = j.group_by("target").agg(pl.col("site_id").n_unique().alias("sites"), pl.col("site_name").unique().alias("names"),
+                                     (pl.col("file") + " : " + pl.col("row_no").cast(pl.String)).unique(maintain_order=True).head(3).alias("src")).filter(pl.col("sites") >= 2)
         for r in g.iter_rows(named=True):
-            out.append({"subject": code, "number": r["target"], "sites": r["sites"], "site_names": sorted(r["names"])})
+            out.append({"subject": code, "number": r["target"], "sites": r["sites"], "site_names": sorted(r["names"]),
+                        "sources": r["src"]})
     return sorted(out, key=lambda r: -r["sites"])
 
 
@@ -260,11 +275,15 @@ def silent_handover() -> list[dict[str, Any]]:
     df = load().filter(~pl.col("damaged") & (pl.col("imei").str.len_chars() >= 14)).with_columns(pl.col("imei").str.slice(0, 14).alias("imei14"))
     out = []
     for (imei,), g in df.group_by(["imei14"]):
-        sims = g.group_by("target").agg(pl.col("ts").min().alias("first"), pl.col("ts").max().alias("last"), pl.len().alias("rows")).sort("first")
+        g = g.sort("ts")
+        sims = g.group_by("target").agg(pl.col("ts").min().alias("first"), pl.col("ts").max().alias("last"), pl.len().alias("rows"),
+                                        (pl.col("file") + " : " + pl.col("row_no").cast(pl.String)).first().alias("src_first"),
+                                        (pl.col("file") + " : " + pl.col("row_no").cast(pl.String)).last().alias("src_last")).sort("first")
         rs = sims.to_dicts()
         for x, y in zip(rs, rs[1:], strict=False):
             if y["first"] >= x["last"] and x["target"] in SUBJECTS.values():
-                out.append({"imei14": imei, "from": x["target"], "stopped": x["last"].strftime("%d-%m-%Y %H:%M"), "to": y["target"], "started": y["first"].strftime("%d-%m-%Y %H:%M"), "rows_after": y["rows"]})
+                out.append({"imei14": imei, "from": x["target"], "stopped": x["last"].strftime("%d-%m-%Y %H:%M"), "to": y["target"], "started": y["first"].strftime("%d-%m-%Y %H:%M"), "rows_after": y["rows"],
+                            "sources": [x["src_last"], y["src_first"]]})
     return out
 
 

@@ -1,6 +1,8 @@
 // Client for v4 automation on the unit server. Automation runs only there; when the unit server is down the page
 // says automation is paused and every manual path keeps working. Nothing here fakes an automatic result.
 import { send, type Outcome } from './unit';
+import { db } from './store';
+import type { Citation } from './types';
 
 export const PAUSED = 'Automation is paused because the unit server is not running.';
 
@@ -17,6 +19,23 @@ export interface RunnerStatus {
 
 const q = (o: Record<string, string | number | undefined>) => { const s = Object.entries(o).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&'); return s ? `?${s}` : ''; };
 
+export interface ChangeLine { kind: string; text: string; query: string; dataset_version: number; sources: string[]; data: { number?: string } }
+export interface Refresh {
+  version: number | null; previous?: number | null; created_at?: number; job_id?: string; not_automated?: string[]; queries?: { name: string; query: string; rows: number; ms: number }[];
+  lines?: ChangeLine[] | number; rejected?: number; metadata_only?: boolean;
+}
+
+/** Unit server citations ("file : row") as page citations. Both parsers number rows the same way (parity test). */
+export function pageCites(caseId: string, sources: string[]): Citation[] {
+  const out: Citation[] = [];
+  for (const s of sources) {
+    const m = s.match(/^(.*) : (\d+)$/);
+    const f = m && db.files.find((x) => x.caseId === caseId && x.name === m[1]);
+    if (f) out.push({ fileId: f.id, row: +m![2] });
+  }
+  return out;
+}
+
 export const auto = {
   jobs: (caseId?: string, status?: string, limit = 50) => send<Job[]>(`/api/jobs${q({ case: caseId, status, limit })}`),
   job: (id: string) => send<Job>(`/api/jobs/${encodeURIComponent(id)}`),
@@ -25,6 +44,7 @@ export const auto = {
   status: () => send<RunnerStatus>('/api/automation/status'),
   intake: (caseId: string) => send<Intake>(`/api/cases/${encodeURIComponent(caseId)}/intake`),
   resolve: (caseId: string, f: IntakeFile, action: 'import_day_first' | 'dismiss') => send<{ status: string }>(`/api/cases/${encodeURIComponent(caseId)}/intake/resolve`, { sha256: f.sha256, seen_at: f.seen_at, action }),
+  refresh: (caseId: string) => send<Refresh>(`/api/cases/${encodeURIComponent(caseId)}/refresh/latest`),
   items: (caseId?: string, kind?: string) => send<AutoItem[]>(`/api/automation/items${q({ case: caseId, kind })}`),
   decide: (id: string, what: 'read' | 'accept' | 'dismiss') => send<AutoItem>(`/api/automation/items/${encodeURIComponent(id)}/${what}`, {}),
 };

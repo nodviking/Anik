@@ -7,6 +7,7 @@ import { Banner, Button, LinkButton, Load, MoreMenu, PageHead, useApi, Empty } f
 import { Cites, citesOf, Num } from '../components/evidence';
 import { fmtDate, fmtInt, fmtMsisdn } from '../lib/format';
 import { useSession } from '../shells/session';
+import { WhatChanged } from '../components/WhatChanged';
 
 /** Hero: what the data shows, as the three strongest statements with their figure and whether a finding covers them. */
 function OverviewHero({ caseId }: { caseId: string }) {
@@ -69,6 +70,7 @@ export default function CaseOverview() {
             ))}
           </nav>
           <div className="grid" style={{ marginTop: 16 }}>
+            <WhatChanged caseId={caseId} canAct={!!edit && !!s?.roles.some((r) => r === 'IO' || r === 'AN')} />
             <section className="span-6 panel" aria-labelledby="ns">
               <div className="panel-head"><h2 id="ns">After that</h2></div>
               {d.counts.files === 0 ? <Empty text="No evidence yet." action={edit ? <LinkButton kind="primary" to={`${base}/evidence/upload`}>Add evidence</LinkButton> : undefined} /> : (

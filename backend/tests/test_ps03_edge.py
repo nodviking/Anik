@@ -46,7 +46,8 @@ def test_coverage_shows_requested_against_actual() -> None:
 def test_python_tools_read_ps03() -> None:
     tools = registry.tools_for(registry.PS03)
     ct = tools["co_travel"].fn(None)
-    assert {"subject": "S1", "number": "8107354926", "sites": 3, "site_names": ["Gegal", "NH-48 Toll Plaza", "Vaishali Nagar"]} in ct
+    assert {"subject": "S1", "number": "8107354926", "sites": 3, "site_names": ["Gegal", "NH-48 Toll Plaza", "Vaishali Nagar"]} in [{k: v for k, v in r.items() if k != "sources"} for r in ct]
+    assert all(r["sources"] for r in ct)  # every co-travel row cites its tower dump rows
     ho = tools["silent_handover"].fn(None)
     assert {(h["from"], h["to"]) for h in ho} == {("6377912045", "7023849156"), ("9784031562", "9785517093")}
 
