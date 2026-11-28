@@ -2,14 +2,14 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-28 22:22 (this commit) docs(v5): test report for Part D; screenshots retaken; two render guards
+- 2026-11-28 22:22 1bd7ded docs(v5): test report for Part D; screenshots retaken; two render guards
 - 2026-11-28 21:56 d0a3f7a feat(i18n): Hindi for every v5 page, the UI kit and Home; i18n gate in make check; Hindi route walk
 - 2026-11-28 21:50 87cf4dc feat(ask, outcome): cited answers in English, Hindi and Hinglish, verified findings and the draft report as PDF and Excel on any case
 - 2026-11-28 21:33 581334a feat(web): chunked upload, records as received, analysis questions and compare on any case; one catalogue file per language
 - 2026-11-28 21:33 e93e8fd perf(import): 1 GB in 13 s and 5 GB in 75 s; analyses on 50 M rows under 4 s; benchmark scripts
 - 2026-11-28 20:36 5052e98 feat(unit): v5 cases, chunked resumable upload to 5 GB, records in both views, analyses, compare and IPDR lookup
 - 2026-11-28 20:36 e3fb6b3 feat(import): layout registry and DuckDB engine; every layout of the organisers' index reads, never a silent zero
-- 2026-11-28 17:30 (this commit) docs(security): VAPT retest; F1 to F5 fixed, F6 and F10 open, new F11; risk Low
+- 2026-11-28 17:30 1bd7ded docs(security): VAPT retest; F1 to F5 fixed, F6 and F10 open, new F11; risk Low
 - 2026-11-28 17:05 dd7cf7e feat(evidence): Add evidence runs the same automation as the intake folder
 - 2026-11-28 16:40 ddb233b sec(surface): dev server serves web/ only; public health is status ok; docs and detail for admins (VAPT F4 to F6)
 - 2026-11-28 16:05 734fdf1 sec(sign-in): training password and code only in training builds, with a Training mode banner (VAPT F3)
@@ -35,7 +35,7 @@ Newest first. One line per commit: time, hash, summary.
 - 2026-11-28 11:42 409a6f7 fix(copy): hero prompt no longer quotes banned words
 - 2026-11-28 11:42 4292641 feat(automation): durable job runner, persisted audit chain, jobs API
 - 2026-11-28 10:46 0b607c5 docs: automation plan for v4
-- 2026-11-28 10:31 (this commit) chore(rename): TRINETRA is now ANIK everywhere; prompt for the landing hero
+- 2026-11-28 10:31 1bd7ded chore(rename): TRINETRA is now ANIK everywhere; prompt for the landing hero
 - 2026-11-28 10:30 b72cc51 feat(ui): StoreEnv shell and Home; one place for each thing on a screen
 - 2026-11-28 10:30 f29003d feat(brand): ANIK mark as app logo, favicon and desktop icons
 - 2026-11-28 10:30 cc93a61 feat(ai): switch Ask between local Ollama and Groq in Preferences
