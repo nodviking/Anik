@@ -8,6 +8,8 @@ const UNIT = process.env.ANIK_UNIT_URL || 'http://127.0.0.1:8000'
 
 export default defineConfig({
   plugins: [react()],
+  // ANIK_TRAINING_MODE is read at build time (src/lib/mode.ts); every other env value stays out of the bundle
+  envPrefix: ['VITE_', 'ANIK_TRAINING_MODE'],
   server: {
     fs: { allow: ['..'] },
     proxy: {

@@ -5,7 +5,8 @@ from fastapi.testclient import TestClient
 from app import auditlog
 from app.automation import drafts, intake, items, load_all
 from app.jobs import runner
-from app.main import SESSION_TOKEN, app
+from app.main import app
+from tests.helpers import auth
 
 load_all()
 CASE = "CR-2026-0214"
@@ -13,7 +14,7 @@ c = TestClient(app)
 
 
 def h(o: str) -> dict:
-    return {"X-Officer-Id": o, "X-Anik-Token": SESSION_TOKEN}
+    return auth(o)
 
 
 def seed_and_run() -> None:

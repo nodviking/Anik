@@ -9,7 +9,8 @@ from fastapi.testclient import TestClient
 from app.automation import casestore as cs
 from app.automation import intake, items, load_all
 from app.jobs import runner
-from app.main import SESSION_TOKEN, app
+from app.main import app
+from tests.helpers import auth
 
 load_all()
 CASE = "CR-2026-0214"
@@ -17,7 +18,7 @@ c = TestClient(app)
 
 
 def h(o: str) -> dict:
-    return {"X-Officer-Id": o, "X-Anik-Token": SESSION_TOKEN}
+    return auth(o)
 
 
 def test_recheck_after_verification(fresh_state) -> None:

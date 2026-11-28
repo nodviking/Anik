@@ -5,10 +5,11 @@ from fastapi.testclient import TestClient
 
 from app.ai import assistant
 from app.main import app
+from tests.helpers import auth
 
 c = TestClient(app)
 K = "CR-2026-0214"
-IO = {"X-Officer-Id": "RJ-CYB-2231"}
+IO = auth("RJ-CYB-2231")
 
 
 @pytest.fixture
@@ -23,7 +24,7 @@ def test_case_files_match_manifest() -> None:
 
 
 def test_case_data_needs_membership() -> None:
-    assert c.get(f"/api/cases/{K}/files", headers={"X-Officer-Id": "RJ-CYB-2690"}).status_code == 403
+    assert c.get(f"/api/cases/{K}/files", headers=auth("RJ-CYB-2690")).status_code == 403
     assert c.get(f"/api/cases/{K}/records?number=9772650381&limit=5", headers=IO).json()["total"] > 0
 
 

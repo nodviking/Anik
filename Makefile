@@ -1,4 +1,4 @@
-.PHONY: certs check test e2e egress maps dev unit ai app install-app demo-automation
+.PHONY: certs check test e2e egress maps dev dev-training unit ai app install-app demo-automation
 certs:
 	sh ops/pki/make-dev-certs.sh
 check:
@@ -23,6 +23,10 @@ DEMO_HOLD = LEA20261003094512870114_VVM_86617960298290_2119.csv,404_70_1402_1641
 demo-automation:
 	@echo "Demo state: backend/data/demo-state; intake folder: backend/data/demo-intake/CR-2026-0214"
 	@trap 'kill 0' INT TERM; (cd backend && ANIK_STATE_DIR=data/demo-state ANIK_INTAKE_DIR=data/demo-intake ANIK_DEMO_HOLDBACK=$(DEMO_HOLD) .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000) & (cd web && npx vite --port 5173) & wait
+# Training: offline sign-in aids, the training password and code on the sign-in pages, and the in-page training
+# data. Never for a real deployment; `make dev` and production builds run with it off.
+dev-training:
+	@trap 'kill 0' INT TERM; (cd backend && ANIK_TRAINING_MODE=1 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000) & (cd web && ANIK_TRAINING_MODE=1 npx vite --port 5173) & wait
 unit:
 	cd backend && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 # Is the local model reachable and answering? Prints the unit health and routes one question through the model.

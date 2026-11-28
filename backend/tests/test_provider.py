@@ -6,9 +6,10 @@ import stat
 from fastapi.testclient import TestClient
 
 from app.ai import provider
-from app.main import SESSION_TOKEN, app
+from app.main import app
+from tests.helpers import auth
 
-H = {"X-Officer-Id": "RJ-CYB-2231", "X-Anik-Token": SESSION_TOKEN}
+H = auth("RJ-CYB-2231")
 
 
 def test_switch_between_ollama_and_groq(tmp_path, monkeypatch):

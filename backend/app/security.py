@@ -64,7 +64,10 @@ def runtime_check() -> dict[str, Any]:
     socket.socket.connect = guard  # type: ignore[method-assign,assignment]
     try:
         c = TestClient(app)
-        h = {"X-Officer-Id": "RJ-CYB-2231", "X-Anik-Token": SESSION_TOKEN}
+        from .auth import sessions
+
+        tok = sessions.issue("RJ-CYB-2231", ttl_s=120)  # a short session for the check, revoked at the end
+        h = {"Authorization": f"Bearer {tok}", "X-Anik-Token": SESSION_TOKEN}
         c.get("/health", headers=h)
         for t in ("common_contacts", "device_changes", "numbers_outside", "co_travel", "dark_calls"):
             c.post(f"/api/cases/CR-2026-0214/tools/{t}", json={}, headers=h)

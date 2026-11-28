@@ -23,9 +23,10 @@ from fastapi.testclient import TestClient
 
 from app.ai import assistant
 from app.main import app
+from tests.helpers import auth
 
 QS: list[dict[str, Any]] = json.loads((Path(__file__).parent / "questions.json").read_text())
-OFFICER = {"X-Officer-Id": "RJ-CYB-2231"}
+OFFICER = auth("RJ-CYB-2231")
 REFUSAL = ("refuse", "cannot")
 
 

@@ -74,15 +74,20 @@ from .auth.officers import DEV_OFFICERS  # noqa: E402
 __all__ = ["AUDIT", "DEV_OFFICERS", "app", "audit", "verify_chain"]
 
 
-def officer(request: Request, x_officer_id: str = Header(...), x_client_cert_fingerprint: str | None = Header(None), x_client_cert_subject: str | None = Header(None)) -> Officer:
-    """Session identity. The device identity headers are trusted only when the request comes from the TLS proxy."""
-    if x_officer_id not in DEV_OFFICERS:
+def officer(request: Request, x_client_cert_fingerprint: str | None = Header(None), x_client_cert_subject: str | None = Header(None)) -> Officer:
+    """The signed-in officer, only from a verified session (cookie or desktop bearer token). No header a client can set
+    says who the officer is. The device identity headers are trusted only when the request comes from the TLS proxy."""
+    from .auth import sessions
+    from .auth_api import token_of
+
+    row = sessions.verify(token_of(request))
+    if not row:
         raise HTTPException(401, "Sign in to continue.")
     from_proxy = (request.client.host if request.client else "") in TRUSTED_PROXIES
     if os.environ.get("ANIK_REQUIRE_DEVICE") == "1" and not (from_proxy and x_client_cert_fingerprint):
         raise HTTPException(401, "This computer has no valid device certificate.")
-    roles, cases = DEV_OFFICERS[x_officer_id]
-    return Officer(x_officer_id, roles, set(cases), device=(x_client_cert_subject or x_client_cert_fingerprint) if from_proxy else None)
+    roles, cases = DEV_OFFICERS[row["officer"]]
+    return Officer(row["officer"], roles, set(cases), device=(x_client_cert_subject or x_client_cert_fingerprint) if from_proxy else None)
 
 
 EVAL_FILE = Path(os.environ.get("ANIK_EVAL_FILE", Path(__file__).resolve().parents[2] / "artifacts" / "ai_eval" / "latest.json"))
@@ -295,3 +300,7 @@ def audit_verify(o: Officer = Depends(officer)) -> dict[str, Any]:
 from . import api_automation  # noqa: E402
 
 api_automation.mount(app, officer)
+
+from . import auth_api  # noqa: E402
+
+auth_api.mount(app, officer)

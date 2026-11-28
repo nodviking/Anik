@@ -26,6 +26,8 @@ anik.unit.local:443 {
 		file_server
 	}
 	handle /api/* {
+		# identity comes only from the unit server session; a client-sent officer header is dropped
+		request_header -X-Officer-Id
 		request_header -X-Client-Cert-Fingerprint
 		request_header -X-Client-Cert-Subject
 		reverse_proxy api:8000 {

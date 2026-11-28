@@ -14,6 +14,21 @@ DEV_OFFICERS: dict[str, tuple[tuple[str, ...], set[str]]] = {
     "RJ-CYB-2690": (("AD",), set()),
     "RJ-LGL-0412": (("RV",), {"CR-2026-0142", "CR-2026-0214"}),
     "RJ-AUD-0207": (("AU",), {"CR-2026-0142"}),
+    "RJ-CYB-2290": (("IO",), set()),
+    "RJ-CYB-3311": (("AN",), set()),
+}
+# Public directory fields (no secrets): what the page shows for an officer.
+DIRECTORY: dict[str, dict[str, str]] = {
+    "RJ-CYB-2231": {"name": "Insp. Rajveer Shekhawat", "rank": "Inspector", "designation": "SHO, Cyber PS Jaipur"},
+    "RJ-CYB-2417": {"name": "SI M. Choudhary", "rank": "Sub-Inspector", "designation": "Cyber PS Jaipur"},
+    "RJ-CYB-3058": {"name": "HC Pooja Meena", "rank": "Head Constable", "designation": "Analyst, Cyber Cell Jaipur"},
+    "RJ-CYB-1102": {"name": "ACP Sunita Meena", "rank": "ACP", "designation": "ACP Cyber, Jaipur"},
+    "RJ-CYB-1187": {"name": "DSP Arvind Singh", "rank": "DSP", "designation": "DSP Cyber, Jaipur Range"},
+    "RJ-CYB-2690": {"name": "SI Amit Rathore", "rank": "Sub-Inspector", "designation": "Unit IT officer"},
+    "RJ-CYB-2290": {"name": "Insp. Kavita Sharma", "rank": "Inspector", "designation": "Cyber PS Jaipur"},
+    "RJ-LGL-0412": {"name": "Sh. R. K. Bhatia", "rank": "APP", "designation": "Assistant Public Prosecutor, Jaipur"},
+    "RJ-AUD-0207": {"name": "Insp. Vikram Joshi", "rank": "Inspector", "designation": "State security cell, internal audit"},
+    "RJ-CYB-3311": {"name": "Const. Deepak Saini", "rank": "Constable", "designation": "Cyber PS Jaipur"},
 }
 LEAD_IO: dict[str, str] = {"CR-2026-0214": "RJ-CYB-2231", "CR-2026-0142": "RJ-CYB-2231", "CR-2026-0131": "RJ-CYB-2231", "CR-2026-0160": "RJ-CYB-2231"}
 SUPERVISORS = [o for o, (r, _) in DEV_OFFICERS.items() if "SV" in r]

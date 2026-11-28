@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 # The check runs with the default provider (local Ollama), whatever the officer chose in Preferences.
 os.environ["ANIK_SETTINGS_FILE"] = str(Path(tempfile.mkdtemp()) / "ai-settings.json")
+os.environ["ANIK_STATE_DIR"] = tempfile.mkdtemp(prefix="anik-egress-")  # its sessions and audit stay out of the real state
 ALLOWED = re.compile(r"https?://(127\.0\.0\.1|localhost|\[::1\]|tauri\.localhost|ollama|[\w.-]+\.unit\.local|schemas\.openxmlformats\.org|www\.w3\.org"
                      r"|api\.groq\.com)")  # Groq: opt in from Preferences, off by default; questions only, never records
 
@@ -46,7 +47,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
 
 c = TestClient(app)
-h = {"X-Officer-Id": "RJ-CYB-2231"}
+from app.auth import sessions  # noqa: E402
+
+h = {"Authorization": f"Bearer {sessions.issue('RJ-CYB-2231')}"}
 c.get("/health")
 for t in ("co_travel", "silent_handover", "dark_calls", "common_contacts"):
     c.post(f"/api/cases/CR-2026-0142/tools/{t}", json={}, headers=h)

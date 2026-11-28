@@ -1,7 +1,6 @@
 // Client for the FastAPI unit server (backend/). Same origin: /api goes through the Vite proxy in development and
 // the Caddy gateway in deployment. Every call carries the signed-in officer; the unit server checks role and case
 // membership again. When the unit server or its model is not reachable, callers use the in-page server instead.
-import { stored } from './session';
 import { apiBase, apiHeaders } from '../lib/desktop';
 
 export interface ModelStatus {
@@ -18,11 +17,10 @@ const HEALTH_TTL = 10_000;
 let health: { at: number; v: UnitHealth | null; p?: Promise<UnitHealth | null> } = { at: 0, v: null };
 
 async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<T | null> {
-  const s = stored();
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const r = await fetch(apiBase() + path, { ...init, signal: ctl.signal, headers: { 'content-type': 'application/json', ...apiHeaders(), ...(s ? { 'X-Officer-Id': s.officerId } : {}), ...(init.headers || {}) } });
+    const r = await fetch(apiBase() + path, { ...init, signal: ctl.signal, headers: { 'content-type': 'application/json', ...apiHeaders(), ...(init.headers || {}) } });
     if (!r.ok) return null;
     const j = await r.json();
     if (j && typeof j === 'object' && 'unit' in j && j.unit === 'down') return null;
@@ -70,10 +68,9 @@ export interface AiProvider { provider: 'ollama' | 'groq'; groq_model: string; k
 export type Outcome<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export async function send<T>(path: string, body?: unknown): Promise<Outcome<T>> {
-  const s = stored();
   try {
     const r = await fetch(apiBase() + path, { method: body === undefined ? 'GET' : 'POST', body: body === undefined ? undefined : JSON.stringify(body),
-      headers: { 'content-type': 'application/json', ...apiHeaders(), ...(s ? { 'X-Officer-Id': s.officerId } : {}) } });
+      headers: { 'content-type': 'application/json', ...apiHeaders() } });
     const j = await r.json().catch(() => null);
     if (!r.ok || !j || j.unit === 'down') return { ok: false, error: (j && typeof j.detail === 'string' && j.detail) || 'The unit server is not reachable.' };
     return { ok: true, data: j as T };

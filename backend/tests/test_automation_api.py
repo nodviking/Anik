@@ -7,7 +7,8 @@ from fastapi.testclient import TestClient
 from app import state
 from app.automation import load_all
 from app.jobs import runner
-from app.main import DEV_OFFICERS, SESSION_TOKEN, app
+from app.main import DEV_OFFICERS, app
+from tests.helpers import auth
 
 load_all()
 CASE = "CR-2026-0214"
@@ -16,7 +17,7 @@ c = TestClient(app)
 
 
 def h(officer: str) -> dict:
-    return {"X-Officer-Id": officer, "X-Anik-Token": SESSION_TOKEN}
+    return auth(officer)
 
 
 @pytest.fixture(autouse=True)

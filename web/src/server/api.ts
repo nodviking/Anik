@@ -9,6 +9,9 @@ import type { Authority, Case, CaseRole, Note, Officer, Preferences, Role, Task,
 export const homeDefault = (sv: boolean): WidgetSlot[] => [{ id: 'cases', size: 'W' }, { id: 'alerts', size: 'M' }, { id: 'continue', size: 'M' }, { id: 'security', size: 'M' }, { id: 'ai', size: 'M' }, ...(sv ? [{ id: 'pulse', size: 'M' } as WidgetSlot] : [])];
 import { fmtDate, fmtMsisdn, toE164, digitsOnly } from '../lib/format';
 import { sha256Text } from '../lib/sha256';
+import { send } from './unit';
+import { setBearer } from '../lib/desktop';
+import { TRAINING } from '../lib/mode';
 import { touchId } from '../lib/desktop';
 
 // ---------- TOTP (RFC 6238), 30 second step, one step tolerance ----------
@@ -28,6 +31,19 @@ const step = () => Math.floor(Date.now() / 30000);
 
 export const auth = {
   async login(officerId: string, password: string) {
+    // The unit server decides: password checked against its argon2 hash, a signed session cookie set (HttpOnly).
+    const sr = await send<{ officer_id: string; methods: string[]; training: boolean; token?: string }>('/api/auth/login', { officer_id: officerId.trim().toUpperCase(), password });
+    if (sr.ok) {
+      if (sr.data.token) setBearer(sr.data.token);
+      const o = db.officers.find((x) => x.id === sr.data.officer_id);
+      if (!o) throw new ApiError(403, 'This account is not set up on this computer yet. Contact the unit administrator.');
+      saveStored({ sid: nextId('S', 5), officerId: o.id, mfa: false, createdAt: now() });
+      audit({ officer: o.id, route: 'A1', event: 'auth.login.server', object: o.id });
+      return { officerId: o.id, methods: sr.data.methods, lastMethod: sr.data.methods[0], tempPassword: false, server: true };
+    }
+    if (!/not reachable/.test(sr.error)) throw new ApiError(/Too many/.test(sr.error) ? 423 : 401, sr.error);
+    if (!TRAINING) throw new ApiError(503, 'The unit server is not reachable. Sign-in needs it; contact the unit administrator.');
+    // Training builds only: offline sign-in on this computer, for practice without a unit server.
     const dev = db.devices.find((d) => d.id === 'STN-JPR-DESK-04');
     if (dev?.status === 'Revoked') { audit({ officer: officerId || 'unknown', route: 'A1', event: 'auth.device.refused', object: dev.id }); throw new ApiError(401, 'This computer\u2019s certificate was revoked. Use another registered station or contact the unit administrator.'); }
     return rt(() => {
@@ -59,6 +75,14 @@ export const auth = {
     const s = stored();
     if (!s) throw new ApiError(401, 'Sign in again.');
     const o = db.officers.find((x) => x.id === s.officerId)!;
+    const sv = await send<{ token?: string }>('/api/auth/verify', { code: code.replace(/\s/g, '') });
+    if (sv.ok) { if (sv.data.token) setBearer(sv.data.token); return rt(() => finishMfa(o, trust), 50); }
+    if (!/not reachable/.test(sv.error)) {
+      if (/Too many/.test(sv.error)) { saveStored(null); throw new ApiError(429, sv.error); }
+      if (/Sign in again/.test(sv.error)) { saveStored(null); throw new ApiError(401, sv.error); }
+      throw new ApiError(401, sv.error);
+    }
+    if (!TRAINING) throw new ApiError(503, 'The unit server is not reachable. Sign-in needs it.');
     const clean = code.replace(/\s/g, '');
     const key = secretFor(o);
     const okCodes = await Promise.all([step() - 1, step(), step() + 1].map((c) => hotp(key, c)));
@@ -82,7 +106,14 @@ export const auth = {
     const o = db.officers.find((x) => x.id === s.officerId)!;
     return rt(() => finishMfa(o, false), 700);
   },
-  async trainingCode() { const s = stored(); if (!s) return ''; const o = db.officers.find((x) => x.id === s.officerId)!; return hotp(secretFor(o), step()); },
+  /** Training mode only: the current code for the signed-in step, from the unit server (or this computer when offline). */
+  async trainingCode() {
+    if (!TRAINING) return '';
+    const r = await send<{ code: string }>('/api/auth/training-code');
+    if (r.ok) return r.data.code;
+    const s = stored(); if (!s || !/not reachable/.test(r.error)) return '';
+    const o = db.officers.find((x) => x.id === s.officerId)!; return hotp(secretFor(o), step());
+  },
   async chooseUnit(unitId: string) {
     return rt(() => {
       const s = stored()!;
@@ -122,6 +153,7 @@ export const auth = {
     }, 200);
   },
   logout(reason = 'You signed out.') {
+    void send('/api/auth/logout', {}); setBearer(null);
     const s = stored();
     if (s) {
       const sess = db.sessionsLog.find((x) => x.id === s.sid);

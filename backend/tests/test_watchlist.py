@@ -15,7 +15,8 @@ from app.auth.officers import get
 from app.automation import casestore as cs
 from app.automation import intake, items, load_all, watchlist
 from app.jobs import runner
-from app.main import SESSION_TOKEN, app
+from app.main import app
+from tests.helpers import auth
 
 load_all()
 CASE, OTHER = "CR-2026-0214", "CR-2026-0131"  # the co-investigator RJ-CYB-2417 is not a member of OTHER
@@ -24,7 +25,7 @@ c = TestClient(app)
 
 
 def h(o: str) -> dict:
-    return {"X-Officer-Id": o, "X-Anik-Token": SESSION_TOKEN}
+    return auth(o)
 
 
 def drop(case: str, src: Path) -> None:

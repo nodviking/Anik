@@ -11,7 +11,8 @@ export default function SecondFactor() {
   const nav = useNavigate();
   const p = auth.pending();
   const officer = p ? db.officers.find((o) => o.id === p.officerId) : undefined;
-  const methods = officer?.mfa.map((d) => d.kind) || ['Authenticator app'];
+  // The unit server verifies authenticator codes (RFC 6238); security keys need WebAuthn on the station (BUGS.md).
+  const methods = ['Authenticator app'];
   const [method, setMethod] = useState<string>(methods[0] || 'Authenticator app');
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [trust, setTrust] = useState(false);
@@ -52,7 +53,7 @@ export default function SecondFactor() {
             {digits.map((d, i) => <input key={i} ref={(el) => { refs.current[i] = el; }} inputMode="numeric" autoComplete="one-time-code" aria-label={`Digit ${i + 1}`} value={d} onChange={(e) => setAt(i, e.target.value)} onKeyDown={(e) => { if (e.key === 'Backspace' && !digits[i] && i > 0) refs.current[i - 1]?.focus(); }} maxLength={6} />)}
           </div>
           <p className="small muted" style={{ marginTop: 8 }}>Paste works. Verify turns on at the sixth digit.</p>
-          <p className="small" style={{ marginTop: 4 }}>Training server: current code <span className="mono">{training.slice(0, 3)} {training.slice(3)}</span></p>
+          {training && <p className="small" style={{ marginTop: 4 }}>Training server: current code <span className="mono">{training.slice(0, 3)} {training.slice(3)}</span></p>}
         </>
       ) : (
         <p className="body2">Insert the key and touch it when the browser asks.</p>

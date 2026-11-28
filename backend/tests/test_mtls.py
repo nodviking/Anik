@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "ops" / "proxy"))
 import mtls_proxy  # noqa: E402
 
 from app.main import AUDIT, app  # noqa: E402
+from tests.helpers import auth  # noqa: E402
 
 API_PORT, PROXY_PORT = 18000, 18443
 
@@ -49,7 +50,7 @@ def client(name: str | None) -> httpx.Client:
 
 def call(name: str | None) -> httpx.Response:
     with client(name) as c:
-        return c.post("/api/cases/CR-2026-0142/tools/top_contacts", json={"subject": "A"}, headers={"X-Officer-Id": "RJ-CYB-2231", "X-Client-Cert-Subject": "CN=forged"})
+        return c.post("/api/cases/CR-2026-0142/tools/top_contacts", json={"subject": "A"}, headers={**auth("RJ-CYB-2231"), "X-Client-Cert-Subject": "CN=forged"})
 
 
 def test_without_certificate_is_refused() -> None:

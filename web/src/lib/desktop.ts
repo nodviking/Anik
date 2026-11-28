@@ -6,7 +6,11 @@ export const isDesktop = () => !!info();
 /** The base URL for unit server calls: empty in the browser (same origin), the loopback address in the desktop app. */
 export const apiBase = () => info()?.api || '';
 /** Headers every unit server call carries in the desktop app. */
-export const apiHeaders = (): Record<string, string> => (info() ? { 'X-Anik-Token': info()!.token } : {});
+// The desktop page runs on another origin, so the session cookie cannot reach the unit server: it holds the signed
+// session token in memory only (never in storage) and sends it as a bearer token. The web build relies on the cookie.
+let bearer: string | null = null;
+export const setBearer = (t: string | null) => { bearer = info() ? t : null; };
+export const apiHeaders = (): Record<string, string> => (info() ? { 'X-Anik-Token': info()!.token, ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) } : {});
 
 export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke: inv } = await import('@tauri-apps/api/core');
