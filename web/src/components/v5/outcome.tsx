@@ -43,14 +43,14 @@ export function V5Ask({ caseId, files, subjects }: { caseId: string; files: V5Fi
     <div>
       <PageHead title={t('ask.title')} sub={t('ask.sub')} />
       <ScopeBar files={files} subjects={subjects} />
-      {thread.length === 0 && <div className="row" style={{ flexWrap: 'wrap', gap: 8, margin: '12px 0' }}>{SAMPLES.map((k) => <button key={k} className="chip" onClick={() => send(t(k, { n: subjects[0]?.value || '' }))}>{t(k, { n: subjects[0]?.value || '' })}</button>)}</div>}
+      {thread.length === 0 && <div className="row" style={{ flexWrap: 'wrap', gap: 8, margin: '12px 0' }}>{SAMPLES.map((k) => <button key={k} className="chip" onClick={() => send(t(k, { n: subjects[0]?.value || '' }))}>{k === 'ask.sample4' ? <span data-data>{t(k, { n: subjects[0]?.value || '' })}</span> : t(k, { n: subjects[0]?.value || '' })}</button>)}</div>}
       {thread.map((it, i) => (
         <section key={i} className="answer" style={{ marginTop: 16 }}>
-          <p><strong>{it.q}</strong></p>
+          <p><strong data-data>{it.q}</strong></p>
           {it.err ? <Banner>{it.err}</Banner> : !it.a ? <Skeleton lines={2} /> : (
             <>
               <p>{it.a.answer}</p>
-              {it.a.facts.length > 0 && <ol>{it.a.facts.map((f, k) => <li key={k}>{f.text} <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(f.cite.file_id)}${f.cite.line ? `&line=${f.cite.line}` : ''}`}>{f.cite.file}{f.cite.line ? `, ${t('rec.line')} ${f.cite.line}` : ''}</Link></li>)}</ol>}
+              {it.a.facts.length > 0 && <ol>{it.a.facts.map((f, k) => <li key={k}>{f.text} <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(f.cite.file_id)}${f.cite.line ? `&line=${f.cite.line}` : ''}`}><span data-data>{f.cite.file}</span>{f.cite.line ? `, ${t('rec.line')} ${f.cite.line}` : ''}</Link></li>)}</ol>}
               <UsedFiles used={it.a.files_used} />
               {it.a.facts.length > 0 && (it.saved ? <p className="small">{t('ask.saved', { id: it.saved })}</p> : <Button small icon={<FilePlus size={14} />} onClick={() => keep(i)}>{t('ask.keep')}</Button>)}
             </>
@@ -81,7 +81,7 @@ export function V5Findings({ caseId }: { caseId: string }) {
       {q.isLoading ? <Skeleton /> : q.error ? <ErrorState error={q.error} /> : !q.data?.length ? <Empty text={t('fd.none')} /> : (
         <ul className="list-ruled">{q.data.map((f) => (
           <li key={f.id} className="item" style={{ display: 'block' }}>
-            <p><strong>{f.id}</strong> · {t(`fd.status.${f.status}` as 'fd.status.observation')} · {f.text}</p>
+            <p><strong>{f.id}</strong> · {t(`fd.status.${f.status}` as 'fd.status.observation')} · <span data-data>{f.text}</span></p>
             {open === f.id ? <Check caseId={caseId} f={f} onDone={() => { setOpen(null); qc.invalidateQueries({ queryKey: [caseId, 'v5findings'] }); }} />
               : f.status === 'observation' ? <Button small onClick={() => setOpen(f.id)}>{t('fd.check')}</Button>
               : <p className="small muted">{t('fd.decided', { who: f.verified_by || '' })}</p>}
@@ -105,7 +105,7 @@ function Check({ caseId, f, onDone }: { caseId: string; f: V5Finding; onDone: ()
       {rows.isLoading ? <Skeleton lines={3} /> : (
         <ol>{f.facts.map((x, i) => { const r = rows.data?.find((y) => y.line === x.cite.line && y.file === x.cite.file); return (
           <li key={i}><label className="check"><input type="checkbox" checked={ticked.has(i)} onChange={() => { const n = new Set(ticked); if (n.has(i)) n.delete(i); else n.add(i); setTicked(n); }} /> {x.text}</label>
-            <div className="small muted">{x.cite.file}, {t('rec.line')} {x.cite.line}</div>{r && <pre className="mono small" style={{ whiteSpace: 'pre-wrap' }}>{r.header}{'\n'}{r.raw}</pre>}</li>
+            <div className="small muted"><span data-data>{x.cite.file}</span>, {t('rec.line')} {x.cite.line}</div>{r && <pre className="mono small" style={{ whiteSpace: 'pre-wrap' }}>{r.header}{'\n'}{r.raw}</pre>}</li>
         ); })}</ol>
       )}
       <div className="row" style={{ gap: 8 }}><Button onClick={() => decide(false)}>{t('fd.reject')}</Button><Button kind="primary" disabled={ticked.size < f.facts.length} onClick={() => decide(true)}>{t('fd.verify')}</Button></div>

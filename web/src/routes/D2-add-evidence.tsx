@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
 import { Button, PageHead } from '../components/ui';
 import { uploadFile, type UploadProgress, type V5File } from '../lib/v5';
-import { fmtBytes, kindLabel, useV5Files } from '../components/v5/v5ui';
+import { fmtBytes, kindLabel, layoutLabel, useV5Files } from '../components/v5/v5ui';
 import { ApiError } from '../server/session';
 import { t, useLang } from '../i18n';
 
@@ -68,7 +68,7 @@ export default function AddEvidence() {
               const pct = it.p ? Math.round((100 * it.p.sent) / it.p.size) : 0;
               return (
                 <tr key={i}>
-                  <td className="trunc" title={it.file.name}>{it.file.name}</td>
+                  <td className="trunc" title={it.file.name} data-data>{it.file.name}</td>
                   <td className="num">{fmtBytes(it.file.size)}</td>
                   <td aria-live="polite">
                     {it.error ? <strong>{it.error}</strong>
@@ -94,7 +94,7 @@ export function FileState({ f, caseId }: { f: V5File; caseId: string }) {
   if (f.status === 'reading' || f.status === 'queued' || f.status === 'detecting')
     return <span>{t('up.reading', { what: `${f.operator || ''} ${kindLabel(f.kind)}`.trim(), rows: f.progress?.rows || 0 })}{f.progress?.parts && f.progress.parts > 1 ? ` (${t('up.part', { k: f.progress.part || 0, n: f.progress.parts })})` : ''}</span>;
   if (f.status === 'imported' && q)
-    return <span>{t('up.done', { label: f.label || '', rows: q.rows, s: q.seconds })} <Link to={`/cases/${caseId}/evidence/${f.id}/quality`}>{t('up.quality')}</Link></span>;
+    return <span>{t('up.done', { label: layoutLabel(f), rows: q.rows, s: q.seconds })} <Link to={`/cases/${caseId}/evidence/${f.id}/quality`}>{t('up.quality')}</Link></span>;
   if (f.status === 'needs mapping') return <span>{t('up.mapping')} <Link to={`/cases/${caseId}/evidence/${f.id}/mapping`}>{t('up.mapNow')}</Link></span>;
   if (f.status === 'duplicate') return <span>{f.reason}</span>;
   return <strong>{f.reason || t('up.failed')}</strong>;

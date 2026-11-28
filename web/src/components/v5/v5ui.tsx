@@ -45,7 +45,7 @@ export function ScopeBar({ files, subjects, showSubject = true }: { files: V5Fil
         <div className="menu" style={{ maxHeight: 320, overflow: 'auto', minWidth: 320 }}>
           <label className="check"><input type="checkbox" checked={!s.files.length} onChange={() => s.setFiles([])} /> {t('scope.allFiles')}</label>
           {usable.map((f) => (
-            <label key={f.id} className="check" title={f.name}><input type="checkbox" checked={s.files.includes(f.id)} onChange={() => toggle(f.id)} /> <span className="trunc">{f.name}</span> <span className="muted small">{opLabel(f.operator)}, {kindLabel(f.kind)}</span></label>
+            <label key={f.id} className="check" title={f.name}><input type="checkbox" checked={s.files.includes(f.id)} onChange={() => toggle(f.id)} /> <span className="trunc" data-data>{f.name}</span> <span className="muted small">{opLabel(f.operator)}, {kindLabel(f.kind)}</span></label>
           ))}
         </div>
       </details>
@@ -65,13 +65,13 @@ export function ScopeBar({ files, subjects, showSubject = true }: { files: V5Fil
 export function UsedFiles({ used }: { used: FilesUsed[] }) {
   useLang();
   if (!used.length) return null;
-  return <p className="small muted">{t('scope.used', { n: used.length })}: {used.slice(0, 6).map((f) => f.name).join(', ')}{used.length > 6 ? ` ${t('scope.more', { n: used.length - 6 })}` : ''}</p>;
+  return <p className="small muted">{t('scope.used', { n: used.length })}: <span data-data>{used.slice(0, 6).map((f) => f.name).join(', ')}</span>{used.length > 6 ? ` ${t('scope.more', { n: used.length - 6 })}` : ''}</p>;
 }
 
 export function CiteLink({ c, names, caseId }: { c: Cite | null | undefined; names: Record<string, string>; caseId: string }) {
   useLang();
   if (!c) return null;
-  return <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(c.file_id)}&line=${c.line}`}>{names[c.file_id] || c.file_id}, {t('rec.line')} {c.line}</Link>;
+  return <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(c.file_id)}&line=${c.line}`}><span data-data>{names[c.file_id] || c.file_id}</span>, {t('rec.line')} {c.line}</Link>;
 }
 
 /** The one sentence a result says, in the officer's language. */
@@ -94,6 +94,9 @@ export function LangPicker({ compact, onPick }: { compact?: boolean; onPick?: (l
   );
 }
 
+/** "Airtel call records (26 columns)" from translated parts: the unit server's layout label is English. */
+export const layoutLabel = (f: { operator: string | null; family: string | null; kind?: string | null; header?: string[] | null }) =>
+  t('rec.layoutName', { label: `${opLabel(f.operator)} ${kindLabel(f.family === 'ipdr' ? 'ipdr' : f.kind === 'tower' ? 'tower' : 'cdr')}`, n: (f.header || []).length });
 export const fmtBytes = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(2)} GB` : n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 /** 2026-07-20 10:15:30 (unit server, IST) as DD-MM-YYYY HH:MM:SS in both languages. */
 export const fmtTs = (v: unknown) => { const m = String(v ?? '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}(:\d{2})?)/); return m ? `${m[3]}-${m[2]}-${m[1]} ${m[4]}` : String(v ?? ''); };

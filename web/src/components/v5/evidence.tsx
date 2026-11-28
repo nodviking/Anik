@@ -7,7 +7,7 @@ import { Upload } from 'lucide-react';
 import { Banner, Button, KV, LinkButton, PageHead, Skeleton, ErrorState } from '../ui';
 import { v5, type V5File } from '../../lib/v5';
 import { FileState } from '../../routes/D2-add-evidence';
-import { fmtBytes, fmtTs, kindLabel } from './v5ui';
+import { fmtBytes, fmtTs, kindLabel, layoutLabel } from './v5ui';
 import { t, useLang, type Key } from '../../i18n';
 
 const opName = (op: string | null) => (op === 'Vodafone Idea' ? t('op.vi') : op || t('op.other'));
@@ -53,7 +53,7 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
       <PageHead title={t('q.title')} sub={f.name} back={{ to: `/cases/${caseId}/evidence`, label: t('ev.title') }} actions={<LinkButton to={`/cases/${caseId}/records?files=${f.id}`}>{t('q.openRecords')}</LinkButton>} />
       {f.status === 'failed' && <Banner>{f.reason}</Banner>}
       <KV rows={[
-        [t('q.layout'), f.label ? `${f.label} (${f.layout})` : t('q.unknown')],
+        [t('q.layout'), f.layout ? `${layoutLabel(f)}, ${f.layout}` : t('q.unknown')],
         [t('q.kind'), kindLabel(f.kind)],
         [t('q.header'), t('q.headerAt', { line: f.header_line || 0, n: (f.header || []).length })],
         ...(d ? [

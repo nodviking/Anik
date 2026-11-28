@@ -13,11 +13,12 @@
     "check:flows": "node tools/flows.mjs ./.e2e-out",
     "check:offline": "node tools/offline-check.mjs",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
-    "verify": "npm run typecheck && npm run test && npm run check:copy",
+    "verify": "npm run typecheck && npm run test && npm run check:copy && npm run check:i18n",
     "shots:accents": "node tools/shots-accents.mjs",
     "squint": "node tools/squint.mjs",
     "check:bundle": "vite build --outDir .bundle-check --emptyOutDir && node tools/bundle-check.mjs .bundle-check",
-    "check:security": "node tools/security-browser.mjs RJ-AUD-0207"
+    "check:security": "node tools/security-browser.mjs RJ-AUD-0207",
+    "check:i18n": "node tools/i18n-check.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.1.0",

@@ -1,0 +1,31 @@
+// i18n gate (npm run check:i18n, make check). Fails when
+//  1. a key of the English catalogue is missing from another language file, or is empty there;
+//  2. a translated surface (TRANSLATED below) has interface text written into the JSX instead of t('key').
+// It also prints how many literal strings remain on the pages not yet moved into the catalogue, so the gap is visible.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(new URL('..', import.meta.url).pathname);
+const keysOf = (file) => new Map([...fs.readFileSync(file, 'utf8').matchAll(/^\s+'([^']+)': '((?:[^'\\]|\\.)*)',$/gm)].map((m) => [m[1], m[2]]));
+const en = keysOf(`${root}/src/i18n/en.ts`);
+let fail = 0;
+for (const f of fs.readdirSync(`${root}/src/i18n`).filter((x) => /^[a-z]{2}\.ts$/.test(x) && x !== 'en.ts')) {
+  const cat = keysOf(`${root}/src/i18n/${f}`);
+  const missing = [...en.keys()].filter((k) => !cat.get(k));
+  if (missing.length) { fail++; console.log(`${f}: ${missing.length} keys missing or empty: ${missing.slice(0, 12).join(', ')}`); }
+}
+const TRANSLATED = ['src/components/v5', 'src/routes/D2-add-evidence.tsx', 'src/routes/F20-analysis-question.tsx', 'src/routes/F21-compare-files.tsx', 'src/routes/B1-dashboard.tsx'];
+const files = (p) => (fs.statSync(p).isDirectory() ? fs.readdirSync(p).flatMap((x) => files(path.join(p, x))) : p.endsWith('.tsx') ? [p] : []);
+// JSX text between tags that holds a word, and string props people read (title, placeholder, aria-label, label)
+const LITERAL = /((?<![=\-])>[ \t]*[A-Za-z][^<>{}=;&|\n]*[a-z][^<>{}=;&|\n]*<)|((?:title|placeholder|aria-label|label|sub)="[A-Za-z][^"]*[a-z][^"]*")/g;
+const ALLOW = /^(>\s*(CSV|SMS|IMEI|IPDR|SHA-256|ANIK)\s*<)$/;
+const literalsIn = (f) => (fs.readFileSync(f, 'utf8').match(LITERAL) || []).filter((m) => !ALLOW.test(m.trim()));
+for (const f of TRANSLATED.flatMap((p) => files(path.join(root, p)))) {
+  const l = literalsIn(f);
+  if (l.length) { fail++; console.log(`${path.relative(root, f)}: interface text outside the catalogue: ${l.slice(0, 5).join(' | ')}`); }
+}
+const rest = files(path.join(root, 'src/routes')).filter((f) => !TRANSLATED.some((p) => f.startsWith(path.join(root, p))));
+const left = rest.map((f) => [path.relative(root, f), literalsIn(f).length]).filter(([, n]) => n);
+console.log(`Catalogue: ${en.size} keys in English, every other language complete${fail ? ' except as listed' : ''}.`);
+console.log(`Pages not yet in the catalogue: ${left.length} of ${rest.length} route files, ${left.reduce((a, [, n]) => a + n, 0)} literal strings.`);
+process.exit(fail ? 1 : 0);

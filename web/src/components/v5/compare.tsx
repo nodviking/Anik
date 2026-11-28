@@ -35,7 +35,7 @@ export function V5Compare({ caseId, files, subjects }: { caseId: string; files: 
         {sides.map((s, i) => (
           <fieldset key={i} className="section" style={{ flex: 1, minWidth: 260 }}>
             <legend>{t('cp.side', { n: i + 1 })}</legend>
-            {mode === 'files' && imported.map((f) => <label key={f.id} className="check small"><input type="checkbox" checked={s.files.includes(f.id)} onChange={() => upd(i, { files: s.files.includes(f.id) ? s.files.filter((x) => x !== f.id) : [...s.files, f.id] })} /> <span className="trunc">{f.name}</span></label>)}
+            {mode === 'files' && imported.map((f) => <label key={f.id} className="check small"><input type="checkbox" checked={s.files.includes(f.id)} onChange={() => upd(i, { files: s.files.includes(f.id) ? s.files.filter((x) => x !== f.id) : [...s.files, f.id] })} /> <span className="trunc" data-data>{f.name}</span></label>)}
             {mode === 'subjects' && <select className="input" aria-label={t('scope.subject')} value={s.subject} onChange={(e) => upd(i, { subject: e.target.value })}><option value="">{t('scope.anySubject')}</option>{subjects.map((x) => <option key={x.value} value={x.value}>{x.value}</option>)}</select>}
             {mode === 'dates' && <div className="row"><label className="small">{t('flt.from')}<input className="input" placeholder="DD-MM-YYYY" value={s.from} onChange={(e) => upd(i, { from: e.target.value })} /></label><label className="small">{t('flt.to')}<input className="input" placeholder="DD-MM-YYYY" value={s.to} onChange={(e) => upd(i, { to: e.target.value })} /></label></div>}
           </fieldset>

@@ -30,13 +30,13 @@ export default function Dashboard() {
         <>
           <section className="hm-hero" data-level="1" aria-labelledby="hm-name">
             <div className="hm-hero-l">
-              <span className="hm-hero-eb">{d.unitName}</span>
-              <div><p className="hm-hero-g">{greeting()},</p><h1 id="hm-name" className="hm-hero-n">{s ? firstName(s.officer.name) : ''}<span className="stop">.</span></h1></div>
+              <span className="hm-hero-eb" data-data>{d.unitName}</span>
+              <div><p className="hm-hero-g">{greeting()},</p><h1 id="hm-name" className="hm-hero-n"><span data-data>{s ? firstName(s.officer.name) : ''}</span><span className="stop">.</span></h1></div>
             </div>
             <div className="hm-hero-r">
-              <p className="hm-hero-status">{last ? t('home.lastCase', { title: last.title || last.id }) : t('home.noCase')}</p>
+              <p className="hm-hero-status" data-data={last ? '' : undefined}>{last ? t('home.lastCase', { title: last.title || last.id }) : t('home.noCase')}</p>
               <div className="hm-act">
-                {last ? <button type="button" className="btn primary hm-act-cta" onClick={() => nav(`/cases/${last.id}`)}>{t('home.continue', { title: last.title || last.id })}<ArrowRight size={18} aria-hidden="true" /></button>
+                {last ? <button type="button" className="btn primary hm-act-cta" onClick={() => nav(`/cases/${last.id}`)}>{t('home.continueLabel')} <span data-data>{last.title || last.id}</span><ArrowRight size={18} aria-hidden="true" /></button>
                   : <button type="button" className="btn primary hm-act-cta" onClick={() => nav('/cases/new')}>{t('dash.newCase')}<ArrowRight size={18} aria-hidden="true" /></button>}
               </div>
             </div>

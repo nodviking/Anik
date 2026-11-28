@@ -2,7 +2,8 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-28 21:50 (this commit) feat(ask, outcome): cited answers in English, Hindi and Hinglish, verified findings and the draft report as PDF and Excel on any case
+- 2026-11-28 21:56 (this commit) feat(i18n): Hindi for every v5 page, the UI kit and Home; i18n gate in make check; Hindi route walk
+- 2026-11-28 21:50 87cf4dc feat(ask, outcome): cited answers in English, Hindi and Hinglish, verified findings and the draft report as PDF and Excel on any case
 - 2026-11-28 21:33 581334a feat(web): chunked upload, records as received, analysis questions and compare on any case; one catalogue file per language
 - 2026-11-28 21:33 e93e8fd perf(import): 1 GB in 13 s and 5 GB in 75 s; analyses on 50 M rows under 4 s; benchmark scripts
 - 2026-11-28 20:36 5052e98 feat(unit): v5 cases, chunked resumable upload to 5 GB, records in both views, analyses, compare and IPDR lookup

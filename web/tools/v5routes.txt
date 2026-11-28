@@ -1,0 +1,15 @@
+/home
+/cases/{case}/evidence
+/cases/{case}/evidence/upload
+/cases/{case}/records
+/cases/{case}/records?operator=Airtel
+/cases/{case}/analysis
+/cases/{case}/analysis/q/contacts
+/cases/{case}/analysis/q/common
+/cases/{case}/analysis/q/locations
+/cases/{case}/analysis/q/devices
+/cases/{case}/analysis/q/night
+/cases/{case}/analysis/q/ipdr
+/cases/{case}/analysis/compare
+/cases/{case}/assistant
+/cases/{case}/findings

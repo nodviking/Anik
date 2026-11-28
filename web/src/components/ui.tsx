@@ -28,7 +28,7 @@ export function PageHead({ title, sub, actions, children, eyebrow, how, compact,
   const shown = typeof title === 'string' ? <>{title.replace(/[.]$/, '')}<span className="stop">.</span></> : title;
   return (
     <header className={`pagehead enter ${compact ? 'compact' : ''}`}>
-      <div className="grow">{back && <Link to={back.to} className="backlink plain" style={{ marginLeft: -8, marginBottom: 8 }}><ArrowLeft size={16} aria-hidden="true" />{back.label}</Link>}{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h1>{shown}</h1>{(sub || how) && <div className="sub">{sub}{how && <button className="how" onClick={how}>How this works</button>}</div>}{children}</div>
+      <div className="grow">{back && <Link to={back.to} className="backlink plain" style={{ marginLeft: -8, marginBottom: 8 }}><ArrowLeft size={16} aria-hidden="true" />{back.label}</Link>}{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h1>{shown}</h1>{(sub || how) && <div className="sub">{sub}{how && <button className="how" onClick={how}>{t('ui.how')}</button>}</div>}{children}</div>
       {actions && <div className="actions">{actions}</div>}
     </header>
   );
@@ -56,7 +56,7 @@ export function Field({ label, required, help, error, children, id }: { label: R
     </div>
   );
 }
-export const ReqNote = () => <p className="req-note">Fields marked with an asterisk (*) are required.</p>;
+export const ReqNote = () => <p className="req-note">{t('ui.req')}</p>;
 
 // ---------- Status, banner, chips ----------
 const OK = new Set(['Verified', 'Approved', 'Issued', 'Ready', 'Active', 'Done', 'Data received', 'Intact', 'Running', 'Confirmed', 'Healthy']);
@@ -79,7 +79,7 @@ export function Chips({ items, onRemove, onAdd, onClear }: { items: { key: strin
     <div className="chips">
       {items.map((c) => <span key={c.key} className="chip">{c.label}<button aria-label={`Remove filter ${typeof c.label === 'string' ? c.label : c.key}`} onClick={() => onRemove(c.key)}><X size={14} /></button></span>)}
       {onAdd && <button className="chip add" onClick={onAdd}>+ Add filter</button>}
-      {items.length > 0 && onClear && <Button kind="text" small onClick={onClear}>Clear all</Button>}
+      {items.length > 0 && onClear && <Button kind="text" small onClick={onClear}>{t('ui.clearAll')}</Button>}
     </div>
   );
 }
@@ -92,7 +92,7 @@ export function useSaved(): [boolean, () => void] {
 
 // ---------- Overflow menu ----------
 /** A small menu behind a three dot button, for secondary row actions. */
-export function MoreMenu({ items, label = 'More actions' }: { items: { label: string; onClick: () => void; danger?: boolean }[]; label?: string }) {
+export function MoreMenu({ items, label = t('ui.more') }: { items: { label: string; onClick: () => void; danger?: boolean }[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
@@ -138,11 +138,11 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
   const e = error instanceof ApiError ? error : null;
   const [sent, setSent] = useState(false);
   if (e?.status === 403) return <NoAccess message={e.message} />;
-  if (e?.status === 404) return <Empty text={`${e.message} The link may be old or mistyped.`} action={<LinkButton to="/search">Search</LinkButton>} />;
+  if (e?.status === 404) return <Empty text={`${e.message} The link may be old or mistyped.`} action={<LinkButton to="/search">{t('ui.search')}</LinkButton>} />;
   const ref = e?.ref || 'ERR-' + Math.floor(100000 + Math.random() * 899999);
   return (
     <div className="errorbox enter" role="alert">
-      <p><strong>{e?.message || 'Something went wrong while loading this page.'}</strong></p>
+      <p><strong>{e?.message || t('ui.loadError')}</strong></p>
       <p className="muted small">Reference number {ref}. Anything you typed on this page is kept.</p>
       <div className="row">
         {retry && <Button onClick={retry}>{t('common.tryAgain')}</Button>}
@@ -154,9 +154,9 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
 export function NoAccess({ message }: { message?: string }) {
   return (
     <div className="errorbox enter">
-      <h2 style={{ fontSize: 20, marginBottom: 8 }}>You do not have access to this page</h2>
-      <p>{message || 'Your role or case membership does not include this item.'} Access to a case is granted by its lead IO; roles are granted by the unit administrator, SI Amit Rathore.</p>
-      <LinkButton to={`/403?from=${encodeURIComponent(location.pathname)}`}>Request access</LinkButton>
+      <h2 style={{ fontSize: 20, marginBottom: 8 }}>{t('ui.noAccess')}</h2>
+      <p>{message || t('ui.noAccessWhy')} Access to a case is granted by its lead IO; roles are granted by the unit administrator, SI Amit Rathore.</p>
+      <LinkButton to={`/403?from=${encodeURIComponent(location.pathname)}`}>{t('ui.requestAccess')}</LinkButton>
     </div>
   );
 }
@@ -176,7 +176,7 @@ export function SidePanel({ title, onClose, children, footer }: { title: ReactNo
   useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
   return (
     <aside className="sidepanel" role="complementary" aria-label={typeof title === 'string' ? title : 'Details'}>
-      <div className="sp-head"><h2>{title}</h2><Button kind="text" small onClick={onClose} icon={<X size={16} />}>Close</Button></div>
+      <div className="sp-head"><h2>{title}</h2><Button kind="text" small onClick={onClose} icon={<X size={16} />}>{t('ui.close')}</Button></div>
       <div className="sp-body">{children}</div>
       {footer && <div className="sp-foot">{footer}</div>}
     </aside>
@@ -244,13 +244,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [m, setM] = useState<{ x: ReactNode; undo?: () => void } | null>(null);
   const tid = useRef(0);
   const show = useCallback((x: ReactNode, undo?: () => void) => { setM({ x, undo }); clearTimeout(tid.current); tid.current = window.setTimeout(() => setM(null), undo ? 8000 : 4000); }, []);
-  return <ToastCtx.Provider value={show}>{children}{m && <div className="toast" role="status">{m.x}{m.undo && <button type="button" style={{ marginLeft: 14 }} onClick={() => { m.undo!(); setM(null); }}>Undo</button>}</div>}</ToastCtx.Provider>;
+  return <ToastCtx.Provider value={show}>{children}{m && <div className="toast" role="status">{m.x}{m.undo && <button type="button" style={{ marginLeft: 14 }} onClick={() => { m.undo!(); setM(null); }}>{t('ui.undo')}</button>}</div>}</ToastCtx.Provider>;
 }
 export const useToast = () => useContext(ToastCtx);
 
 // ---------- Table ----------
 export interface Col<T> { key: string; label: string; get: (r: T) => string | number; render?: (r: T) => ReactNode; num?: boolean; mono?: boolean; bar?: boolean; barAcc?: (r: T) => boolean; total?: (rows: T[]) => ReactNode; width?: number | string }
-export function Table<T>({ rows, cols, rowKey, onRow, selected, defaultSort, sortParam = 'sort', pageSize = 50, empty = 'No records match these filters.', highlight, caption, footer }: {
+export function Table<T>({ rows, cols, rowKey, onRow, selected, defaultSort, sortParam = 'sort', pageSize = 50, empty = t('ui.noMatch'), highlight, caption, footer }: {
   rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; onRow?: (r: T) => void; selected?: string | null; defaultSort?: { key: string; dir: 'asc' | 'desc' }; sortParam?: string; pageSize?: number; empty?: ReactNode; highlight?: string | null; caption?: string; footer?: ReactNode;
 }) {
   const [sp, setSp] = useSearchParams();
@@ -301,7 +301,7 @@ export function Table<T>({ rows, cols, rowKey, onRow, selected, defaultSort, sor
         <span>{top && !all && sorted.length > pageSize ? `Top ${pageSize} of ${fmtInt(sorted.length)}` : `${fmtInt(sorted.length)} rows`}{pages > 1 ? `, page ${page + 1} of ${pages}` : ''}</span>
         {top && sorted.length > pageSize && <Button small kind="text" onClick={() => setAll(!all)}>{all ? `Show top ${pageSize}` : `Show all ${fmtInt(sorted.length)}`}</Button>}
         {footer}
-        {pages > 1 && <span className="row"><Button small disabled={page === 0} onClick={() => setPage(page - 1)}>Previous page</Button><Button small disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next page</Button></span>}
+        {pages > 1 && <span className="row"><Button small disabled={page === 0} onClick={() => setPage(page - 1)}>{t('ui.prevPage')}</Button><Button small disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>{t('ui.nextPage')}</Button></span>}
       </div>
     </div>
   );

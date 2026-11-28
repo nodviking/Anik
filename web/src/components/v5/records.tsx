@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { Button, Empty, ErrorState, PageHead, SidePanel, Skeleton, LinkButton } from '../ui';
 import { v5, type RecordsPage, type V5File } from '../../lib/v5';
-import { fmtTs, kindLabel } from './v5ui';
+import { fmtTs, kindLabel, layoutLabel } from './v5ui';
 import { t, useLang, fmtNum, type Key } from '../../i18n';
 
 const OPS = ['Airtel', 'Jio', 'Vodafone Idea', 'BSNL'];
@@ -74,7 +74,7 @@ export function V5Records({ caseId, files }: { caseId: string; files: V5File[] }
       {view === 'original' && layouts.length > 1 && (
         <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }} role="group" aria-label={t('rec.layoutChoose')}>
           <span className="small">{t('rec.layoutChoose')}:</span>
-          {layouts.map((k) => { const f = scope.find((x) => `${x.operator}|${x.layout}` === k)!; return <button key={k} className={`chip ${layout === k ? 'on' : ''}`} aria-pressed={layout === k} onClick={() => set({ layout: k })}>{t('rec.layoutName', { label: f.label || k, n: (f.header || []).length })}</button>; })}
+          {layouts.map((k) => { const f = scope.find((x) => `${x.operator}|${x.layout}` === k)!; return <button key={k} className={`chip ${layout === k ? 'on' : ''}`} aria-pressed={layout === k} onClick={() => set({ layout: k })}>{layoutLabel(f)}</button>; })}
         </div>
       )}
       <Filters sp={sp} set={set} />
@@ -130,7 +130,7 @@ function Grid({ d, onRow }: { d: RecordsPage; onRow: (fid: string, line: number)
         <thead><tr><th>{t('rec.file')}</th><th className="num">{t('rec.line')}</th>{d.columns.map((c, i) => <th key={i} title={orig ? c : t(`col.${c}` as Key)}>{orig ? c : t(`col.${c}` as Key)}</th>)}</tr></thead>
         <tbody>{d.rows.map((r) => (
           <tr key={`${r.file_id}:${r.line}`} tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => onRow(r.file_id, r.line)} onKeyDown={(e) => { if (e.key === 'Enter') onRow(r.file_id, r.line); }}>
-            <td className="trunc" title={r.file} style={{ maxWidth: 180 }}>{r.file}</td>
+            <td className="trunc" title={r.file} style={{ maxWidth: 180 }} data-data>{r.file}</td>
             <td className="num">{r.line}</td>
             {orig ? d.columns.map((_, i) => <td key={i} className="nowrap">{r.cells?.[i] ?? ''}</td>)
               : d.columns.map((c) => <td key={c} className={c === 'target' || c === 'other' || c === 'imei' ? 'mono nowrap' : 'nowrap'}>{cell(c, r.values?.[c])}</td>)}
@@ -150,7 +150,7 @@ function RowPanel({ caseId, fid, line, onClose }: { caseId: string; fid: string;
     <SidePanel title={t('rec.detail')} onClose={onClose}>
       {q.isLoading ? <Skeleton /> : !d ? <ErrorState error={q.error} /> : (
         <>
-          <p className="small">{d.file.name}, {t('rec.line')} {d.line} · {d.file.label}</p>
+          <p className="small"><span data-data>{d.file.name}</span>, {t('rec.line')} {d.line}</p>
           <div className="row" style={{ alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
             <section style={{ flex: 1, minWidth: 220 }}><h3>{t('rec.asReceived')}</h3>
               <table className="small"><tbody>{d.original.map((c, i) => <tr key={i}><th className="mono">{c.column}</th><td className="mono">{c.value}</td></tr>)}</tbody></table></section>

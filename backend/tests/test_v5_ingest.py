@@ -154,6 +154,14 @@ def test_new_case_end_to_end(fresh_state: Path, synth: tuple[Path, dict]) -> Non
     got = c.get("/api/v5/cases/NEW-2026-0001/records", params={"files": sa_file["id"], "service": "SMS", "from": "10-07-2026", "to": "20-07-2026", "limit": 1}, headers=io_).json()["total"]
     assert got == direct
 
+    dump = ex["dump_cell_airtel"]
+    direct = con.execute(f"SELECT count(*) FROM read_parquet({pq!r}, union_by_name=true) WHERE (cell_first = '{dump}' OR cell_last = '{dump}') AND left(imei, 14) IS NOT NULL").fetchone()[0]  # type: ignore[index]
+    got = c.get("/api/v5/cases/NEW-2026-0001/records", params={"tower": dump, "limit": 1}, headers=io_).json()["total"]
+    assert got == direct and got > 0
+    im = ex["sj_imeis"][1]
+    direct = con.execute(f"SELECT count(*) FROM read_parquet({pq!r}, union_by_name=true) WHERE left(imei, 14) = '{im}'").fetchone()[0]  # type: ignore[index]
+    assert c.get("/api/v5/cases/NEW-2026-0001/records", params={"imei": im, "limit": 1}, headers=io_).json()["total"] == direct > 0
+
     # Analyses on the new case, with Files = all and Files = one file
     post = lambda name, body: c.post(f"/api/v5/cases/NEW-2026-0001/analyse/{name}", json=body, headers=io_).json()  # noqa: E731
     com = post("common", {"subjects": [ex["subjects"][k] for k in ("SA", "SJ", "SV", "SB")]})
