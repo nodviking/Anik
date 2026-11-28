@@ -260,7 +260,7 @@ def ipdr_lookup(s: Scope, ip: str, port: int | None, at: str, tolerance_s: int =
             cond += " AND (public_port = ? OR public_port IS NULL)"
             args.append(int(port))
         q, a = _base(s, cond)
-        rows = con.execute(f"""SELECT target, imei, private_ip, private_port, public_port, start, "end", dest_ip, dest_port, file_id, line_no, public_port IS NULL
+        rows = con.execute(f"""SELECT target, imei, private_ip, private_port, public_port, start, "end", dest_ip, dest_port, file_id, line_no, public_port IS NULL AND contains(public_ip, '.')
               FROM {q} ORDER BY abs(epoch(start) - epoch(?::TIMESTAMP)) LIMIT 50""", [*a, *args, t]).fetchall()
         hits = [{"subscriber": r[0], "imei": r[1], "private_ip": r[2], "private_port": r[3], "public_port": r[4], "start": _j(r[5]), "end": _j(r[6]),
                  "dest_ip": r[7], "dest_port": r[8], "cite": _cite(r[9], r[10]), "port_unknown": bool(r[11])} for r in rows]

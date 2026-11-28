@@ -82,11 +82,11 @@ def select_sql(lay: Layout, header: list[str], formats: tuple[str, ...] | None =
     used: set[int] = set()
 
     def c(k: str) -> str:
-        i = ix.get(k)
-        if i is None:
+        alts = lay.cols(header, k)  # several columns can fill one field: the first that has a value wins, row by row
+        if not alts:
             return "NULL::VARCHAR"
-        used.add(i)
-        return f"c{i}"
+        used.update(alts)
+        return f"c{alts[0]}" if len(alts) == 1 else "coalesce(" + ", ".join(f"c{i}" for i in alts) + ")"
 
     start = _ts(lay, start_expr(lay, c), formats)
     if "end" in lay.fields:
@@ -279,7 +279,12 @@ def _finish(con: duckdb.DuckDBPyConnection, d: Detected, lay: Layout, ix: dict[s
     fields = [f for f in (CDR_FIELDS if lay.family != IPDR else IPDR_FIELDS) if any(ix.get(k) is not None for k in src.get(f, (f,)))]
     missing = {}
     if rows:
-        agg = q("SELECT " + ", ".join(f"count(*) - count(\"{f}\")" for f in fields) + f" FROM '{out}'")[0]
+        # a duration is missing only on a call: an SMS has none
+        # a port is needed only behind carrier NAT (IPv4); an IPv6 address names the subscriber by itself
+        cnt = {f: ("count(*) FILTER (WHERE service IN ('VOICE', 'VIDEO') AND duration IS NULL)" if f == "duration" and lay.family != IPDR
+                   else "count(*) FILTER (WHERE public_port IS NULL AND contains(coalesce(public_ip, ''), '.'))" if f == "public_port"
+                   else f"count(*) - count(\"{f}\")") for f in fields}
+        agg = q("SELECT " + ", ".join(cnt.values()) + f" FROM '{out}'")[0]
         missing = {f: int(n) for f, n in zip(fields, agg, strict=True) if n}
     dup_key = "target, other, direction, start, duration, cell_first" if lay.family != IPDR else "target, public_ip, public_port, start, \"end\", dest_ip, dest_port, bytes_up, bytes_down"
     dups = q(f"SELECT count(*) - (SELECT count(*) FROM (SELECT DISTINCT {dup_key} FROM '{out}')) FROM '{out}'")[0][0] if rows else 0
@@ -291,7 +296,8 @@ def _finish(con: duckdb.DuckDBPyConnection, d: Detected, lay: Layout, ix: dict[s
         fmts = ", ".join("'" + f + "'" for f in (*DMY, "%d-%b-%Y", "%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d"))
         p = con.execute(f"SELECT try_strptime(?, [{fmts}]), try_strptime(?, [{fmts}])", [d.period[0], d.period[1]]).fetchall()[0]  # banner text is data: bound, not pasted
         if p[0] and p[1]:
-            hi = p[1] if p[1].hour or p[1].minute or p[1].second else p[1].replace(hour=23, minute=59, second=59)
+            # a date alone covers its whole day; a time given to the minute (12:25:00) covers that whole minute
+            hi = p[1].replace(second=59) if (p[1].hour or p[1].minute) and not p[1].second else p[1] if p[1].hour or p[1].minute or p[1].second else p[1].replace(hour=23, minute=59, second=59)
             first = "coalesce(\"end\", start)" if lay.family == IPDR else "start"  # a session may start before the window and run into it
             outside = q(f"SELECT count(*) FROM '{out}' WHERE {first} < TIMESTAMP '{p[0]}' OR start > TIMESTAMP '{hi}'")[0][0]
     coverage = rows / data_lines if data_lines else 0.0

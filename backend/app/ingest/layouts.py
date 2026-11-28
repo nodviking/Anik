@@ -44,6 +44,11 @@ class Layout:
     party_ab: bool = False  # calling / called columns instead of target / other (DOT15)
     notes: str = ""
 
+    def cols(self, header: list[str], fld: str) -> list[int]:
+        """Every original column present in the header that can fill a field (IPv4 and IPv6 address columns, say)."""
+        names = [norm(h) for h in header]
+        return [names.index(norm(w)) for w in self.fields.get(fld, ()) if norm(w) in names]
+
     def col(self, header: list[str], fld: str) -> int | None:
         """Index of the original column that fills a normalised field, or None."""
         names = [norm(h) for h in header]
@@ -93,7 +98,7 @@ LAYOUTS: tuple[Layout, ...] = (
            banner=(r"BHARTI AIRTEL", r"Dynamic IPDR OF", r"PUBLIC IP", r"PRIVATE IP"), filename=r"^(IP |phone_number_|public_ip|private_ip|\d{10} )", columns=28),
     Layout("AIRTEL18", "Airtel", IPDR, "Airtel data sessions by private IP (18 columns)",
            ("Mobile No.", "IP Address", "Session Start Time", "Session End Time"),
-           {"target": ("Mobile No.",), "public_ip": ("IP Address",), "private_ip": ("IP",), "imei": ("IMEI",), "imsi": ("IMSI",), "bytes_down": ("Downlink Vol",),
+           {"target": ("Mobile No.",), "public_ip": ("IP Address", "IP"), "private_ip": ("IP",), "imei": ("IMEI",), "imsi": ("IMSI",), "bytes_down": ("Downlink Vol",),
             "bytes_up": ("Uplink Vol",), "start": ("Session Start Time",), "end": ("Session End Time",), "roaming": ("Roaming Circle",), "rat": ("2g/4g/5g",),
             "cell_first": ("CGI",), "lat": ("CGI Latitude",), "lon": ("CGI Longitude",), "connection": ("Pre/Post",)},
            banner=(r"BHARTI AIRTEL", r"GPRS OF PRIVATE IP"), filename=r"^private_ip", columns=18,

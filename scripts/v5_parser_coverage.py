@@ -2,7 +2,9 @@
 files are referred to by their row in SAMPLE_INDEX.csv (or their position), because the organisers' file names
 contain phone numbers and names.
 
-    backend/.venv/bin/python scripts/v5_parser_coverage.py "data/cdr_ipdr_td_sample_data copy" [--json out.json]
+    backend/.venv/bin/python scripts/v5_parser_coverage.py "data/cdr_ipdr_td_sample_data copy" [--json out.json] [--fields]
+Passes when every file is recognised or sent to mapping, none is a silent zero or a crash, every recognised file
+reads at least 98% of its data lines, and the field check (scripts/v5_field_check.py) flags no file.
 """
 
 from __future__ import annotations
@@ -54,7 +56,12 @@ def main() -> int:
     print(f"\n{tot} files: {recog} recognised, {mapping} sent to mapping, {silent} silent zeros, {crash} crashes, below 98% read: {low}")
     if out_json:
         Path(out_json).write_text(json.dumps(res, indent=1, default=str))
-    return 0 if crash == 0 and silent == 0 and recog + mapping == tot else 1
+    # values, not just rows: no key field more than 2% empty and no row outside the file's stated period
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from v5_field_check import check
+    flagged = check(res, say=(print if "--fields" in sys.argv else lambda *_: None))
+    print(f"field check: {flagged} file(s) flagged")
+    return 0 if crash == 0 and silent == 0 and recog + mapping == tot and not low and flagged == 0 else 1
 
 
 if __name__ == "__main__":
