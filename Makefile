@@ -31,8 +31,7 @@ unit:
 	cd backend && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 # Is the local model reachable and answering? Prints the unit health and routes one question through the model.
 ai:
-	@curl -s -m 5 http://127.0.0.1:8000/api/health | python3 -c "import sys,json; h=json.load(sys.stdin); m=h['model']; print('AI mode:', h['ai'], '| Ollama', m.get('version'), '| model', m['model'], 'installed' if m['installed'] else 'NOT installed (run: ollama pull ' + m['model'] + ')')"
-	@curl -s -m 120 -X POST http://127.0.0.1:8000/api/cases/CR-2026-0214/route -H 'content-type: application/json' -H 'X-Officer-Id: RJ-CYB-2231' -d '{"question":"Kya kisi ne phone badla?","use_model":true}'; echo
+	@cd backend && .venv/bin/python ../scripts/ai_check.py
 # Desktop app (Apple Silicon): the web build, the frozen unit server, the Touch ID helper, then Tauri. The bundle is
 # built outside the synced Desktop folder (File Provider adds Finder attributes that codesign rejects), then cleaned,
 # signed ad hoc, and packed into a DMG.

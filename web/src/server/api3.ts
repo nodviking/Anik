@@ -12,7 +12,7 @@ import { DUE_DAYS_DEFAULT } from './severity';
 import { applyPlaybookTo, lead } from './api';
 import type { Mapping, Playbook, Requisition, Role, Tower } from './types';
 import { fmtDate, fmtDateTime, fmtMsisdn, toE164 } from '../lib/format';
-import { unitEval, unitHealth } from './unit';
+import { unitEval, unitHealthDetail } from './unit';
 import { sha256Text } from '../lib/sha256';
 
 // ---------- Records check (J1 to J3) ----------
@@ -459,7 +459,7 @@ export const admin = {
   }, 500),
   verifyRuns: () => rt(() => { const c = ctx(); needAd(c, 'AU'); return { runs: db.verifyRuns.slice().reverse(), total: db.audit.length }; }),
   system: async () => {
-    const [h, ev] = await Promise.all([unitHealth(true), unitEval()]);
+    const [h, ev] = await Promise.all([unitHealthDetail(), unitEval()]);
     return rt(() => {
     const c = ctx(); needAd(c);
     const m = h?.model;

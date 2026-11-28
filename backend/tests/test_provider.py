@@ -26,7 +26,7 @@ def test_switch_between_ollama_and_groq(tmp_path, monkeypatch):
     assert r == {**r, "provider": "groq", "key_set": True, "key_hint": "…9876", "external": True}
     assert "gsk_secret_value_9876" not in str(r)
     assert stat.S_IMODE(os.stat(f).st_mode) == 0o600
-    assert c.get("/api/health", headers=H).json()["model"]["provider"] == "groq"
+    assert c.get("/api/status", headers=H).json()["model"]["provider"] == "groq"
 
     r = c.post("/api/ai/provider", json={"provider": "ollama"}, headers=H).json()
     assert r["provider"] == "ollama" and r["key_set"]  # the key stays stored for switching back

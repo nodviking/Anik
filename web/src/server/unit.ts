@@ -4,11 +4,11 @@
 import { apiBase, apiHeaders } from '../lib/desktop';
 
 export interface ModelStatus {
-  endpoint: string; model: string; keep_alive: string; think: boolean; up: boolean; installed: boolean; loaded: boolean;
+  endpoint?: string; model: string; keep_alive?: string; think?: boolean; up: boolean; installed: boolean; loaded: boolean;
   loaded_until?: string; vram_bytes?: number; version?: string; digest?: string; models?: string[]; error?: string; mode: 'model' | 'fallback';
   provider?: 'ollama' | 'groq'; external?: boolean;
 }
-export interface UnitHealth { answer_median_ms?: number | null; status: string; ai: 'model' | 'fallback'; model: ModelStatus; audit_chain: boolean; cases: string[] }
+export interface UnitHealth { answer_median_ms?: number | null; status: string; ai: 'model' | 'fallback'; model: ModelStatus; audit_chain?: boolean; cases: string[] }
 export interface RouteChoice { choice: string; params: Record<string, unknown>; slots?: Record<string, unknown>; by: 'model' | 'router' | 'guard'; mode: 'model' | 'fallback'; ms: number; model_error?: string }
 export interface UnitFile { path: string; operator: string; request: string; rows: number; manifest_rows: number; rows_match: boolean; sha256: string; hash_match: boolean; description: string }
 export interface UnitToolResult<R = Record<string, unknown>> { tool: string; params: Record<string, unknown>; rows: R[]; truncated: boolean; ms: number; computed: boolean }
@@ -32,14 +32,17 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 8000): 
   }
 }
 
-/** Unit server health with the model status. Cached for 10 seconds; null when the unit server is not reachable. */
+/** Model status for the signed-in officer (/api/status: whether Ask can use the model, which model, local or
+ * external). Cached for 10 seconds; null when the unit server is not reachable or nobody is signed in. */
 export function unitHealth(force = false): Promise<UnitHealth | null> {
   if (typeof fetch === 'undefined' || typeof window === 'undefined') return Promise.resolve(null);
   if (!force && Date.now() - health.at < HEALTH_TTL) return health.p || Promise.resolve(health.v);
-  const p = call<UnitHealth>('/api/health', {}, 2500).then((v) => { health = { at: Date.now(), v }; return v; });
+  const p = call<UnitHealth>('/api/status', {}, 2500).then((v) => { health = { at: Date.now(), v }; return v; });
   health = { at: Date.now(), v: health.v, p };
   return p;
 }
+/** Full health (endpoint, version, audit chain): the unit administrator only (/api/health/detail). */
+export const unitHealthDetail = () => (typeof window === 'undefined' ? Promise.resolve(null) : call<UnitHealth>('/api/health/detail', {}, 2500));
 /** Last known health without waiting; used by synchronous code such as the bell. */
 export const lastHealth = () => health.v;
 export const unitHasCase = (h: UnitHealth | null, caseId: string) => !!h && h.cases.includes(caseId);

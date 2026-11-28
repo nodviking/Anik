@@ -24,8 +24,9 @@ await page.waitForTimeout(2500);
 if (page.url().includes('/login/unit')) { await page.click('text=Continue'); await page.waitForTimeout(1500); }
 await page.goto(base + '/cases/CR-2026-0214');
 // count only after the page has finished loading what the unit server gave this officer
-await page.evaluate(async () => { await (await import('/src/server/core.ts')).ready; });
 await page.waitForTimeout(1500);
+await page.evaluate(async () => { const u = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/src\/server\/core\.ts(\?|$)/.test(n)).pop(); await (await import(u)).ready; });
+await page.waitForTimeout(1000);
 
 const found = await page.evaluate(async (pw) => {
   const hits = [];
@@ -43,15 +44,20 @@ const found = await page.evaluate(async (pw) => {
   }
   for (const k of Object.keys(window)) { try { const v = window[k]; if (v && typeof v === 'object' && bad(JSON.stringify(v).slice(0, 2_000_000))) hits.push(`window.${k}`); } catch { /* cyclic or host object */ } }
   // the page's own store: an auditor may not read call records
-  let records = -1, officerPasswords = 0;
-  try { const m = await import('/src/server/store.ts'); records = m.db.records.length; officerPasswords = m.db.officers.filter((o) => 'password' in o).length; } catch { records = 0; }
+  // import the exact module URL the app loaded (Vite may add ?t=...), or the check would read a fresh, empty copy
+  let records = -1, officerPasswords = 0, officers = 0;
+  const url = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/src\/server\/store\.ts(\?|$)/.test(n)).pop();
+  try { const m = await import(url); records = m.db.records.length; officers = m.db.officers.length; officerPasswords = m.db.officers.filter((o) => 'password' in o).length; } catch { records = -1; }
   const roles = (await (await fetch('/api/me')).json()).roles || [];
-  return { hits, records, officerPasswords, roles };
+  return { hits, records, officerPasswords, roles, officers, url };
 }, PASSWORD);
 await browser.close();
 console.log(JSON.stringify(found));
 // call records only for roles that may read records (IO, AN, SV, RV); never for auditors or administrators
 const mayRead = found.roles.some((r) => ['IO', 'AN', 'SV', 'RV'].includes(r));
-const fail = found.hits.length || (!mayRead && found.records > 0) || found.officerPasswords > 0;
+// the store must be the app's own (it holds the signed-in officer), and an IO must see its records: a positive control
+const storeOk = found.officers > 0 && found.records >= 0 && (!mayRead || found.records > 0);
+if (!storeOk) console.log('FAIL: could not read the page store, so nothing was proven');
+const fail = !storeOk || found.hits.length || (!mayRead && found.records > 0) || found.officerPasswords > 0;
 console.log(fail ? `FAIL: ${OFFICER} sees secrets or call records` : `PASS: ${OFFICER} holds no password, hash or role table in the browser${mayRead ? `, and the ${found.records} records its role may read` : ', and no call record'}`);
 process.exit(fail ? 1 : 0);

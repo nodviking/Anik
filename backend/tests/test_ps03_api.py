@@ -43,7 +43,7 @@ def test_ps03_tools_reproduce_the_oracle(tool: str, params: dict, check) -> None
 
 
 def test_fallback_when_ollama_is_down(ollama_down: None) -> None:
-    h = c.get("/health").json()
+    h = c.get("/api/status", headers=IO).json()
     assert h["ai"] == "fallback" and h["model"]["up"] is False
     r = c.post(f"/api/cases/{K}/ask", json={"question": "Which records are unreliable, duplicated or incomplete?"}, headers=IO).json()
     assert r["mode"] == "fallback" and r["chosen_by"] == "router" and r["tool"] == "data_quality"

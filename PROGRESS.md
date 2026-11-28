@@ -2,7 +2,8 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-28 16:05 (this commit) sec(sign-in): training password and code only in training builds, with a Training mode banner (VAPT F3)
+- 2026-11-28 16:40 (this commit) sec(surface): dev server serves web/ only; public health is status ok; docs and detail for admins (VAPT F4 to F6)
+- 2026-11-28 16:05 734fdf1 sec(sign-in): training password and code only in training builds, with a Training mode banner (VAPT F3)
 - 2026-11-28 15:52 fb68d03 sec(web): no passwords, hashes or role tables in the browser; page data from the unit server (VAPT F2)
 - 2026-11-28 15:20 38e3740 sec(auth): identity only from a signed unit server session (VAPT F1)
 - 2026-11-28 15:00 97e86e6 docs(automation): automation.md, demo script, README v4, BUGS; make demo-automation

@@ -1,6 +1,7 @@
 // The 67 question AI evaluation through the installed app: every question goes to POST /ask on the unit server that
 // /Applications/ANIK.app started (guard, local model, router on failure), scored as backend/tests/ai_eval does.
 // Usage: node desktop/test/eval.mjs <outDir>
+import { signIn, TRAINING_ENV } from './session.mjs';
 import { execSync, spawn } from 'child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
@@ -14,10 +15,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 try { execSync('pkill -f "ANIK.app/Contents/MacOS/anik"'); execSync('pkill -f anik-unit'); } catch { /* not running */ }
 await sleep(1500);
 if (existsSync(PORTFILE)) rmSync(PORTFILE);
-spawn('/Applications/ANIK.app/Contents/MacOS/anik', [], { env: { ...process.env, ANIK_TEST: '1' }, detached: true, stdio: 'ignore' }).unref();
+spawn('/Applications/ANIK.app/Contents/MacOS/anik', [], { env: { ...TRAINING_ENV, ...process.env, ANIK_TEST: '1' }, detached: true, stdio: 'ignore' }).unref();
 let info; for (let i = 0; i < 240 && !info?.healthy; i++) { await sleep(500); try { info = JSON.parse(readFileSync(PORTFILE, 'utf8')); } catch { /* not yet */ } }
-const H = { 'X-Anik-Token': info.token, 'X-Officer-Id': 'RJ-CYB-2231', 'content-type': 'application/json' };
 const base = `http://127.0.0.1:${info.port}`;
+const H = await signIn(base, info.token);
 await fetch(`${base}/api/ai/warm`, { method: 'POST', headers: H });
 const rows = [];
 for (const [i, x] of QS.entries()) {

@@ -2,6 +2,7 @@
 // ANIK_TEST=1, finds the sidecar through the port file the app writes, runs the API journey against the exact
 // backend that ships, captures the window at each step of the page's test tour with screencapture -l, and quits.
 // Usage: node desktop/test/smoke.mjs <outDir>
+import { signIn, TRAINING_ENV } from './session.mjs';
 import { execSync, spawn } from 'child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
@@ -19,7 +20,7 @@ try { execSync('pkill -f "ANIK.app/Contents/MacOS/anik"'); } catch { /* not runn
 try { execSync('pkill -f "anik-unit"'); } catch { /* not running */ }
 if (existsSync(PORTFILE)) rmSync(PORTFILE);
 const t0 = Date.now();
-const app = spawn(APP, [], { env: { ANIK_TRAINING_PASSWORD: 'Anik@2026', ...process.env, ANIK_TEST: '1' }, detached: true, stdio: 'ignore' });
+const app = spawn(APP, [], { env: { ...TRAINING_ENV, ...process.env, ANIK_TEST: '1' }, detached: true, stdio: 'ignore' });
 app.unref();
 
 let info;
@@ -27,14 +28,15 @@ for (let i = 0; i < 240 && !info?.healthy; i++) { await sleep(500); try { info =
 rec('app starts its own unit server and it answers /health', !!info?.healthy, info ? `port ${info.port}` : 'no port file', Date.now() - t0);
 if (!info?.healthy) { writeFileSync(join(out, 'smoke.json'), JSON.stringify(results, null, 1)); process.exit(1); }
 const base = `http://127.0.0.1:${info.port}`;
-const H = { 'X-Anik-Token': info.token, 'X-Officer-Id': 'RJ-CYB-2231', 'content-type': 'application/json' };
+const H = await signIn(base, info.token);
 const get = async (p, h = H) => { const r = await fetch(base + p, { headers: h }); return { status: r.status, body: r.headers.get('content-type')?.includes('json') ? await r.json() : await r.text() }; };
 const post = async (p, body) => { const t = Date.now(); const r = await fetch(base + p, { method: 'POST', headers: H, body: JSON.stringify(body) }); return { status: r.status, body: await r.json(), ms: Date.now() - t }; };
 
 // security of the loopback server
 rec('requests without the session token are refused', (await get('/api/health', {})).status === 401);
-const h = await get('/api/health');
-rec('local model is used', h.body.ai === 'model', `${h.body.model?.model} on Ollama ${h.body.model?.version}`);
+rec('a forged officer header without a session is refused', (await get('/api/status', { 'X-Anik-Token': info.token, 'X-Officer-Id': 'RJ-CYB-2231' })).status === 401);
+const h = await get('/api/status');
+rec('local model is used', h.body.ai === 'model', `${h.body.model?.model} on ${h.body.model?.provider || 'ollama'}`);
 rec('basemap is served from the app', (await fetch(`${base}/maps/corridor.pmtiles`, { headers: { Range: 'bytes=0-6' } })).status === 206);
 
 // the dataset as received: manifest rows and hashes
@@ -55,7 +57,7 @@ for (const [i, q] of QS.entries()) {
 rec('export is allowed for the IO, and audited', (await get('/api/cases/CR-2026-0214/records/export')).status === 200);
 const ct = await post('/api/cases/CR-2026-0214/tools/co_travel', {});
 rec('co-travel finds 8107354926 on S1 route', JSON.stringify(ct.body).includes('8107354926'), '', ct.ms);
-const av = await get('/api/audit/verify', { ...H, 'X-Officer-Id': 'RJ-AUD-0207' });
+const av = await get('/api/audit/verify', await signIn(base, info.token, 'RJ-AUD-0207'));
 rec('audit chain verifies', av.status === 200 && (av.body.ok ?? av.body.intact ?? true) !== false, JSON.stringify(av.body).slice(0, 80));
 
 // window captures at each step of the page's test tour

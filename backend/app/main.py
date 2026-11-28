@@ -33,7 +33,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         task.cancel()
 
 
-app = FastAPI(title="ANIK unit server", version="1.0.0", docs_url=None, redoc_url=None, lifespan=lifespan)
+# No public API schema or docs (security item 4): a signed-in administrator reads /api/admin/openapi.json.
+app = FastAPI(title="ANIK unit server", version="1.0.0", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
 # Desktop app: the shell starts this server on 127.0.0.1 with a random port and a 256 bit token per launch, and the
 # webview sends the token on every request. Without the token no other process on the machine can drive the API.
@@ -95,15 +96,45 @@ EVAL_FILE = Path(os.environ.get("ANIK_EVAL_FILE", Path(__file__).resolve().paren
 
 @app.get("/health")
 @app.get("/api/health")
-def health() -> dict[str, Any]:
+def health() -> dict[str, str]:
+    """Public: only that the server is up. Details are for a signed-in administrator (/api/health/detail)."""
+    return {"status": "ok"}
+
+
+def _median() -> float | None:
+    if not EVAL_FILE.is_file():
+        return None
+    try:
+        v = json.loads(EVAL_FILE.read_text())["timing_ms"].get("answer_median")
+        return float(v) if v is not None else None
+    except (ValueError, KeyError):
+        return None
+
+
+# what any signed-in officer may know about the model: whether Ask can use it, which model, local or external
+_STATUS_KEYS = ("mode", "up", "installed", "loaded", "loaded_until", "external", "provider", "model", "digest")
+
+
+@app.get("/api/status")
+def status(o: Officer = Depends(officer)) -> dict[str, Any]:
     st = assistant.model_status()
-    median = None
-    if EVAL_FILE.is_file():
-        try:
-            median = json.loads(EVAL_FILE.read_text())["timing_ms"].get("answer_median")
-        except (ValueError, KeyError):
-            median = None
-    return {"status": "ok", "ai": st["mode"], "model": st, "audit_chain": verify_chain(), "cases": sorted(registry.REGISTRY), "answer_median_ms": median}
+    return {"status": "ok", "ai": st["mode"], "model": {k: st[k] for k in _STATUS_KEYS if k in st}, "cases": sorted(registry.REGISTRY), "answer_median_ms": _median()}
+
+
+@app.get("/api/admin/openapi.json")
+def openapi_for_admin(o: Officer = Depends(officer)) -> dict[str, Any]:
+    if "AD" not in o.roles:
+        raise HTTPException(403, "The API description is for the unit administrator.")
+    from fastapi.openapi.utils import get_openapi
+    return get_openapi(title=app.title, version=app.version, routes=app.routes)
+
+
+@app.get("/api/health/detail")
+def health_detail(o: Officer = Depends(officer)) -> dict[str, Any]:
+    if "AD" not in o.roles:
+        raise HTTPException(403, "Detailed health is for the unit administrator.")
+    st = assistant.model_status()
+    return {"status": "ok", "ai": st["mode"], "model": st, "audit_chain": verify_chain(), "cases": sorted(registry.REGISTRY), "answer_median_ms": _median()}
 
 
 
@@ -182,7 +213,7 @@ def ai_eval(o: Officer = Depends(officer)) -> dict[str, Any]:
 
 
 @app.get("/api/permissions")
-def permissions() -> dict[str, Any]:
+def permissions(o: Officer = Depends(officer)) -> dict[str, Any]:
     return {"roles": ROLES, "matrix": matrix()}
 
 
