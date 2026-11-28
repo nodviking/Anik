@@ -164,3 +164,9 @@ $ git grep -nE "CR-2026-0214|CR-2026-0142|CR-2026-0131|CR-2026-0160|CR-2025-0877
     -- . ':!docs' ':!PROGRESS.md' ':!BUGS.md' ':!MORNING.md' ':!ss' ':!web/package-lock.json'
 (no output)
 ```
+
+## 2.1 Field check on the organisers' sample
+
+Done in the previous round and part of the pass criteria of `scripts/v5_parser_coverage.py` since then. Run again on
+29-11-2026 (counts only, file names never printed): 110 files, 110 recognised, 0 sent to mapping, 0 silent zeros,
+0 crashes, none below 98 percent read; field check: 0 files flagged.
