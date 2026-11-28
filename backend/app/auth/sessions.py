@@ -38,6 +38,10 @@ FULL_S = 8 * 3600
 _ph = PasswordHasher()
 
 
+def training_password() -> str:
+    return os.environ.get("ANIK_TRAINING_PASSWORD", "Anik@2026")
+
+
 def training_mode() -> bool:
     return os.environ.get("ANIK_TRAINING_MODE", "0") == "1"
 
@@ -59,7 +63,7 @@ def ensure_accounts() -> None:
     """Training accounts: every officer gets the training password (from ANIK_TRAINING_PASSWORD, set outside the
     repository in deployment) as an argon2id hash and a random TOTP secret. Existing accounts are never reset."""
     have = {r["officer"] for r in state.query("SELECT officer FROM accounts")}
-    pw = os.environ.get("ANIK_TRAINING_PASSWORD", "Anik@2026")
+    pw = training_password()
     for oid in DEV_OFFICERS:
         if oid not in have:
             state.execute("INSERT INTO accounts (officer, pw_hash, totp_secret) VALUES (?,?,?)", (oid, _ph.hash(pw), base64.b32encode(secrets.token_bytes(20)).decode()))

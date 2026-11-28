@@ -1,5 +1,5 @@
 // A1 Sign in: StoreEnv split sheet (dark showcase left, clean form right), zero repeated elements.
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, HelpCircle, ShieldCheck, Lock, Server } from 'lucide-react';
 import { AccessLayout, DeviceLine } from '../shells/Shells';
@@ -8,10 +8,8 @@ import { auth, ApiError } from '../lib/api';
 import { Button, Field } from '../components/ui';
 import { bumpSession } from '../shells/session';
 
-const TRAINING = [
-  ['RJ-CYB-2231', 'Insp. Rajveer Shekhawat, IO'], ['RJ-CYB-2417', 'SI M. Choudhary, IO'], ['RJ-CYB-3058', 'HC Pooja Meena, Analyst'], ['RJ-CYB-1102', 'ACP Sunita Meena, Supervisor'],
-  ['RJ-CYB-2690', 'SI Amit Rathore, Administrator'], ['RJ-LGL-0412', 'Sh. R. K. Bhatia, Legal reviewer'], ['RJ-AUD-0207', 'Insp. Vikram Joshi, Auditor'], ['RJ-CYB-1187', 'DSP Arvind Singh, Supervisor'],
-];
+// training accounts and password: training builds only, loaded from the unit server (src/training)
+const TrainingAccounts = __ANIK_TRAINING__ ? lazy(() => import('../training/TrainingAids')) : null;
 
 export default function SignIn() {
   const nav = useNavigate();
@@ -65,12 +63,7 @@ export default function SignIn() {
         <p className="under" style={{ margin: 0 }}>Authorised use only. Every action is recorded.</p>
         <DeviceLine />
       </div>
-      <details className="access-training">
-        <summary>Training server accounts (synthetic data · password <span className="mono">Anik@2026</span>)</summary>
-        <div className="chips" style={{ justifyContent: 'center', marginTop: 10, marginBottom: 0 }}>
-          {TRAINING.map(([a, b]) => <button key={a} type="button" className="chip" title={b} onClick={() => { setId(a); setPw('Anik@2026'); }}><span className="mono">{a}</span><span className="muted">{b.split(', ')[1]}</span></button>)}
-        </div>
-      </details>
+      {TrainingAccounts && <Suspense fallback={null}><TrainingAccounts onPick={(a, p) => { setId(a); setPw(p); }} /></Suspense>}
     </div>
   );
 

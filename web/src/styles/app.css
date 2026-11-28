@@ -1235,3 +1235,6 @@ a.auto-tag:hover { border-color: var(--border-strong); color: var(--ink); }
 .afigs { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); width: 100%; }
 .afigs > div:nth-child(n) { border-left: 0; }
 .afigs > div + div { border-left: 1px solid var(--border); }
+
+/* training builds only (src/training): a fixed strip at the top of every page */
+.training-banner { position: sticky; top: 0; z-index: 90; background: var(--warn-soft); color: var(--warn-ink); border-bottom: 1px solid var(--warn); text-align: center; font-size: 13px; font-weight: 600; padding: 6px 16px; }

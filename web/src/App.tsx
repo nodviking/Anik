@@ -132,10 +132,12 @@ function Prefs() {
   return null;
 }
 
+const TrainingBanner = __ANIK_TRAINING__ ? lazy(() => import('./training/TrainingAids').then((m) => ({ default: m.TrainingBanner }))) : null;
+
 function Root() {
   const loc = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
-  return <ToastProvider><EvidenceProvider><Shortcuts /><IdleLock /><ShellNotices /><TestTour /><Prefs /><Suspense fallback={<div style={{ padding: 32 }}><SlowSkeleton /></div>}><Outlet /></Suspense></EvidenceProvider></ToastProvider>;
+  return <ToastProvider><EvidenceProvider>{TrainingBanner && <Suspense fallback={null}><TrainingBanner /></Suspense>}<Shortcuts /><IdleLock /><ShellNotices /><TestTour /><Prefs /><Suspense fallback={<div style={{ padding: 32 }}><SlowSkeleton /></div>}><Outlet /></Suspense></EvidenceProvider></ToastProvider>;
 }
 
 function wrap(r: RouteDef) {

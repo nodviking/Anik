@@ -11,7 +11,6 @@ import { fmtDate, fmtMsisdn, toE164, digitsOnly } from '../lib/format';
 import { sha256Text } from '../lib/sha256';
 import { send } from './unit';
 import { setBearer } from '../lib/desktop';
-import { TRAINING } from '../lib/mode';
 import { hydrate } from './boot';
 import { setAllowedRoutes } from '../routeAccess';
 import { touchId } from '../lib/desktop';
@@ -57,7 +56,7 @@ export const auth = {
   },
   /** Training mode only: the current code for the signed-in step, from the unit server (or this computer when offline). */
   async trainingCode() {
-    if (!TRAINING) return '';
+    if (!__ANIK_TRAINING__) return '';
     const r = await send<{ code: string }>('/api/auth/training-code');
     return r.ok ? r.data.code : '';
   },

@@ -88,6 +88,15 @@ def mount(app: Any, officer: Any) -> None:
         audit(row["officer"], "auth.session.started", None)
         return {**profile(row["officer"]), **_desktop(request, tok)}
 
+    @router.get("/api/auth/training-info")
+    def training_info() -> dict[str, object]:
+        """Training mode only: the training password and the training accounts for the sign-in page. 404 otherwise."""
+        if not sessions.training_mode():
+            raise HTTPException(404, "Not found.")
+        label = {"IO": "IO", "AN": "Analyst", "SV": "Supervisor", "RV": "Legal reviewer", "AU": "Auditor", "AD": "Administrator"}
+        return {"password": sessions.training_password(),
+                "accounts": [{"id": oid, "label": f"{DIRECTORY[oid]['name']}, {label[roles[0]]}"} for oid, (roles, _) in DEV_OFFICERS.items() if oid in DIRECTORY]}
+
     @router.get("/api/auth/training-code")
     def training_code(request: Request) -> dict[str, str]:
         """Training mode only: the current code, so a trainee needs no phone. Never available otherwise."""
