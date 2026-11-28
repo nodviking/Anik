@@ -1,7 +1,7 @@
 // Shared pieces of the v5 pages: the case's files and subjects from the unit server, the Files and Subject
 // selectors (kept in the address so a view can be shared), citations, and the language picker.
 import { useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { v5, type Cite, type FilesUsed, type Headline, type V5File } from '../../lib/v5';
 import { LANGS, setLang, t, useLang, type Key } from '../../i18n';
@@ -71,7 +71,7 @@ export function UsedFiles({ used }: { used: FilesUsed[] }) {
 export function CiteLink({ c, names, caseId }: { c: Cite | null | undefined; names: Record<string, string>; caseId: string }) {
   useLang();
   if (!c) return null;
-  return <a className="cite" href={`/cases/${caseId}/records?files=${encodeURIComponent(c.file_id)}&line=${c.line}`}>{names[c.file_id] || c.file_id}, {t('rec.line')} {c.line}</a>;
+  return <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(c.file_id)}&line=${c.line}`}>{names[c.file_id] || c.file_id}, {t('rec.line')} {c.line}</Link>;
 }
 
 /** The one sentence a result says, in the officer's language. */

@@ -8,6 +8,9 @@ import { lastHealth } from '../server/unit';
 import { BriefingCard } from '../components/BriefingCard';
 import { Button, Load, PageHead, useApi, Empty, LinkButton } from '../components/ui';
 import { SaathiSays } from '../components/Saathi';
+import { V5Ask } from '../components/v5/outcome';
+import { hasV5, useV5Files } from '../components/v5/v5ui';
+import { Skeleton as V5Skeleton } from '../components/ui';
 
 export const STATEMENT = 'The assistant answers from case records only, through read-only analysis tools. Every figure has citations and is Unverified until an officer verifies it. It does not decide guilt and does not use the internet.';
 export function AskBox({ onAsk, busy, initial = '' }: { onAsk: (q: string) => void; busy: boolean; initial?: string }) {
@@ -23,7 +26,7 @@ export function AskBox({ onAsk, busy, initial = '' }: { onAsk: (q: string) => vo
   );
 }
 export const ASK_FOOTER = 'Answers come from case records only, with sources, and stay Unverified until an officer verifies them.';
-export default function AssistantNew() {
+function LegacyAssistantNew() {
   const { caseId = '' } = useParams();
   const [sp] = useSearchParams();
   const q = useApi([caseId, 'assistant-home'], () => assistant.home(caseId));
@@ -49,4 +52,12 @@ export default function AssistantNew() {
       </div>
     )}</Load>
   );
+}
+
+export default function AssistantNew() {
+  const { caseId = '' } = useParams();
+  const v = useV5Files(caseId);
+  if (v.isLoading) return <V5Skeleton />;
+  if (hasV5(v.data)) return <V5Ask caseId={caseId} files={v.data!.files} subjects={v.data!.subjects} />;
+  return <LegacyAssistantNew />;
 }

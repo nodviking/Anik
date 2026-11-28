@@ -30,7 +30,7 @@ describe('storyboard', () => {
   });
 });
 
-describe('Section 63 pack', () => {
+describe('Court certificate (Sec. 63 BSA)', () => {
   it('rehashes originals and builds when they match', async () => {
     as('RJ-CYB-2231');
     const ids = db.files.filter((f) => f.caseId === K).map((f) => f.id);

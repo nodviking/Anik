@@ -9,12 +9,12 @@ import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from ..auditlog import audit
 from ..auth.permissions import Officer, allowed
-from . import analyses, query, store
+from . import analyses, assist, outcome, query, store
 
 router = APIRouter(prefix="/api/v5")
 CASE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,40}$")
@@ -214,6 +214,61 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(400, str(e)) from e
         audit(o.id, "analysis.compare", o.device, case=case_id, sides=len(body.get("sides") or []))
         return r
+
+    @router.post("/cases/{case_id}/ask")
+    def ask(case_id: str, body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "ask", case_id)
+        q = str(body.get("question") or "").strip()
+        if not q:
+            raise HTTPException(400, "Type a question.")
+        r = assist.ask(case_id, q[:1000], {k: v for k, v in body.items() if k != "question"})
+        audit(o.id, "assistant.question", o.device, case=case_id, intent=r["intent"], lang=r["lang"], facts=len(r["facts"]), files=[f["id"] for f in r["files_used"]])
+        return r
+
+    @router.get("/cases/{case_id}/findings")
+    def findings(case_id: str, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        _need(o, "case.read", case_id)
+        return outcome.list_(case_id)
+
+    @router.post("/cases/{case_id}/findings")
+    def save_finding(case_id: str, body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "finding.create", case_id)
+        try:
+            return outcome.create(case_id, str(body.get("text") or ""), list(body.get("facts") or []), str(body.get("source") or "assistant"), o.id)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @router.post("/cases/{case_id}/findings/{fid}/decide")
+    def decide(case_id: str, fid: str, body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "finding.verify", case_id)
+        f = outcome.get(fid)
+        if not f or f["case_id"] != case_id:
+            raise HTTPException(404, "No such observation.")
+        try:
+            return outcome.decide(fid, o.id, bool(body.get("verify")), int(body.get("checked") or 0), str(body.get("note") or ""))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @router.post("/cases/{case_id}/findings/{fid}/rows")
+    def finding_rows(case_id: str, fid: str, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        _need(o, "records.read", case_id)
+        f = outcome.get(fid)
+        if not f or f["case_id"] != case_id:
+            raise HTTPException(404, "No such observation.")
+        return outcome.cited_rows(case_id, f["facts"])
+
+    @router.get("/cases/{case_id}/report.{fmt}")
+    def report(case_id: str, fmt: str, o: Officer = Depends(officer)) -> Response:
+        _need(o, "records.export", case_id)
+        title = next((c["title"] for c in store.cases() if c["id"] == case_id), case_id)
+        if fmt == "pdf":
+            data, mime = outcome.report_pdf(case_id, title, o.id), "application/pdf"
+        elif fmt == "xlsx":
+            data, mime = outcome.report_xlsx(case_id, title), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        else:
+            raise HTTPException(404, "PDF or Excel only.")
+        audit(o.id, "report.exported", o.device, case=case_id, format=fmt, bytes=len(data))
+        return Response(data, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{case_id}-draft-report.{fmt}"'})
 
     app.include_router(router)
 

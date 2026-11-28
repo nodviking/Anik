@@ -8,8 +8,11 @@ import { initials } from '../shell/util';
 import { Cites } from '../components/evidence';
 import { fmtDate, fmtDateTime } from '../lib/format';
 import { useSession } from '../shells/session';
+import { V5Findings } from '../components/v5/outcome';
+import { hasV5, useV5Files } from '../components/v5/v5ui';
+import { Skeleton as V5Skeleton } from '../components/ui';
 
-export default function Findings() {
+function LegacyFindings() {
   const { caseId = '' } = useParams();
   const [sp, setSp] = useSearchParams();
   const status = sp.get('status') || 'all';
@@ -57,4 +60,12 @@ export default function Findings() {
       );
     }}</Load>
   );
+}
+
+export default function Findings() {
+  const { caseId = '' } = useParams();
+  const v = useV5Files(caseId);
+  if (v.isLoading) return <V5Skeleton />;
+  if (hasV5(v.data)) return <V5Findings caseId={caseId} />;
+  return <LegacyFindings />;
 }

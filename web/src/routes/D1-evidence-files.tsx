@@ -87,7 +87,7 @@ function LegacyEvidenceFiles() {
             const imgs = files.length - data.length;
             const parts = [`${ready} files ready`, damaged ? `${damaged} damaged copy excluded` : '', needs ? `${needs} need column mapping` : '', missing ? `${missing} cell${missing === 1 ? '' : 's'} missing from the tower list` : '', imgs ? `${imgs} images` : ''].filter(Boolean);
             const hasGaps = damaged > 0 || needs > 0 || missing > 0;
-            return <section className="ev-hero" data-level="1" aria-label="Pipeline health"><div className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span className="eyebrow" style={{ margin: 0 }}>Pipeline health</span><p className="ev-hero-t">{parts.join(', ')}.</p></div><LinkButton kind={hasGaps ? 'primary' : undefined} to={`/cases/${caseId}/quality`}>Review data quality</LinkButton></section>;
+            return <section className="ev-hero" data-level="1" aria-label="Files"><div className="grow" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span className="eyebrow" style={{ margin: 0 }}>Files</span><p className="ev-hero-t">{parts.join(', ')}.</p></div><LinkButton kind={hasGaps ? 'primary' : undefined} to={`/cases/${caseId}/quality`}>Review data quality</LinkButton></section>;
           })()}
           <div className="row" style={{ marginBottom: 4 }}>
             <Tabs active={tab} onChange={setTab} items={[{ key: 'files', label: 'Files', count: files.length }, { key: 'processing', label: 'Processing' }, { key: 'coverage', label: 'Coverage' }, { key: 'intake', label: 'Intake folder' }]} />

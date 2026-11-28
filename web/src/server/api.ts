@@ -207,7 +207,9 @@ export const home = {
     const folders = [...openCases].sort((a, b) => b.last - a.last).map(({ c: k }) => folderOf(k));
     const layout = db.homeLayouts[id] || homeDefault(!!pulse);
     const unitName = db.units.find((u) => u.id === c.unitId)?.name || '';
-    return { officer: c.officer, unitName, attention, recents, openCases, jobs, reqs, drafts, firstDay: !!c.officer.firstDay, alerts, pulse, folders, layout };
+    const toVerify = db.findings.filter((f) => f.status === 'Unverified' && myCases.some((k) => k.id === f.caseId)).length;
+    const needAction = new Set([...attention.map((n) => n.caseId), ...alerts.map((a) => a.caseId)].filter(Boolean)).size;
+    return { officer: c.officer, unitName, attention, recents, openCases, jobs, reqs, drafts, firstDay: !!c.officer.firstDay, alerts, pulse, folders, layout, toVerify, needAction };
   }),
   saveLayout: (layout: WidgetSlot[]) => rt(() => { const c = ctx(); db.homeLayouts[c.officer.id] = layout; audit({ officer: c.officer.id, route: 'B1', event: 'ui.home.layout', detail: layout.filter((x) => !x.hidden).map((x) => `${x.id}:${x.size}`).join(' ') }); }, 10),
   resetLayout: () => rt(() => { const c = ctx(); delete db.homeLayouts[c.officer.id]; return homeDefault(hasRole(c, 'SV')); }, 10),

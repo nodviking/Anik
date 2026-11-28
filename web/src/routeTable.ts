@@ -94,7 +94,7 @@ export const ROUTES: RouteDef[] = [
   { id: 'I1', title: 'Findings', path: '/cases/:caseId/findings', roles: R, layout: 'case', nav: 'findings', file: 'I1-findings' },
   { id: 'I2', title: 'Finding detail and verification', path: '/cases/:caseId/findings/:findingId', roles: R, layout: 'case', nav: 'findings', file: 'I2-finding-detail' },
   { id: 'I8', title: 'Courtroom storyboard', path: '/cases/:caseId/storyboard', roles: R, layout: 'case', file: 'I8-storyboard' },
-  { id: 'I9', title: 'Section 63 pack', path: '/cases/:caseId/section63', roles: R, layout: 'case', file: 'I9-section63' },
+  { id: 'I9', title: 'Court certificate (Sec. 63 BSA)', path: '/cases/:caseId/section63', roles: R, layout: 'case', file: 'I9-section63' },
   { id: 'I3', title: 'Reports', path: '/cases/:caseId/reports', roles: R, layout: 'case', nav: 'reports', file: 'I3-reports' },
   { id: 'I4', title: 'New report', path: '/cases/:caseId/reports/new', roles: R, layout: 'case', nav: 'reports', file: 'I4-new-report' },
   { id: 'I5', title: 'Report editor', path: '/cases/:caseId/reports/:reportId', roles: R, layout: 'case', nav: 'reports', file: 'I5-report-editor' },

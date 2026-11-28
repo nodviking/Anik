@@ -104,3 +104,25 @@ export async function uploadFile(caseId: string, file: File, onProgress: (p: Upl
 }
 
 export const citeLabel = (c: Cite | null | undefined, files: Record<string, string>) => (c ? `${files[c.file_id] || c.file_id}, line ${c.line}` : '');
+
+export interface AskFact { text: string; cite: { file_id: string; file: string; line: number | null; number?: string; time?: string } }
+export interface AskAnswer { lang: 'en' | 'hi'; intent: string | null; answer: string; facts: AskFact[]; files_used: FilesUsed[]; grounded: boolean }
+export interface V5Finding { id: string; case_id: string; text: string; facts: AskFact[]; source: string; status: 'observation' | 'finding' | 'rejected'; created_by: string; created_at: number; verified_by: string | null; verified_at: number | null }
+
+export const v5Outcome = {
+  ask: (caseId: string, question: string, scope: Record<string, string>) => {
+    const body: Record<string, unknown> = { question };
+    if (scope.files) body.files = scope.files.split(',');
+    if (scope.subject) body.subject = scope.subject;
+    return post<AskAnswer>(`/api/v5/cases/${encodeURIComponent(caseId)}/ask`, body);
+  },
+  findings: (caseId: string) => call<V5Finding[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings`),
+  save: (caseId: string, text: string, facts: AskFact[]) => post<V5Finding>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings`, { text, facts, source: 'assistant' }),
+  rows: (caseId: string, fid: string) => post<{ file: string; line: number; header: string; raw: string }[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings/${fid}/rows`, {}),
+  decide: (caseId: string, fid: string, verify: boolean, checked: number) => post<V5Finding>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings/${fid}/decide`, { verify, checked }),
+  async report(caseId: string, fmt: 'pdf' | 'xlsx') {
+    const r = await fetch(apiBase() + `/api/v5/cases/${encodeURIComponent(caseId)}/report.${fmt}`, { credentials: 'same-origin', headers: apiHeaders() });
+    if (!r.ok) throw new ApiError(r.status, 'The report could not be made.');
+    downloadBlob(`${caseId}-draft-report.${fmt}`, await r.blob());
+  },
+};

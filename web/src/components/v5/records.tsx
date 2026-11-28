@@ -40,6 +40,8 @@ export function V5Records({ caseId, files }: { caseId: string; files: V5File[] }
   const q = useQuery({ queryKey: [caseId, 'v5records', params], queryFn: () => v5.records(caseId, params), placeholderData: (x) => x });
   const lineParam = sp.get('line');
   const [detail, setDetail] = useState<{ fid: string; line: number } | null>(pick && lineParam ? { fid: pick.split(',')[0], line: +lineParam } : null);
+  const [seen, setSeen] = useState(lineParam);
+  if (lineParam !== seen) { setSeen(lineParam); if (pick && lineParam) setDetail({ fid: pick.split(',')[0], line: +lineParam }); }
   const [busy, setBusy] = useState('');
   const doExport = async (format: 'csv' | 'xlsx') => {
     setBusy(format);

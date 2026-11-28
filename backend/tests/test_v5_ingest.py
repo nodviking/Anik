@@ -38,7 +38,7 @@ def test_every_layout_detects_and_reads_every_row(synth: tuple[Path, dict], tmp_
         det = detect.detect(d / f["file"])
         assert det.layout is not None, f["file"]
         assert (det.layout.code, det.layout.operator, det.kind) == (f["layout"], f["operator"], f["kind"]), f["file"]
-        q = engine.run(d / f["file"], det, "F1", tmp_path / (f["file"] + ".parquet"))
+        q = engine.run(d / f["file"], det, "F1", tmp_path / f["file"])
         assert q["status"] == "imported" and q["rows"] == f["rows"] == q["data_lines"], (f["file"], q)
         layouts.add((f["layout"], f["operator"]))
     from app.ingest.layouts import LAYOUTS
@@ -49,8 +49,7 @@ def test_original_columns_kept_exactly(synth: tuple[Path, dict], tmp_path: Path)
     d, man = synth
     f = next(x for x in man["files"] if x["layout"] == "BSNL22_XLQ")
     det = detect.detect(d / f["file"])
-    out = tmp_path / "b.parquet"
-    engine.run(d / f["file"], det, "F1", out)
+    out = engine.run(d / f["file"], det, "F1", tmp_path / "b")["parquet"]
     lines = (d / f["file"]).read_text().splitlines()
     con = duckdb.connect()
     ln, raw = con.execute(f"SELECT line_no, raw FROM '{out}' ORDER BY line_no LIMIT 1").fetchone()  # type: ignore[misc]
@@ -64,7 +63,7 @@ def test_never_a_silent_zero(tmp_path: Path) -> None:
     p.write_text("\n".join(["Vodafone Idea Call Data Records", "MSISDN : - 917000100001", "", hdr, *rows]) + "\n")
     det = detect.detect(p)
     assert det.layout and det.layout.code == "DOT22"
-    q = engine.run(p, det, "F1", tmp_path / "vi.parquet")
+    q = engine.run(p, det, "F1", tmp_path / "vi")
     assert q["status"] == "failed" and q["rows"] == 0
     assert "0 of 20 rows could be read" in q["reason"] and "date format 2026.07.01T10 not expected" in q["reason"]
 
@@ -178,6 +177,35 @@ def test_new_case_end_to_end(fresh_state: Path, synth: tuple[Path, dict]) -> Non
     cmp_ = c.post("/api/v5/cases/NEW-2026-0001/compare", json={"sides": [{"files": sa_file["id"]}, {"files": jio[0]["id"]}]}, headers=io_).json()
     assert ex["common_all"] in cmp_["common_numbers"] and len(cmp_["sides"]) == 2
 
+    # Ask in English, Hindi and Hinglish: every fact cited; an unanswerable question says so
+    ask = lambda q: c.post("/api/v5/cases/NEW-2026-0001/ask", json={"question": q}, headers=io_).json()  # noqa: E731
+    a = ask(f"Who did {ex['subjects']['SA']} talk to most?")
+    assert a["lang"] == "en" and a["facts"] and all(f["cite"]["file"] and f["cite"]["line"] for f in a["facts"]) and ex["common_all"] in a["facts"][0]["text"]
+    h = ask(f"{ex['subjects']['SJ']} ने फ़ोन कब बदला? IMEI")
+    assert h["lang"] == "hi" and any(ex["sj_imeis"][1] in f["text"] for f in h["facts"])
+    g = ask(f"raat mein {ex['subjects']['SA']} kisse baat karta hai")
+    assert g["lang"] == "hi" and g["facts"] and g["facts"][0]["cite"]["line"]
+    ip = ask(f"Who used {ex['lookup']['ip']} port {ex['lookup']['port']} at 20-07-2026 10:15:30?")
+    assert ip["facts"] and ip["facts"][0]["text"].startswith(ex["lookup"]["subscriber"])
+    none = ask("What was the weather in Jaipur?")
+    assert none["facts"] == [] and none["answer"] == "The uploaded data does not show this."
+
+    # An observation becomes a finding only after a person checks every cited row
+    ob = c.post("/api/v5/cases/NEW-2026-0001/findings", json={"text": "SA calls C1 at night", "facts": g["facts"], "source": "assistant"}, headers=io_).json()
+    assert ob["status"] == "observation"
+    assert c.post(f"/api/v5/cases/NEW-2026-0001/findings/{ob['id']}/decide", json={"verify": True, "checked": 0}, headers=io_).status_code == 400
+    rows = c.post(f"/api/v5/cases/NEW-2026-0001/findings/{ob['id']}/rows", headers=io_).json()
+    assert rows and rows[0]["raw"]
+    ok = c.post(f"/api/v5/cases/NEW-2026-0001/findings/{ob['id']}/decide", json={"verify": True, "checked": len(g["facts"])}, headers=io_).json()
+    assert ok["status"] == "finding"
+    pdf = c.get("/api/v5/cases/NEW-2026-0001/report.pdf", headers=io_)
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF") and len(pdf.content) > 2000
+    xl = c.get("/api/v5/cases/NEW-2026-0001/report.xlsx", headers=io_)
+    from openpyxl import load_workbook as lw
+    wb = lw(io.BytesIO(xl.content), read_only=True)
+    cited = list(wb["Cited rows"].iter_rows(values_only=True))
+    assert len(cited) == 1 + len(g["facts"]) and cited[1][5] == rows[0]["raw"]
+
     # Exports keep the columns as shown
     x = c.get("/api/v5/cases/NEW-2026-0001/export", params={"view": "original", "files": bs["id"], "format": "csv"}, headers=io_)
     assert x.status_code == 200 and x.text.splitlines()[0].startswith("File,Line,Target/A-Party Number,Call_Type")
@@ -189,7 +217,8 @@ def test_new_case_end_to_end(fresh_state: Path, synth: tuple[Path, dict]) -> Non
     # The audit log has every step
     from app import auditlog
     ev = {e["event"] for e in auditlog.events("", 5000)}
-    assert {"case.created", "evidence.upload.started", "evidence.uploaded", "evidence.imported", "records.viewed", "record.viewed", "analysis.run", "analysis.compare", "records.exported"} <= ev
+    assert {"case.created", "evidence.upload.started", "evidence.uploaded", "evidence.imported", "records.viewed", "record.viewed", "analysis.run", "analysis.compare", "records.exported",
+            "assistant.question", "finding.observation.saved", "finding.verified", "report.exported"} <= ev
 
 
 def test_upload_limits(fresh_state: Path) -> None:

@@ -41,7 +41,7 @@ export const outcome = {
   }),
   s63: (caseId: string) => rt(() => {
     const c = ctx(); const a = caseAccess(c, caseId);
-    if (!hasRole(c, 'IO', 'SV')) throw new ApiError(403, 'The Section 63 pack is prepared by the IO or a supervisor.');
+    if (!hasRole(c, 'IO', 'SV')) throw new ApiError(403, 'The Court certificate (Sec. 63 BSA) is prepared by the IO or a supervisor.');
     audit({ officer: c.officer.id, caseId, route: 'I9', event: 'section63.view' });
     const files = db.files.filter((f) => f.caseId === caseId && f.status !== 'Superseded').map((f) => {
       const auth = db.authorities.find((x) => x.id === f.provenance.authorityId);
@@ -62,12 +62,12 @@ export const outcome = {
   /** Rehashes every chosen original at download time. A mismatch blocks the pack and alerts the supervisor. */
   s63Build: (caseId: string, fileIds: string[], reportId?: string) => rt(() => {
     const c = ctx(); caseAccess(c, caseId);
-    if (!hasRole(c, 'IO', 'SV')) throw new ApiError(403, 'The Section 63 pack is prepared by the IO or a supervisor.');
+    if (!hasRole(c, 'IO', 'SV')) throw new ApiError(403, 'The Court certificate (Sec. 63 BSA) is prepared by the IO or a supervisor.');
     const checks = fileIds.map((id) => { const f = db.files.find((x) => x.id === id && x.caseId === caseId)!; const now2 = sha256Bytes(f.bytes); return { id, name: f.name, stored: f.sha256, now: now2, ok: now2 === f.sha256 }; });
     const bad = checks.filter((x) => !x.ok);
     if (bad.length) {
       audit({ officer: c.officer.id, caseId, route: 'I9', event: 'section63.blocked', detail: `hash mismatch: ${bad.map((b) => b.id).join(', ')}` });
-      for (const sv of db.officers.filter((o) => o.postings.some((p) => p.unitId === c.unitId && p.roles.includes('SV')))) notify({ to: sv.id, category: 'Case', caseId, text: `Hash mismatch on ${bad.map((b) => b.id).join(', ')} in ${caseId}. The Section 63 pack was blocked.`, href: `/cases/${caseId}/evidence`, action: 'Open evidence', detail: 'An original no longer matches the hash recorded at receipt.', pinnedUntilResolved: true });
+      for (const sv of db.officers.filter((o) => o.postings.some((p) => p.unitId === c.unitId && p.roles.includes('SV')))) notify({ to: sv.id, category: 'Case', caseId, text: `Hash mismatch on ${bad.map((b) => b.id).join(', ')} in ${caseId}. The Court certificate (Sec. 63 BSA) was blocked.`, href: `/cases/${caseId}/evidence`, action: 'Open evidence', detail: 'An original no longer matches the hash recorded at receipt.', pinnedUntilResolved: true });
       throw new ApiError(409, `The pack is blocked: ${bad.map((b) => `${b.id} ${b.name}`).join(', ')} no longer matches the SHA-256 recorded at receipt. The supervisor has been alerted.`);
     }
     const cited = db.findings.filter((f) => f.caseId === caseId && f.status === 'Verified').flatMap((f) => f.citations.map((x) => ({ ...x, finding: f.id })));
