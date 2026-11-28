@@ -87,8 +87,10 @@ def officer(request: Request, x_client_cert_fingerprint: str | None = Header(Non
     from_proxy = (request.client.host if request.client else "") in TRUSTED_PROXIES
     if os.environ.get("ANIK_REQUIRE_DEVICE") == "1" and not (from_proxy and x_client_cert_fingerprint):
         raise HTTPException(401, "This computer has no valid device certificate.")
+    from .ingest import store as v5store
+
     roles, cases = DEV_OFFICERS[row["officer"]]
-    return Officer(row["officer"], roles, set(cases), device=(x_client_cert_subject or x_client_cert_fingerprint) if from_proxy else None)
+    return Officer(row["officer"], roles, set(cases) | v5store.member_cases(row["officer"]), device=(x_client_cert_subject or x_client_cert_fingerprint) if from_proxy else None)
 
 
 EVAL_FILE = Path(os.environ.get("ANIK_EVAL_FILE", Path(__file__).resolve().parents[2] / "artifacts" / "ai_eval" / "latest.json"))
@@ -339,3 +341,7 @@ auth_api.mount(app, officer)
 from . import evidence_api  # noqa: E402
 
 evidence_api.mount(app, officer)
+
+from .ingest import api as v5_api  # noqa: E402
+
+v5_api.mount(app, officer)

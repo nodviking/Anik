@@ -1,0 +1,230 @@
+"""v5 routes: cases on the unit server, chunked resumable upload (up to 5 GB per file), files with their quality
+report, the column-mapping step, records in the normalised and original views, row detail, exports, analyses,
+compare and the IPDR lookup. Every route checks role and case membership; every read is in the audit log."""
+
+from __future__ import annotations
+
+import re
+import time
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+from ..auditlog import audit
+from ..auth.permissions import Officer, allowed
+from . import analyses, query, store
+
+router = APIRouter(prefix="/api/v5")
+CASE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,40}$")
+
+
+class CaseIn(BaseModel):
+    id: str
+    title: str
+    members: list[list[str]] = []
+    fir: str | None = None
+    ps: str | None = None
+
+
+class UploadIn(BaseModel):
+    name: str
+    size: int
+    sha256: str = "pending"
+
+
+class MappingIn(BaseModel):
+    fields: dict[str, str | None]
+    operator: str = "Other"
+    family: str = "cdr"
+    date_order: str = "DMY"
+
+
+class SubjectIn(BaseModel):
+    value: str
+    label: str = ""
+
+
+def _need(o: Officer, action: str, case_id: str) -> None:
+    if not CASE_RE.match(case_id):
+        raise HTTPException(404, "No such case.")
+    if not allowed(o, action, case_id):
+        raise HTTPException(403, "You are not a member of this case, or your role does not allow this.")
+
+
+def _params(request: Request) -> dict[str, Any]:
+    return dict(request.query_params)
+
+
+def mount(app: Any, officer: Any) -> None:
+    @router.post("/cases")
+    def create_case(body: CaseIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if "IO" not in o.roles and "SV" not in o.roles:
+            raise HTTPException(403, "Only investigating officers and supervisors open cases.")
+        if not CASE_RE.match(body.id):
+            raise HTTPException(400, "Use letters, digits and dashes for the case number.")
+        try:
+            return store.create_case(body.id, body.title, o.id, body.model_dump())
+        except ValueError as e:
+            raise HTTPException(409, str(e)) from e
+
+    @router.post("/cases/{case_id}/uploads")
+    def start(case_id: str, body: UploadIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "evidence.upload", case_id)
+        try:
+            return store.start_upload(case_id, body.name, body.size, body.sha256.lower(), o.id)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @router.get("/uploads/{uid}")
+    def upload_state(uid: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        u = store.upload(uid)
+        if not u:
+            raise HTTPException(404, "No such upload.")
+        _need(o, "evidence.upload", u["case_id"])
+        return {k: u[k] for k in ("id", "name", "size", "chunk", "received", "status", "file_id")}
+
+    @router.post("/uploads/{uid}/chunks/{n}")
+    async def chunk(uid: str, n: int, request: Request, o: Officer = Depends(officer)) -> dict[str, Any]:
+        u = store.upload(uid)
+        if not u:
+            raise HTTPException(404, "No such upload.")
+        _need(o, "evidence.upload", u["case_id"])
+        if u["created_by"] != o.id:
+            raise HTTPException(403, "Only the officer who started this upload can continue it.")
+        data = await request.body()
+        try:
+            return store.put_chunk(uid, n, data)
+        except (KeyError, ValueError) as e:
+            raise HTTPException(400, str(e)) from e
+
+    @router.post("/uploads/{uid}/complete")
+    def complete(uid: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        u = store.upload(uid)
+        if not u:
+            raise HTTPException(404, "No such upload.")
+        _need(o, "evidence.upload", u["case_id"])
+        try:
+            return _public(store.complete_upload(uid, o.id))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @router.get("/cases/{case_id}/files")
+    def files(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "case.read", case_id)
+        return {"files": [_public(f) for f in store.files(case_id)], "subjects": store.subjects(case_id), "layouts": query.layouts_in(case_id),
+                "limit_bytes": store.MAX_BYTES, "chunk": store.CHUNK}
+
+    @router.get("/cases/{case_id}/files/{fid}")
+    def file_detail(case_id: str, fid: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "case.read", case_id)
+        f = store.file(fid)
+        if not f or f["case_id"] != case_id:
+            raise HTTPException(404, "No such file.")
+        audit(o.id, "evidence.viewed", o.device, case=case_id, file_id=fid)
+        return _public(f, full=True)
+
+    @router.post("/cases/{case_id}/files/{fid}/mapping")
+    def mapping(case_id: str, fid: str, body: MappingIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "evidence.upload", case_id)
+        f = store.file(fid)
+        if not f or f["case_id"] != case_id:
+            raise HTTPException(404, "No such file.")
+        try:
+            return store.save_mapping(fid, body.fields, body.operator, body.family, body.date_order, o.id)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @router.get("/cases/{case_id}/subjects")
+    def subjects(case_id: str, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        _need(o, "records.read", case_id)
+        return store.subjects(case_id)
+
+    @router.post("/cases/{case_id}/subjects")
+    def add_subject(case_id: str, body: SubjectIn, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        _need(o, "evidence.upload", case_id)
+        try:
+            store.add_subject(case_id, body.value, body.label, o.id)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return store.subjects(case_id)
+
+    @router.post("/cases/{case_id}/subjects/remove")
+    def remove_subject(case_id: str, body: SubjectIn, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        _need(o, "evidence.upload", case_id)
+        store.remove_subject(case_id, body.value, o.id)
+        return store.subjects(case_id)
+
+    @router.get("/cases/{case_id}/records")
+    def records(case_id: str, request: Request, view: str = "normalised", offset: int = 0, limit: int = 100, sort: str = "file", o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "records.read", case_id)
+        p = _params(request)
+        t = time.time()
+        try:
+            r = query.records(query.Scope.of(case_id, p), view, offset, limit, sort)
+        except ValueError as e:
+            raise HTTPException(400, f"A filter could not be read: {e}") from e
+        r["ms"] = round((time.time() - t) * 1000)
+        audit(o.id, "records.viewed", o.device, case=case_id, view=view, filters={k: v for k, v in p.items() if k not in ("offset", "limit")}, total=r["total"])
+        return r
+
+    @router.get("/cases/{case_id}/records/{fid}/{line}")
+    def record(case_id: str, fid: str, line: int, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "records.read", case_id)
+        try:
+            r = query.row(case_id, fid, line)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+        audit(o.id, "record.viewed", o.device, case=case_id, file_id=fid, line=line)
+        return r
+
+    @router.get("/cases/{case_id}/export")
+    def export(case_id: str, request: Request, view: str = "normalised", format: str = "csv", sort: str = "file", o: Officer = Depends(officer)) -> FileResponse:  # noqa: A002
+        _need(o, "records.export", case_id)
+        p = _params(request)
+        try:
+            path, mime = query.export(query.Scope.of(case_id, p), view, "xlsx" if format == "xlsx" else "csv", sort)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        audit(o.id, "records.exported", o.device, case=case_id, view=view, format=format, filters=p)
+        return FileResponse(path, media_type=mime, filename=f"{case_id}-records-{view}.{path.suffix[1:]}")
+
+    @router.post("/cases/{case_id}/analyse/{name}")
+    def analyse(case_id: str, name: str, body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "analysis.run", case_id)
+        t = time.time()
+        try:
+            s = query.Scope.of(case_id, body)
+            r = analyses.home(s) if name == "home" else analyses.run(name, s, body)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        r["ms"] = round((time.time() - t) * 1000)
+        audit(o.id, "analysis.run", o.device, case=case_id, analysis=name, files=[f["id"] for f in r.get("files_used", [])], params={k: v for k, v in body.items() if k != "files"})
+        return r
+
+    @router.post("/cases/{case_id}/compare")
+    def compare(case_id: str, body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "analysis.run", case_id)
+        try:
+            r = analyses.compare(case_id, list(body.get("sides") or []))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        audit(o.id, "analysis.compare", o.device, case=case_id, sides=len(body.get("sides") or []))
+        return r
+
+    app.include_router(router)
+
+
+def _public(f: dict[str, Any], full: bool = False) -> dict[str, Any]:
+    """A file as the page sees it. Paths on the unit server never leave it; the hash is on the file detail only."""
+    keep = ("id", "case_id", "name", "size", "operator", "layout", "label", "family", "kind", "request", "status", "reason", "quality", "progress",
+            "created_by", "created_at", "finished_at", "excluded", "header", "header_line")
+    out = {k: f.get(k) for k in keep}
+    if full:
+        out.update(sha256=f.get("sha256"), meta=f.get("meta"), preview=f.get("preview"), candidates=f.get("candidates"))
+    else:
+        out["preview_rows"] = len((f.get("preview") or {}).get("rows", []))
+    return out
