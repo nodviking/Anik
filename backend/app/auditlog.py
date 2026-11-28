@@ -28,19 +28,36 @@ def _load() -> None:
 
 
 def audit(officer: str, event: str, device: str | None = None, **detail: Any) -> str:
-    with _lock:
+    """Appends one event. The previous hash is read from the database inside a write transaction, so two unit server
+    processes on one state file (a restart overlapping the old process, or the desktop app beside a dev server) never
+    fork the chain."""
+    with _lock, state._lock:
         _load()
-        prev = AUDIT[-1]["hash"] if AUDIT else "0" * 64
-        body = json.dumps({"at": time.time(), "officer": officer, "event": event, "device": device, **detail}, sort_keys=True, default=str)
-        h = hashlib.sha256((prev + body).encode()).hexdigest()
+        db = state.conn()
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            last = db.execute("SELECT n, hash FROM audit ORDER BY n DESC LIMIT 1").fetchone()
+            count = db.execute("SELECT COUNT(*) FROM audit").fetchone()[0]
+            if count != len(AUDIT):  # another process wrote since we loaded: read the chain again
+                AUDIT[:] = [{"body": r[0], "hash": r[1]} for r in db.execute("SELECT body, hash FROM audit ORDER BY n").fetchall()]
+            prev = last[1] if last else "0" * 64
+            body = json.dumps({"at": time.time(), "officer": officer, "event": event, "device": device, **detail}, sort_keys=True, default=str)
+            h = hashlib.sha256((prev + body).encode()).hexdigest()
+            db.execute("INSERT INTO audit (body, hash) VALUES (?, ?)", (body, h))
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
         AUDIT.append({"body": body, "hash": h})
-        state.execute("INSERT INTO audit (body, hash) VALUES (?, ?)", (body, h))
         return h
 
 
 def verify_chain() -> bool:
+    """Verifies every event in the database (re-read when another process has written since)."""
     with _lock:
         _load()
+        if state.one("SELECT COUNT(*) AS n FROM audit")["n"] != len(AUDIT):  # type: ignore[index]
+            AUDIT[:] = [{"body": r["body"], "hash": r["hash"]} for r in state.query("SELECT body, hash FROM audit ORDER BY n")]
         prev = "0" * 64
         for e in AUDIT:
             if hashlib.sha256((prev + e["body"]).encode()).hexdigest() != e["hash"]:

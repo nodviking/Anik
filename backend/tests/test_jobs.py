@@ -150,3 +150,20 @@ def test_unknown_officer_fails_cleanly() -> None:
     j = runner.enqueue("noop", on_behalf="NOBODY", trigger="t")
     runner.run_due()
     assert runner.get(j["id"])["status"] == "failed"
+
+
+def test_two_processes_on_one_state_file_never_fork_the_chain() -> None:
+    """A second writer (simulated by a separate connection) appends between our events; the chain still verifies."""
+    import hashlib
+    import json as _j
+    import sqlite3
+
+    auditlog.audit("RJ-CYB-2231", "test.one")
+    other = sqlite3.connect(state.state_dir() / "anik.db", isolation_level=None)
+    prev = other.execute("SELECT hash FROM audit ORDER BY n DESC LIMIT 1").fetchone()[0]
+    body = _j.dumps({"event": "test.other_process", "officer": "x"}, sort_keys=True)
+    other.execute("INSERT INTO audit (body, hash) VALUES (?, ?)", (body, hashlib.sha256((prev + body).encode()).hexdigest()))
+    other.close()
+    auditlog.audit("RJ-CYB-2231", "test.two")  # this process has not seen the other write in memory
+    assert auditlog.verify_chain()
+    assert [_j.loads(e["body"])["event"] for e in auditlog.AUDIT][-3:] == ["test.one", "test.other_process", "test.two"]
