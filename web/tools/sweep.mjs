@@ -15,6 +15,8 @@ await page.fill('#oid', officer); await page.fill('#pw', 'Anik@2026'); await pag
 await page.waitForURL('**/login/verify'); await page.waitForTimeout(700);
 const code = ((await page.textContent('body')).match(/current code (\d{3}) (\d{3})/) || []).slice(1).join('');
 if (code) for (let i = 0; i < 6; i++) await page.fill(`[aria-label="Digit ${i + 1}"]`, code[i]); else await page.click('text=Use security key').catch(() => {});
+// wait until sign-in has finished (the page loads the officer's data first); a check that never got past it proves nothing
+await page.waitForURL((u) => !u.pathname.startsWith('/login/verify'), { timeout: 60000 }).catch(() => { console.error('FAIL: sign-in did not finish'); process.exit(1); });
 await page.waitForTimeout(1200);
 if (page.url().includes('/login/unit')) { await page.click('text=Continue'); await page.waitForTimeout(600); }
 if (lang === 'hi') { await page.goto('http://localhost:5173/account/preferences'); await page.waitForTimeout(800); await page.selectOption('select:near(:text("Language"))', { index: 1 }).catch(() => {}); await page.click('text=Save').catch(() => {}); await page.waitForTimeout(500); }

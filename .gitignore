@@ -26,3 +26,6 @@ backend/data/demo-state/
 backend/data/demo-intake/
 .shot-tmp/
 web/.bundle-check/
+
+# Organisers sample: looks like real personal data, never commit
+data/cdr_ipdr_td_sample_data*/

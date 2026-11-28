@@ -19,18 +19,22 @@ export default function SecondFactor() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [training, setTraining] = useState('');
+  const sent = useRef(false);
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const trusted = db.deviceRegistrations.includes('STN-JPR-DESK-04');
   const isAdmin = officer?.postings.some((x) => x.roles.includes('AD'));
   useEffect(() => { document.title = 'Second factor · ANIK'; if (!p) nav('/login'); refs.current[0]?.focus(); }, [p, nav]);
   // the current code on screen: training builds only, and only while the unit server runs in training mode
-  useEffect(() => { if (!__ANIK_TRAINING__) return; const tick = () => auth.trainingCode().then(setTraining); tick(); const id = setInterval(tick, 5000); return () => clearInterval(id); }, []);
+  useEffect(() => { if (!__ANIK_TRAINING__) return; const tick = () => { const p = auth.pending(); if (p && !p.mfa && !sent.current) void auth.trainingCode().then(setTraining); }; tick(); const id = setInterval(tick, 5000); return () => clearInterval(id); }, []);
   const done = (r: { multiUnit: boolean; intended?: string; startPage: string }) => { bumpSession(); nav(r.multiUnit ? '/login/unit' : r.intended || (r.startPage === '/dashboard' ? '/home' : r.startPage) || '/home'); };
   const submit = async (code: string) => {
     if (busy) return;
     setBusy(true); setErr(null);
+    // once the code is sent the server session is full: the training code is no longer asked for
+    sent.current = true;
     try { done(await auth.verifyCode(code, trust)); }
     catch (e) {
+      sent.current = false;  // a wrong code leaves the password step open: keep showing the training code
       const m = e instanceof ApiError ? e.message : 'Try again.';
       if (e instanceof ApiError && e.status === 429) { bumpSession(); nav('/login'); return; }
       setErr(m); setDigits(['', '', '', '', '', '']); refs.current[0]?.focus();

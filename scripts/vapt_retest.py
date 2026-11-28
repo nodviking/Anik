@@ -92,7 +92,8 @@ for p in pay:
     for path in (f"/api/jobs?status={q}", f"/api/automation/items?kind={q}", f"/api/jobs/{q}", f"/api/cases/{q}/records?limit=1",
                  f"/api/cases/{CASE}/records?limit=1&number={q}", f"/api/watchlist?case={q}"):
         s, b, dt = req(UNIT, path, S["RJ-CYB-2231"])
-        codes.add(s); worst = max(worst, dt)
+        codes.add(s)
+        worst = max(worst, dt)
         # schema text or a server error means the payload ran; an error message that echoes the input does not
         if s >= 500 or "CREATE TABLE" in b or '"sql":' in b:
             rec("SQLi", f"payload in {path.split('?')[0]}", False, f"{s} {b[:80]}")

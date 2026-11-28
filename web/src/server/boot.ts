@@ -5,6 +5,7 @@
 import { db, defaultPrefs, resetDb, UNIT } from './store';
 import { markReady } from './core';
 import { send, sendText } from './unit';
+import { apiBase, apiHeaders } from '../lib/desktop';
 import { saveStored, stored } from './session';
 import { setAllowedRoutes } from '../routeAccess';
 import { ist } from '../lib/format';
@@ -73,5 +74,15 @@ export function startBoot() {
   if (booted) return;
   booted = true;
   const s = stored();
-  (s?.mfa ? hydrate().catch((e) => console.error('Loading from the unit server failed', e)) : Promise.resolve()).finally(markReady);
+  (s?.mfa ? hydrate().then(() => undefined) : s ? resume() : Promise.resolve()).catch((e) => console.error('Loading from the unit server failed', e)).finally(markReady);
+}
+
+/** A reload between the accepted code and the end of loading: the unit server already holds a full session while the
+ * page still says "password only". Finish the sign-in from the server's word; a password-stage session stays as it is. */
+async function resume() {
+  const me = await fetch(apiBase() + '/api/me', { headers: apiHeaders() }).then((r) => r.ok).catch(() => false);
+  if (!me) return;
+  if (!(await hydrate())) return;
+  const cur = stored();
+  if (cur) saveStored({ ...cur, mfa: true, unitId: UNIT });
 }

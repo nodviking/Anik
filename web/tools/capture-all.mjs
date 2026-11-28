@@ -27,6 +27,8 @@ const login = async (id) => {
   await page.waitForURL('**/login/verify'); await wait(700);
   const code = ((await page.textContent('body')).match(/current code (\d{3}) (\d{3})/) || []).slice(1).join('');
   if (code) for (let i = 0; i < 6; i++) await page.fill(`[aria-label="Digit ${i + 1}"]`, code[i]); else await page.click('text=Use security key');
+  // wait until sign-in has finished; a check that never got past it proves nothing
+  await page.waitForURL((u) => !u.pathname.startsWith('/login/verify'), { timeout: 60000 }).catch(() => { console.error('FAIL: sign-in did not finish'); process.exit(1); });
   await wait(1500);
   if (page.url().includes('/login/unit')) { await page.click('text=Continue'); await wait(800); }
 };
