@@ -129,8 +129,11 @@ ROUTES: dict[str, dict[str, object]] = {
 
 
 def allowed(roles: tuple[str, ...] | list[str]) -> list[str]:
+    from .. import legacy
     out = []
     for rid, r in ROUTES.items():
+        if not legacy.on() and rid not in legacy.V5_ROUTES:
+            continue
         v = r["roles"]
         if v in ("all", "public") or (isinstance(v, list) and any(x in v for x in roles)):
             out.append(rid)

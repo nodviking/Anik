@@ -11,6 +11,7 @@ import { SaathiSays } from '../components/Saathi';
 import { V5Ask } from '../components/v5/outcome';
 import { hasV5, useV5Files } from '../components/v5/v5ui';
 import { Skeleton as V5Skeleton } from '../components/ui';
+import { legacyOn } from '../routeAccess';
 
 export const STATEMENT = 'The assistant answers from case records only, through read-only analysis tools. Every figure has citations and is Unverified until an officer verifies it. It does not decide guilt and does not use the internet.';
 export function AskBox({ onAsk, busy, initial = '' }: { onAsk: (q: string) => void; busy: boolean; initial?: string }) {
@@ -58,6 +59,6 @@ export default function AssistantNew() {
   const { caseId = '' } = useParams();
   const v = useV5Files(caseId);
   if (v.isLoading) return <V5Skeleton />;
-  if (hasV5(v.data)) return <V5Ask caseId={caseId} files={v.data!.files} subjects={v.data!.subjects} />;
+  if (hasV5(v.data) || (!legacyOn() && v.data)) return <V5Ask caseId={caseId} files={v.data!.files} subjects={v.data!.subjects} />;
   return <LegacyAssistantNew />;
 }

@@ -32,3 +32,6 @@ export function t(k: Key, vars?: Record<string, string | number>): string {
 export function useLang() { return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => lang); }
 /** Numbers with Indian digit grouping in both languages (data values keep their digits). */
 export const fmtNum = (n: number) => new Intl.NumberFormat('en-IN').format(n);
+/** A crime head or record status in the officer's language when the catalogue has it; otherwise as stored. */
+export const crimeLabel = (h: string) => { const k = `crime.${h}` as Key; return en[k] ? t(k) : h; };
+export const statusLabel = (s: string) => { const k = `status.${s}` as Key; return en[k] ? t(k) : s; };

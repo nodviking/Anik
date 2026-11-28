@@ -11,6 +11,7 @@ import { useSession } from '../shells/session';
 import { V5Findings } from '../components/v5/outcome';
 import { hasV5, useV5Files } from '../components/v5/v5ui';
 import { Skeleton as V5Skeleton } from '../components/ui';
+import { legacyOn } from '../routeAccess';
 
 function LegacyFindings() {
   const { caseId = '' } = useParams();
@@ -66,6 +67,6 @@ export default function Findings() {
   const { caseId = '' } = useParams();
   const v = useV5Files(caseId);
   if (v.isLoading) return <V5Skeleton />;
-  if (hasV5(v.data)) return <V5Findings caseId={caseId} />;
+  if (hasV5(v.data) || (!legacyOn() && v.data)) return <V5Findings caseId={caseId} />;
   return <LegacyFindings />;
 }

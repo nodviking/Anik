@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
+from . import legacy
 from .auditlog import audit
 from .auth import routes as route_access
 from .auth import sessions
@@ -53,7 +54,8 @@ def _desktop(request: Request, token: str) -> dict[str, str]:
 def profile(oid: str) -> dict[str, Any]:
     roles, cases = DEV_OFFICERS[oid]
     return {"officer": {"id": oid, **DIRECTORY.get(oid, {"name": oid, "rank": "", "designation": ""})}, "roles": list(roles), "cases": sorted(cases),
-            "lead_cases": sorted(c for c, o in LEAD_IO.items() if o == oid), "training": sessions.training_mode(), "routes": route_access.allowed(roles)}
+            "lead_cases": sorted(c for c, o in LEAD_IO.items() if o == oid), "training": sessions.training_mode(), "routes": route_access.allowed(roles),
+                "legacy": legacy.on()}
 
 
 def mount(app: Any, officer: Any) -> None:

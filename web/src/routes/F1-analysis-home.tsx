@@ -14,6 +14,7 @@ import { SaathiTip } from '../components/Saathi';
 import { V5AnalysisHome } from '../components/v5/analysis';
 import { hasV5, useV5Files } from '../components/v5/v5ui';
 import { Skeleton as V5Skeleton } from '../components/ui';
+import { legacyOn } from '../routeAccess';
 
 type D = Awaited<ReturnType<typeof analyseBoard.widgets>>;
 
@@ -185,6 +186,6 @@ export default function AnalyseHome() {
   const { caseId = '' } = useParams();
   const v = useV5Files(caseId);
   if (v.isLoading) return <V5Skeleton />;
-  if (hasV5(v.data)) return <V5AnalysisHome caseId={caseId} files={v.data!.files} subjects={v.data!.subjects} />;
+  if (hasV5(v.data) || (!legacyOn() && v.data)) return <V5AnalysisHome caseId={caseId} files={v.data!.files} subjects={v.data!.subjects} />;
   return <LegacyAnalyseHome />;
 }

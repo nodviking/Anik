@@ -16,6 +16,7 @@ import { SaathiTip } from '../components/Saathi';
 import { V5Evidence } from '../components/v5/evidence';
 import { hasV5, useV5Files } from '../components/v5/v5ui';
 import { Skeleton as V5Skeleton } from '../components/ui';
+import { legacyOn } from '../routeAccess';
 
 export function Pipeline({ stages }: { stages: Stage[] }) {
   return (
@@ -165,6 +166,6 @@ export default function EvidenceFiles() {
   const { caseId = '' } = useParams();
   const v = useV5Files(caseId);
   if (v.isLoading) return <V5Skeleton />;
-  if (hasV5(v.data)) return <V5Evidence caseId={caseId} files={v.data!.files} />;
+  if (hasV5(v.data) || (!legacyOn() && v.data)) return <V5Evidence caseId={caseId} files={v.data!.files} />;
   return <LegacyEvidenceFiles />;
 }

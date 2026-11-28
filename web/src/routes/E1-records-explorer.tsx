@@ -16,6 +16,7 @@ import type { CallRecord } from '../server/types';
 import { V5Records } from '../components/v5/records';
 import { hasV5, useV5Files } from '../components/v5/v5ui';
 import { Skeleton as V5Skeleton } from '../components/ui';
+import { legacyOn } from '../routeAccess';
 
 export function Explorer({ caseId, title, sub, extraActions }: { caseId: string; title: string; sub: React.ReactNode; extraActions?: React.ReactNode }) {
   const [sp, setSp] = useSearchParams();
@@ -130,6 +131,6 @@ export default function RecordsExplorer() {
   const { caseId = '' } = useParams();
   const v = useV5Files(caseId);
   if (v.isLoading) return <V5Skeleton />;
-  if (hasV5(v.data)) return <V5Records caseId={caseId} files={v.data!.files} />;
+  if (hasV5(v.data) || (!legacyOn() && v.data)) return <V5Records caseId={caseId} files={v.data!.files} />;
   return <LegacyRecordsExplorer />;
 }

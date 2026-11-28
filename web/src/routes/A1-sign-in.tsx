@@ -46,15 +46,15 @@ export default function SignIn() {
     <>
       <div className="access-hero-top" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <Logo size={28} />
-        <span className="access-badge"><span className="dot" aria-hidden="true" />Unit Server · Offline Ready</span>
+        <span className="access-badge"><span className="dot" aria-hidden="true" />{t('pg.a1.2')}</span>
       </div>
       <div className="access-hero-body">
-        <p className="access-kicker">CDR, IPDR and tower dump investigation workspace.</p>
-        <div className="access-wordmark">Anik<span className="stop">.</span></div>
+        <p className="access-kicker">{t('pg.a1.3')}</p>
+        <div className="access-wordmark">{t('pg.a1.4')}<span className="stop">.</span></div>
         <ul className="access-pillars">
-          <li><ShieldCheck size={16} aria-hidden="true" /><span>Write-once operator originals verified with SHA-256.</span></li>
+          <li><ShieldCheck size={16} aria-hidden="true" /><span>{t('pg.a1.5')}</span></li>
           <li><Server size={16} aria-hidden="true" /><span>Local AI and analytics; zero data leaves the unit server.</span></li>
-          <li><Lock size={16} aria-hidden="true" /><span>Row-level provenance and four-eyes finding verification.</span></li>
+          <li><Lock size={16} aria-hidden="true" /><span>{t('pg.a1.6')}</span></li>
         </ul>
       </div>
     </>
@@ -63,7 +63,7 @@ export default function SignIn() {
   const under = (
     <div className="access-under">
       <div className="row" style={{ justifyContent: 'center', gap: 16 }}>
-        <p className="under" style={{ margin: 0 }}>Authorised use only. Every action is recorded.</p>
+        <p className="under" style={{ margin: 0 }}>{t('pg.a1.7')}</p>
         <DeviceLine />
       </div>
       {TrainingAccounts && <Suspense fallback={null}><TrainingAccounts onPick={(a, p) => { setId(a); setPw(p); }} /></Suspense>}
@@ -78,19 +78,19 @@ export default function SignIn() {
         <Field label={t('signin.id')} id="oid" help={t('signin.idHelp')}>
           <input ref={idRef} id="oid" className="input mono" autoComplete="username" value={id} onChange={(e) => setId(e.target.value.toUpperCase())} spellCheck={false} />
         </Field>
-        <Field label="Password" id="pw">
+        <Field label={t('pg.a1.1')} id="pw">
           <div className="pw-wrap">
             <input id="pw" className="input" type={show ? 'text' : 'password'} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} onKeyUp={(e) => setCaps(e.getModifierState('CapsLock'))} onKeyDown={(e) => setCaps(e.getModifierState('CapsLock'))} />
             <button type="button" className="pw-eye" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
           </div>
         </Field>
-        {caps && <p className="small" role="status"><strong>Caps Lock is on.</strong></p>}
+        {caps && <p className="small" role="status"><strong>{t('pg.a1.8')}</strong></p>}
         {err && <p role="alert" style={{ marginBottom: 12, color: 'var(--danger)' }}><strong>{err}</strong></p>}
         <Button kind="primary" className="block main" disabled={busy} onClick={submit} type="submit">{busy ? 'Checking' : 'Sign in'}</Button>
       </form>
       <div className="row-between" style={{ marginTop: 20 }}>
-        <Link to="/access-help" className="small"><HelpCircle size={15} style={{ verticalAlign: -3 }} /> Help with access</Link>
-        <span className="small muted">Works without internet</span>
+        <Link to="/access-help" className="small"><HelpCircle size={15} style={{ verticalAlign: -3 }} />{t('pg.a1.9')}</Link>
+        <span className="small muted">{t('pg.a1.10')}</span>
       </div>
     </AccessLayout>
   );

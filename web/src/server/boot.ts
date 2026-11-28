@@ -11,7 +11,7 @@ import { setAllowedRoutes } from '../routeAccess';
 import { ist } from '../lib/format';
 import type { Officer, Role } from './types';
 
-export interface Me { officer: { id: string; name: string; rank: string; designation: string }; roles: Role[]; cases: string[]; routes: string[]; training: boolean }
+export interface Me { officer: { id: string; name: string; rank: string; designation: string }; roles: Role[]; cases: string[]; routes: string[]; training: boolean; legacy?: boolean }
 export interface ServerCase {
   id: string; title: string; fir: string; ps: string; crime_head: string; status: string; severity?: string; created: string; description: string; complainant_ref?: string;
   instructions?: string; handover?: { at: string; label: string; site: string }; members: [string, string][]; subjects: [string, string, string, string][]; records: boolean; lead?: string;
@@ -50,7 +50,7 @@ export async function hydrate(): Promise<Me | null> {
   const dir = await send<{ id: string; name: string; rank: string; designation: string; roles: Role[] }[]>('/api/directory');
   resetDb();
   db.officers = dir.ok ? dir.data.map(toOfficer) : [toOfficer({ ...me.data.officer, roles: me.data.roles })];
-  setAllowedRoutes(me.data.routes);
+  setAllowedRoutes(me.data.routes, me.data.legacy !== false);
   const cases = await send<ServerCase[]>('/api/cases');
   const list = cases.ok ? cases.data : [];
   const cell = await sendText('/api/reference-files/cell_master.csv');

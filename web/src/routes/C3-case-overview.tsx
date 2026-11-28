@@ -8,6 +8,8 @@ import { Cites, citesOf, Num } from '../components/evidence';
 import { fmtDate, fmtInt, fmtMsisdn } from '../lib/format';
 import { useSession } from '../shells/session';
 import { WhatChanged } from '../components/WhatChanged';
+import { V5Overview } from '../components/v5/overview';
+import { legacyOn } from '../routeAccess';
 
 /** Hero: what the data shows, as the three strongest statements with their figure and whether a finding covers them. */
 function OverviewHero({ caseId }: { caseId: string }) {
@@ -30,7 +32,7 @@ function OverviewHero({ caseId }: { caseId: string }) {
   );
 }
 
-export default function CaseOverview() {
+function LegacyCaseOverview() {
   const { caseId = '' } = useParams();
   const q = useApi([caseId, 'overview'], () => cases.overview(caseId));
   const qc = useQueryClient();
@@ -104,4 +106,10 @@ export default function CaseOverview() {
       );
     }}</Load>
   );
+}
+
+export default function CaseOverview() {
+  const { caseId = '' } = useParams();
+  if (!legacyOn()) return <V5Overview caseId={caseId} />;
+  return <LegacyCaseOverview />;
 }

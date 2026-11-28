@@ -58,6 +58,14 @@ def _params(request: Request) -> dict[str, Any]:
 
 
 def mount(app: Any, officer: Any) -> None:
+    @router.get("/next-case-number")
+    def next_case_number(o: Officer = Depends(officer)) -> dict[str, str]:
+        """The next free case number on the unit server (cases the officer cannot see are counted too)."""
+        import re as _re
+        year = time.strftime("%Y")
+        nums = [int(m[1]) for c in store.cases() if (m := _re.fullmatch(rf"CR-{year}-(\d{{4}})", c["id"]))]
+        return {"id": f"CR-{year}-{max([300, *nums]) + 1:04d}"}
+
     @router.post("/cases")
     def create_case(body: CaseIn, o: Officer = Depends(officer)) -> dict[str, Any]:
         if "IO" not in o.roles and "SV" not in o.roles:
@@ -214,6 +222,36 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(400, str(e)) from e
         audit(o.id, "analysis.compare", o.device, case=case_id, sides=len(body.get("sides") or []))
         return r
+
+    @router.get("/home")
+    def home(o: Officer = Depends(officer)) -> dict[str, Any]:
+        """Home counts over the officer's cases on the unit server: cases needing action, observations to verify,
+        files being read, and the case to continue."""
+        mine = [c for c in store.cases() if allowed(o, "case.read", c["id"])]
+        need, verify, busy = set(), 0, 0
+        for c in mine:
+            fs = store.files(c["id"])
+            busy += sum(f["status"] in ("queued", "reading", "detecting") for f in fs)
+            obs = [x for x in outcome.list_(c["id"]) if x["status"] == "observation"]
+            if allowed(o, "finding.verify", c["id"]):
+                verify += len(obs)
+            if obs or any(f["status"] in ("failed", "needs mapping") for f in fs):
+                need.add(c["id"])
+        last = max(mine, key=lambda c: c["created_at"], default=None)
+        return {"cases": len(mine), "need_action": len(need), "to_verify": verify, "processing": busy, "last": {"id": last["id"], "title": last["title"]} if last else None}
+
+    @router.get("/cases/{case_id}/overview")
+    def overview(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "case.read", case_id)
+        c = next((x for x in store.cases() if x["id"] == case_id), None)
+        fs = store.files(case_id)
+        q = [f["quality"] for f in fs if f.get("quality")]
+        found = outcome.list_(case_id)
+        return {"id": case_id, "title": c["title"] if c else case_id, "body": {k: v for k, v in (c["body"] if c else {}).items() if k != "members"},
+                "members": store.members(case_id), "subjects": store.subjects(case_id) if allowed(o, "records.read", case_id) else [],
+                "files": len(fs), "imported": sum(f["status"] == "imported" for f in fs), "waiting": sum(f["status"] in ("failed", "needs mapping") for f in fs),
+                "rows": sum(x["rows"] for x in q), "first": min((x["first"] for x in q if x.get("first")), default=None), "last": max((x["last"] for x in q if x.get("last")), default=None),
+                "operators": sorted({f["operator"] for f in fs if f["operator"]}), "observations": sum(x["status"] == "observation" for x in found), "findings": sum(x["status"] == "finding" for x in found)}
 
     @router.post("/cases/{case_id}/ask")
     def ask(case_id: str, body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:

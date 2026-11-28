@@ -25,7 +25,7 @@ export function V5Evidence({ caseId, files }: { caseId: string; files: V5File[] 
           <thead><tr><th>{t('ev.file')}</th><th>{t('ev.operator')}</th><th>{t('ev.kind')}</th><th className="num">{t('ev.size')}</th><th>{t('ev.state')}</th></tr></thead>
           <tbody>{files.map((f) => (
             <tr key={f.id}>
-              <td className="trunc" title={f.name}><Link to={`/cases/${caseId}/evidence/${f.id}`}>{f.name}</Link></td>
+              <td className="trunc" title={f.name}><Link to={`/cases/${caseId}/evidence/${f.id}/quality`} data-data>{f.name}</Link></td>
               <td>{opName(f.operator)}</td>
               <td>{f.layout ? kindLabel(f.kind) : ''}</td>
               <td className="num">{fmtBytes(f.size)}</td>
@@ -50,7 +50,7 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
   const declaredOff = d && d.declared_total != null && d.declared_total !== d.rows;
   return (
     <div>
-      <PageHead title={t('q.title')} sub={f.name} back={{ to: `/cases/${caseId}/evidence`, label: t('ev.title') }} actions={<LinkButton to={`/cases/${caseId}/records?files=${f.id}`}>{t('q.openRecords')}</LinkButton>} />
+      <PageHead title={t('q.title')} sub={<span data-data>{f.name}</span>} back={{ to: `/cases/${caseId}/evidence`, label: t('ev.title') }} actions={<LinkButton to={`/cases/${caseId}/records?files=${f.id}`}>{t('q.openRecords')}</LinkButton>} />
       {f.status === 'failed' && <Banner>{f.reason}</Banner>}
       <KV rows={[
         [t('q.layout'), f.layout ? `${layoutLabel(f)}, ${f.layout}` : t('q.unknown')],
@@ -78,7 +78,7 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
       )}
       <section className="section" style={{ marginTop: 16 }}>
         <h2>{t('q.custody')}</h2>
-        <KV rows={[[t('q.sha'), <code key="s" className="mono small">{f.sha256}</code>], [t('q.size'), fmtBytes(f.size)], [t('q.by'), f.created_by]]} />
+        <KV rows={[[t('q.sha'), <code key="s" className="mono small">{f.sha256}</code>], [t('q.size'), fmtBytes(f.size)], [t('q.by'), <span key="b" data-data>{f.created_by}</span>]]} />
       </section>
     </div>
   );
@@ -109,7 +109,7 @@ export function V5Mapping({ caseId, fileId }: { caseId: string; fileId: string }
   };
   return (
     <div>
-      <PageHead title={t('map.title')} sub={t('map.sub', { name: f.name })} back={{ to: `/cases/${caseId}/evidence`, label: t('ev.title') }}
+      <PageHead title={t('map.title')} sub={<><span data-data>{f.name}</span>: {t('map.subRest')}</>} back={{ to: `/cases/${caseId}/evidence`, label: t('ev.title') }}
         actions={<Button kind="primary" className="main" onClick={save}>{t('map.save')}</Button>} />
       {err && <Banner>{err}</Banner>}
       <p className="small">{t('map.help')}</p>

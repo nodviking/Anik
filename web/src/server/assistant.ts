@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { ApiError } from './session';
 // Assistant orchestrator, PDF Chapters 15 and 38.
 // Intent and slot extraction (rule-based parser for English, Hindi and Hinglish, used as the model fallback),
@@ -14,9 +15,9 @@ import { lastHealth, unitHasCase, type RouteChoice, type UnitHealth } from './un
 /** Local model status, from the last unit server health check: the model when Ollama answers there, else the rule-based parser. */
 export function aiMode(caseId?: string): 'model' | 'fallback' { const h = lastHealth(); return h?.ai === 'model' && (!caseId || unitHasCase(h, caseId)) ? 'model' : 'fallback'; }
 export const MODEL_VERSION = 'anik-tools-parser 1.4 (rule-based fallback; used when the unit server model is not reachable)';
-export const modelLabel = (h: UnitHealth | null = lastHealth()) => (h?.ai !== 'model' ? MODEL_VERSION
-  : h.model.provider === 'groq' ? `${h.model.model} on Groq (tool choice only; the question leaves this machine, records do not)`
-  : `${h.model.model} on Ollama ${h.model.version || ''} (unit server; tool choice only, thinking off)`.replace('  ', ' '));
+export const modelLabel = (h: UnitHealth | null = lastHealth()) => (h?.ai !== 'model' ? t('ai.fallbackLabel')
+  : h.model.provider === 'groq' ? t('ai.groqLabel', { model: h.model.model })
+  : t('ai.ollamaLabel', { model: `${h.model.model} ${h.model.version || ''}`.trim() }));
 
 export const TOOLS = [
   'top_contacts', 'top_numbers_case', 'common_contacts', 'direct_links', 'calls_in_window', 'calls_with_number', 'tower_sequence', 'usual_towers', 'colocation',

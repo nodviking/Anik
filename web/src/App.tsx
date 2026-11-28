@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -49,7 +50,7 @@ function Guard({ r, children }: { r: RouteDef; children: ReactNode }) {
   if (!s) return <Navigate to="/logout?reason=expired" replace />;
   if (!pending.unitId && s.officer.postings.length > 1) return <Navigate to="/login/unit" replace />;
   if (r.roles === 'restricted' && !routesKnown()) return <Skeleton />;
-  if (!routeOk(r)) return <NoAccess message={`The page ${r.title} (${r.id}) is not open to your roles (${s.roles.join(', ')}).`} />;
+  if (!routeOk(r)) return <NoAccess message={t('ui.notOpen', { page: r.title, roles: s.roles.join(', ') })} />;
   return <>{children}</>;
 }
 

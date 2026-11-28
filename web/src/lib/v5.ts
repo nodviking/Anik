@@ -126,3 +126,11 @@ export const v5Outcome = {
     downloadBlob(`${caseId}-draft-report.${fmt}`, await r.blob());
   },
 };
+
+export interface V5Home { cases: number; need_action: number; to_verify: number; processing: number; last: { id: string; title: string } | null }
+export interface V5Overview { id: string; title: string; body: Record<string, string>; members: [string, string][]; subjects: Subject[]; files: number; imported: number; waiting: number; rows: number; first: string | null; last: string | null; operators: string[]; observations: number; findings: number }
+export const v5Case = {
+  home: () => call<V5Home>('/api/v5/home'),
+  nextId: () => call<{ id: string }>('/api/v5/next-case-number'),
+  overview: (caseId: string) => call<V5Overview>(`/api/v5/cases/${encodeURIComponent(caseId)}/overview`),
+};

@@ -1,15 +1,17 @@
 // Q4 Maintenance
 import { ist, fmtDateTime } from '../lib/format';
+import { t, useLang } from '../i18n';
 
 export default function Maintenance() {
+  useLang();
   const start = ist(2026, 11, 29, 22, 0), end = ist(2026, 11, 30, 1, 0);
   return (
     <>
-      <div className="label">Planned maintenance</div>
-      <h1 style={{ fontSize: 34, margin: '8px 0 12px' }}>ANIK is being updated</h1>
-      <p>From <strong>{fmtDateTime(start)}</strong> to <strong>{fmtDateTime(end)}</strong> IST. A banner on every page announces the window 24 hours ahead.</p>
-      <p>Saved drafts and all case data are kept. Sign in again after {fmtDateTime(end)}.</p>
-      <p className="small muted">Release 1.0.1: offline signed update bundle installed by the unit administrator, SI Amit Rathore, +91 141 2600 690.</p>
+      <div className="label">{t('pg.q4.1')}</div>
+      <h1 style={{ fontSize: 34, margin: '8px 0 12px' }}>{t('pg.q4.2')}</h1>
+      <p>{t('pg.q4.3')}<strong>{fmtDateTime(start)}</strong> {t('q4.to')} <strong>{fmtDateTime(end)}</strong>{t('pg.q4.4')}</p>
+      <p>{t('q4.kept', { at: fmtDateTime(end) })}</p>
+      <p className="small muted">{t('q4.release')}</p>
     </>
   );
 }

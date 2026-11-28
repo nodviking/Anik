@@ -6,7 +6,7 @@ import { AlertCircle, ArrowDown, ArrowUp, X, Copy, Check, MoreHorizontal, ArrowL
 import { ApiError, me } from '../lib/api';
 import { fmtInt } from '../lib/format';
 import { Saathi } from './Saathi';
-import { t } from '../i18n';
+import { statusLabel, t } from '../i18n';
 
 // ---------- Buttons ----------
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'secondary' | 'text' | 'danger'; small?: boolean; icon?: ReactNode; why?: string };
@@ -64,7 +64,7 @@ const WARN = new Set(['Needs mapping', 'Ready with warnings', 'Sent for review',
 const BAD = new Set(['Rejected', 'Failed', 'Excluded', 'Broken', 'Revoked', 'Dismissed']);
 /** Status chip: a dot plus a label. Colour never carries meaning alone. */
 export function Status({ s, quiet }: { s: string; quiet?: boolean }) {
-  return <span className={`status ${quiet ? 'quiet' : OK.has(s) ? 'ok' : WARN.has(s) ? 'warn' : BAD.has(s) ? 'bad' : ''}`}>{s}</span>;
+  return <span className={`status ${quiet ? 'quiet' : OK.has(s) ? 'ok' : WARN.has(s) ? 'warn' : BAD.has(s) ? 'bad' : ''}`}>{statusLabel(s)}</span>;
 }
 export function Banner({ children, link }: { children: ReactNode; link?: { label: string; to?: string; onClick?: () => void } }) {
   return (
@@ -278,7 +278,7 @@ export function Table<T>({ rows, cols, rowKey, onRow, selected, defaultSort, sor
         <thead><tr>{cols.map((c) => {
           const on = sort.key === c.key;
           return <th key={c.key} className={c.num ? 'num' : ''} style={{ width: c.width }} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-            <button onClick={() => setSort(c.key)} aria-label={c.label || 'Actions'}>{c.label || <span className="sr-only">Actions</span>}{on && <span className="sorted"> (sorted) {sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}</span>}</button>
+            <button onClick={() => setSort(c.key)} aria-label={c.label || 'Actions'}>{c.label || <span className="sr-only">Actions</span>}{on && <span className="sorted"> ({t('ui.sorted')}) {sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}</span>}</button>
           </th>;
         })}</tr></thead>
         <tbody>
@@ -298,8 +298,8 @@ export function Table<T>({ rows, cols, rowKey, onRow, selected, defaultSort, sor
         {hasTotals && rows.length > 0 && <tfoot><tr>{cols.map((c, i) => <td key={c.key} className={c.num ? 'num' : ''}>{c.total ? c.total(rows) : i === 0 ? `Total, all ${fmtInt(rows.length)} rows` : ''}</td>)}</tr></tfoot>}
       </table>
       <div className="pager">
-        <span>{top && !all && sorted.length > pageSize ? `Top ${pageSize} of ${fmtInt(sorted.length)}` : `${fmtInt(sorted.length)} rows`}{pages > 1 ? `, page ${page + 1} of ${pages}` : ''}</span>
-        {top && sorted.length > pageSize && <Button small kind="text" onClick={() => setAll(!all)}>{all ? `Show top ${pageSize}` : `Show all ${fmtInt(sorted.length)}`}</Button>}
+        <span>{top && !all && sorted.length > pageSize ? t('ui.top', { n: pageSize, total: fmtInt(sorted.length) }) : t('ui.rows', { n: fmtInt(sorted.length) })}{pages > 1 ? `, ${t('ui.page', { n: page + 1, of: pages })}` : ''}</span>
+        {top && sorted.length > pageSize && <Button small kind="text" onClick={() => setAll(!all)}>{all ? t('ui.showTop', { n: pageSize }) : t('ui.showAll', { n: fmtInt(sorted.length) })}</Button>}
         {footer}
         {pages > 1 && <span className="row"><Button small disabled={page === 0} onClick={() => setPage(page - 1)}>{t('ui.prevPage')}</Button><Button small disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>{t('ui.nextPage')}</Button></span>}
       </div>

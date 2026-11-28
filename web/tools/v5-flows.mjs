@@ -108,7 +108,7 @@ for (const [op, code] of [['Airtel', 'AIRTEL26'], ['Jio', 'DOT22'], ['Vodafone I
     await page.goto(`${base}/cases/${caseId}/records?operator=${encodeURIComponent(op)}`); await wait(2000);
     const chooser = page.locator('button.chip', { hasText: /columns\)/ });
     const f = fl.files.find((x) => x.operator === op && x.layout === code && x.kind === 'cdr');
-    if (await chooser.count()) { await chooser.filter({ hasText: `${f.label} (${f.header.length} columns)` }).first().click(); await wait(1500); }
+    if (await chooser.count()) { await chooser.filter({ hasText: `(${f.header.length} columns)` }).first().click(); await wait(1500); }
     const head = await page.$$eval('main table thead th', (ths) => ths.map((t) => t.textContent.trim()));
     const want = srcHeader(f.name);
     const got = head.slice(2, 2 + want.length);

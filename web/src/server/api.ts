@@ -433,16 +433,16 @@ export const cases = {
     return list.map((k) => ({ c: k, io: officerName(lead(k)), lastActivity: Math.max(k.createdAt, ...db.audit.filter((e) => e.caseId === k.id).map((e) => e.at)), member: !!memberOf(k, c.officer.id), folder: folderOf(k) }));
   }),
   exportList: (n: number) => { const c = ctx(); audit({ officer: c.officer.id, route: 'C1', event: 'case.list.export', detail: `${n} rows` }); },
-  saveDraft: (draft: Partial<Case> & { id?: string; authority?: Partial<Authority>; members?: Case['members']; step: number }) => rt(() => {
+  saveDraft: (draft: Partial<Case> & { id?: string; nextId?: string; authority?: Partial<Authority>; members?: Case['members']; step: number }) => rt(() => {
     const c = ctx();
     if (!hasRole(c, 'IO', 'SV')) throw new ApiError(403, 'Only investigating officers and supervisors can open cases.');
     let k = draft.id ? getCase(draft.id) : undefined;
     if (!k) {
-      const n = Math.max(...db.cases.filter((x) => x.id.startsWith('CR-2026-')).map((x) => +x.id.slice(-4))) + 1;
-      k = { id: `CR-2026-${String(n).padStart(4, '0')}`, unitId: c.unitId, title: '', fir: '', ps: (db.units.find((u) => u.id === c.unitId)?.name || 'Cyber PS').replace('Cyber Police Station', 'Cyber PS'), crimeHead: 'Online financial fraud', description: '', complainantRef: '', status: 'Draft', createdAt: now(), createdBy: c.officer.id, members: [{ officerId: c.officer.id, caseRole: 'Lead IO', addedAt: now(), addedBy: c.officer.id }], crossCase: true, instructions: '', thresholds: { ...DEFAULT_THRESHOLDS }, nextSteps: [], datasetVersion: 0, dismissedSuggestions: [] };
+      const n = Math.max(300, ...db.cases.filter((x) => /^CR-2026-\d{4}$/.test(x.id)).map((x) => +x.id.slice(-4))) + 1;
+      k = { id: draft.nextId && !getCase(draft.nextId) ? draft.nextId : `CR-2026-${String(n).padStart(4, '0')}`, unitId: c.unitId, title: '', fir: '', ps: (db.units.find((u) => u.id === c.unitId)?.name || 'Cyber PS').replace('Cyber Police Station', 'Cyber PS'), crimeHead: 'Online financial fraud', description: '', complainantRef: '', status: 'Draft', createdAt: now(), createdBy: c.officer.id, members: [{ officerId: c.officer.id, caseRole: 'Lead IO', addedAt: now(), addedBy: c.officer.id }], crossCase: true, instructions: '', thresholds: { ...DEFAULT_THRESHOLDS }, nextSteps: [], datasetVersion: 0, dismissedSuggestions: [] };
       db.cases.push(k);
     }
-    const { authority, members, step, id: _id, ...rest } = draft;
+    const { authority, members, step, id: _id, nextId: _next, ...rest } = draft;
     Object.assign(k, rest, { draftStep: step });
     if (members) k.members = members;
     if (authority && authority.ref) {

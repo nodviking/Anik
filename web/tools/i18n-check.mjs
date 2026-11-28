@@ -14,7 +14,10 @@ for (const f of fs.readdirSync(`${root}/src/i18n`).filter((x) => /^[a-z]{2}\.ts$
   const missing = [...en.keys()].filter((k) => !cat.get(k));
   if (missing.length) { fail++; console.log(`${f}: ${missing.length} keys missing or empty: ${missing.slice(0, 12).join(', ')}`); }
 }
-const TRANSLATED = ['src/components/v5', 'src/routes/D2-add-evidence.tsx', 'src/routes/F20-analysis-question.tsx', 'src/routes/F21-compare-files.tsx', 'src/routes/B1-dashboard.tsx'];
+// every page reachable without ANIK_LEGACY_DEMO (backend/app/legacy.py V5_ROUTES), plus the v5 components
+const TRANSLATED = ['src/components/v5', ...['A1-sign-in', 'A2-second-factor', 'A3-choose-unit', 'A4-screen-locked', 'A5-access-help', 'A6-signed-out', 'B1-dashboard', 'B5-my-profile',
+  'B6-sign-in-security', 'B7-preferences', 'B8-help-centre', 'B9-help-article', 'B10-keyboard-shortcuts', 'C1-case-list', 'C2-new-case', 'D2-add-evidence', 'F20-analysis-question',
+  'F21-compare-files', 'P1-admin-overview', 'P8-audit-log', 'P10-system-health', 'Q1-not-permitted', 'Q2-page-not-found', 'Q3-something-went-wrong', 'Q4-maintenance', 'Q5-connection-lost'].map((f) => `src/routes/${f}.tsx`)];
 const files = (p) => (fs.statSync(p).isDirectory() ? fs.readdirSync(p).flatMap((x) => files(path.join(p, x))) : p.endsWith('.tsx') ? [p] : []);
 // JSX text between tags that holds a word, and string props people read (title, placeholder, aria-label, label)
 const LITERAL = /((?<![=\-])>[ \t]*[A-Za-z][^<>{}=;&|\n]*[a-z][^<>{}=;&|\n]*<)|((?:title|placeholder|aria-label|label|sub)="[A-Za-z][^"]*[a-z][^"]*")/g;

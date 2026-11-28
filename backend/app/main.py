@@ -25,6 +25,11 @@ from .auth.permissions import ROLES, Officer, allowed, break_glass, matrix
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Starts the automation worker (job runner, intake polling, scheduler) unless ANIK_AUTOMATION=0."""
     task = None
+    if os.environ.get("ANIK_DEMO_SEED", "1") != "0":  # the synthetic demo case, through the v5 importer (once)
+        import threading
+
+        from .ingest import demo
+        threading.Thread(target=demo.seed, daemon=True, name="v5-demo-seed").start()
     if os.environ.get("ANIK_AUTOMATION", "1") != "0":
         from .jobs import worker
         task = asyncio.create_task(worker.loop())

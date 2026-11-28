@@ -41,8 +41,10 @@ async def loop() -> None:
 
     load_all()
     hold = tuple(x for x in os.environ.get("ANIK_DEMO_HOLDBACK", "").split(",") if x)
-    if os.environ.get("ANIK_SEED", "1") != "0":
+    from .. import legacy
+    if os.environ.get("ANIK_SEED", "1") != "0" and legacy.on():
         intake.seed_training(hold_back=hold)
+
     runner.recover()
     from ..automation import refresh
 

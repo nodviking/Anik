@@ -11,13 +11,15 @@ import { db, getCase } from '../server/store';
 import { useSession } from '../shells/session';
 import { fromInputDateTime, toE164, fmtMsisdn, nowIst, toInputDate } from '../lib/format';
 import type { CaseRole, Member } from '../server/types';
-import { v5 } from '../lib/v5';
+import { v5, v5Case } from '../lib/v5';
 import { ApiError } from '../server/session';
+import { t, useLang } from '../i18n';
 
-const STEPS = ['Case details', 'Legal authority', 'Team', 'Playbook', 'Severity'];
+const STEP_KEYS = ['c2.s1', 'c2.s2', 'c2.s3', 'c2.s4', 'c2.s5'] as const;
 const HEADS = ['Online financial fraud', 'Extortion', 'Sextortion', 'Identity theft', 'Other'];
 
 export default function NewCase() {
+  useLang();
   const [sp, setSp] = useSearchParams();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -62,8 +64,9 @@ export default function NewCase() {
     if (!validate(n)) return false;
     if (n === 1 && !next) { /* plain save */ }
     if (n === 1) { const d = cases.firExists(f.fir, draftId); if (d && !dupReason) { setDup({ id: d.id }); return false; } }
+    const nextId = draftId ? undefined : (await v5Case.nextId().catch(() => null))?.id;
     const k = await cases.saveDraft({
-      id: draftId, step: Math.max(max, next || n), ...f, members, playbookId: playbook || undefined,
+      id: draftId, nextId, step: Math.max(max, next || n), ...f, members, playbookId: playbook || undefined,
       authority: n >= 2 || auth0 ? { ref: a.ref, date: fromInputDateTime(a.date) || nowIst(), authorisedBy: a.authorisedBy, kind: 'Requisition under authority of DCP', scope: { numbers: a.numbers.split(/[,;\n]/).map((x) => toE164(x.trim())).filter(Boolean) as string[], from: fromInputDateTime(a.from) || nowIst(), to: (fromInputDateTime(a.to) || nowIst()) + 86399000, types: a.types }, purpose: a.purpose, docName: a.docName || `${a.ref.replace(/\//g, '-')}.pdf` } : undefined,
     });
     flash();
@@ -83,46 +86,46 @@ export default function NewCase() {
   const E = (k: string) => errs[k];
   return (
     <>
-      <PageHead eyebrow={`Step ${step} of 5 · ${STEPS[step - 1]}`} title="New case" sub={<>Fill it from the FIR copy. The system assigns the case number.{draftId && <> Draft <span className="mono">{draftId}</span></>}<Saved show={saved} /></>} actions={<><Button onClick={async () => { if (await save(step)) nav('/home'); }}>Save and finish later</Button>{step === 5 && <Button kind="primary" onClick={create}>Create case</Button>}</>} />
-      <Stepper steps={STEPS} current={step} maxReached={max} onGo={go} />
+      <PageHead eyebrow={t('c2.step', { n: step, name: t(STEP_KEYS[step - 1]) })} title={t('pg.c2.1')} sub={<>{t('c2.sub')}{draftId && <>{t('pg.c2.28')}<span className="mono">{draftId}</span></>}<Saved show={saved} /></>} actions={<><Button onClick={async () => { if (await save(step)) nav('/home'); }}>{t('pg.c2.29')}</Button>{step === 5 && <Button kind="primary" onClick={create}>{t('pg.c2.30')}</Button>}</>} />
+      <Stepper steps={STEP_KEYS.map((k) => t(k))} current={step} maxReached={max} onGo={go} />
       <div className="grid">
         <div className="span-12 form1 enter" key={step} style={{ maxWidth: 640 }}>
           <ReqNote />
           {step === 1 && <>
-            <Field label="Title" required id="title" error={E('title')}><input id="title" className={`input ${E('title') ? 'invalid' : ''}`} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Online investment fraud, Jaipur" /></Field>
+            <Field label={t('pg.c2.2')} required id="title" error={E('title')}><input id="title" className={`input ${E('title') ? 'invalid' : ''}`} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={t('pg.c2.3')} /></Field>
             <div className="formgrid">
-              <Field label="FIR number" required id="fir" error={E('fir')}><input id="fir" className="input mono" value={f.fir} onChange={(e) => setF({ ...f, fir: e.target.value })} placeholder="0142/2026" /></Field>
-              <Field label="Police station" required id="ps"><input id="ps" className="input" value={f.ps} onChange={(e) => setF({ ...f, ps: e.target.value })} /></Field>
+              <Field label={t('pg.c2.4')} required id="fir" error={E('fir')}><input id="fir" className="input mono" value={f.fir} onChange={(e) => setF({ ...f, fir: e.target.value })} placeholder="0142/2026" /></Field>
+              <Field label={t('pg.c2.5')} required id="ps"><input id="ps" className="input" value={f.ps} onChange={(e) => setF({ ...f, ps: e.target.value })} /></Field>
             </div>
-            <Field label="Crime head" required id="head"><select id="head" className="input" value={f.crimeHead} onChange={(e) => setF({ ...f, crimeHead: e.target.value })}>{HEADS.map((h) => <option key={h}>{h}</option>)}</select></Field>
-            <Field label="Short description" id="desc" help="Up to 2,000 characters. No victim bank details."><textarea id="desc" className="input" maxLength={2000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
-            {/\d{9,18}/.test(f.description) && <p className="small"><strong>The description contains a long run of digits that looks like an account number. Remove victim bank details.</strong></p>}
-            <Field label="Complainant reference" id="cref" help="Complaint number only."><input id="cref" className="input" value={f.complainantRef} onChange={(e) => setF({ ...f, complainantRef: e.target.value })} /></Field>
+            <Field label={t('pg.c2.6')} required id="head"><select id="head" className="input" value={f.crimeHead} onChange={(e) => setF({ ...f, crimeHead: e.target.value })}>{HEADS.map((h) => <option key={h}>{h}</option>)}</select></Field>
+            <Field label={t('pg.c2.7')} id="desc" help={t('pg.c2.8')}><textarea id="desc" className="input" maxLength={2000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
+            {/\d{9,18}/.test(f.description) && <p className="small"><strong>{t('pg.c2.31')}</strong></p>}
+            <Field label={t('pg.c2.9')} id="cref" help={t('pg.c2.10')}><input id="cref" className="input" value={f.complainantRef} onChange={(e) => setF({ ...f, complainantRef: e.target.value })} /></Field>
           </>}
           {step === 2 && <>
             <div className="formgrid">
-              <Field label="Requisition reference" required id="ref" error={E('ref')}><input id="ref" className="input mono" value={a.ref} onChange={(e) => setA({ ...a, ref: e.target.value })} placeholder="REQ/CYB/2026/118" /></Field>
-              <Field label="Requisition date" required id="rd" error={E('date')} help="DD-MM-YYYY"><input id="rd" type="date" className="input" value={a.date} onChange={(e) => setA({ ...a, date: e.target.value })} /></Field>
+              <Field label={t('pg.c2.11')} required id="ref" error={E('ref')}><input id="ref" className="input mono" value={a.ref} onChange={(e) => setA({ ...a, ref: e.target.value })} placeholder={t('pg.c2.12')} /></Field>
+              <Field label={t('pg.c2.13')} required id="rd" error={E('date')} help={t('pg.c2.14')}><input id="rd" type="date" className="input" value={a.date} onChange={(e) => setA({ ...a, date: e.target.value })} /></Field>
             </div>
-            <Field label="Authorised by" required id="ab" error={E('authorisedBy')}><input id="ab" className="input" value={a.authorisedBy} onChange={(e) => setA({ ...a, authorisedBy: e.target.value })} placeholder="DCP Cyber, Jaipur" /></Field>
-            <Field label="Numbers in scope" required id="nums" error={E('numbers')} help="Separate with commas."><textarea id="nums" className="input mono" value={a.numbers} onChange={(e) => setA({ ...a, numbers: e.target.value })} placeholder="+91 98291 10210, +91 94144 41044" /></Field>
+            <Field label={t('pg.c2.15')} required id="ab" error={E('authorisedBy')}><input id="ab" className="input" value={a.authorisedBy} onChange={(e) => setA({ ...a, authorisedBy: e.target.value })} placeholder={t('pg.c2.16')} /></Field>
+            <Field label={t('pg.c2.17')} required id="nums" error={E('numbers')} help={t('pg.c2.18')}><textarea id="nums" className="input mono" value={a.numbers} onChange={(e) => setA({ ...a, numbers: e.target.value })} placeholder="+91 98291 10210, +91 94144 41044" /></Field>
             <div className="formgrid">
-              <Field label="Period from" required id="pf" error={E('period')}><input id="pf" type="date" className="input" value={a.from} onChange={(e) => setA({ ...a, from: e.target.value })} /></Field>
-              <Field label="Period to" required id="pt"><input id="pt" type="date" className="input" value={a.to} onChange={(e) => setA({ ...a, to: e.target.value })} /></Field>
+              <Field label={t('pg.c2.19')} required id="pf" error={E('period')}><input id="pf" type="date" className="input" value={a.from} onChange={(e) => setA({ ...a, from: e.target.value })} /></Field>
+              <Field label={t('pg.c2.20')} required id="pt"><input id="pt" type="date" className="input" value={a.to} onChange={(e) => setA({ ...a, to: e.target.value })} /></Field>
             </div>
-            <fieldset style={{ border: 0, padding: 0, marginBottom: 16 }}><legend className="small" style={{ fontWeight: 500, marginBottom: 4 }}>Record types *</legend><div className="row">{['CDR', 'IPDR', 'Tower list', 'Subscriber details'].map((tp) => <label key={tp} className="check"><input type="checkbox" checked={a.types.includes(tp)} onChange={(e) => setA({ ...a, types: e.target.checked ? [...a.types, tp] : a.types.filter((x) => x !== tp) })} />{tp}</label>)}</div></fieldset>
-            <Field label="Scope in your own words" id="purp" help="The assistant uses it to warn when a question goes outside the scope."><textarea id="purp" className="input" value={a.purpose} onChange={(e) => setA({ ...a, purpose: e.target.value })} /></Field>
-            <Field label="Authority document" id="doc" help="PDF of the signed requisition, kept with the case."><input id="doc" type="file" accept="application/pdf" className="input" onChange={(e) => setA({ ...a, docName: e.target.files?.[0]?.name || '' })} /></Field>
-            <label className="check"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /><span>I confirm these records are processed only for the investigation of this FIR and within the scope above. <span className="muted">Recorded as {s.officer.name}.</span></span></label>
+            <fieldset style={{ border: 0, padding: 0, marginBottom: 16 }}><legend className="small" style={{ fontWeight: 500, marginBottom: 4 }}>{t('pg.c2.32')}</legend><div className="row">{['CDR', 'IPDR', 'Tower list', 'Subscriber details'].map((tp) => <label key={tp} className="check"><input type="checkbox" checked={a.types.includes(tp)} onChange={(e) => setA({ ...a, types: e.target.checked ? [...a.types, tp] : a.types.filter((x) => x !== tp) })} />{tp}</label>)}</div></fieldset>
+            <Field label={t('pg.c2.21')} id="purp" help={t('pg.c2.22')}><textarea id="purp" className="input" value={a.purpose} onChange={(e) => setA({ ...a, purpose: e.target.value })} /></Field>
+            <Field label={t('pg.c2.23')} id="doc" help={t('pg.c2.24')}><input id="doc" type="file" accept="application/pdf" className="input" onChange={(e) => setA({ ...a, docName: e.target.files?.[0]?.name || '' })} /></Field>
+            <label className="check"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /><span>{t('pg.c2.33')}<span className="muted">Recorded as {s.officer.name}.</span></span></label>
             {E('confirm') && <p className="err"><strong>{E('confirm')}</strong></p>}
           </>}
           {step === 3 && <>
-            <table className="t"><thead><tr><th><button>Officer</button></th><th><button>Case role</button></th><th><button>Action</button></th></tr></thead><tbody>
-              {members.map((m) => <tr key={m.officerId}><td>{officerName(m.officerId)}</td><td>{m.caseRole === 'Lead IO' ? 'Lead IO' : <select className="input" aria-label="Case role" value={m.caseRole} onChange={(e) => setMembers(members.map((x) => x.officerId === m.officerId ? { ...x, caseRole: e.target.value as CaseRole } : x))}><option>Co-investigator</option><option>Analyst</option><option>Reviewer</option></select>}</td><td>{m.caseRole !== 'Lead IO' && <Button small kind="text" onClick={() => setMembers(members.filter((x) => x.officerId !== m.officerId))}>Remove</Button>}</td></tr>)}
+            <table className="t"><thead><tr><th><button>{t('pg.c2.34')}</button></th><th><button>{t('pg.c2.25')}</button></th><th><button>{t('pg.c2.35')}</button></th></tr></thead><tbody>
+              {members.map((m) => <tr key={m.officerId}><td>{officerName(m.officerId)}</td><td>{m.caseRole === 'Lead IO' ? 'Lead IO' : <select className="input" aria-label={t('pg.c2.25')} value={m.caseRole} onChange={(e) => setMembers(members.map((x) => x.officerId === m.officerId ? { ...x, caseRole: e.target.value as CaseRole } : x))}><option value="Co-investigator">{t('pg.c2.36')}</option><option value="Analyst">{t('pg.c2.37')}</option><option value="Reviewer">{t('pg.c2.38')}</option></select>}</td><td>{m.caseRole !== 'Lead IO' && <Button small kind="text" onClick={() => setMembers(members.filter((x) => x.officerId !== m.officerId))}>{t('pg.c2.39')}</Button>}</td></tr>)}
             </tbody></table>
             <div className="row" style={{ marginTop: 12 }}>
-              <select className="input" style={{ maxWidth: 360 }} aria-label="Add officer" id="addo" defaultValue="">{[<option key="" value="">Choose an officer to add</option>, ...others.map((o) => <option key={o.id} value={o.id}>{o.name}, {o.designation}</option>)]}</select>
-              <Button onClick={() => { const v = (document.getElementById('addo') as HTMLSelectElement).value; if (v) { const o = db.officers.find((x) => x.id === v)!; setMembers([...members, { officerId: v, caseRole: o.postings[0].roles.includes('AN') ? 'Analyst' : o.postings[0].roles.includes('RV') ? 'Reviewer' : 'Co-investigator', addedAt: nowIst(), addedBy: s.officer.id }]); } }}>Add member</Button>
+              <select className="input" style={{ maxWidth: 360 }} aria-label={t('pg.c2.26')} id="addo" defaultValue="">{[<option key="" value="">{t('pg.c2.40')}</option>, ...others.map((o) => <option key={o.id} value={o.id}>{o.name}, {o.designation}</option>)]}</select>
+              <Button onClick={() => { const v = (document.getElementById('addo') as HTMLSelectElement).value; if (v) { const o = db.officers.find((x) => x.id === v)!; setMembers([...members, { officerId: v, caseRole: o.postings[0].roles.includes('AN') ? 'Analyst' : o.postings[0].roles.includes('RV') ? 'Reviewer' : 'Co-investigator', addedAt: nowIst(), addedBy: s.officer.id }]); } }}>{t('pg.c2.41')}</Button>
             </div>
           </>}
           {step === 4 && <>
@@ -135,14 +138,14 @@ export default function NewCase() {
             {errs.create && <p style={{ marginTop: 12 }}><strong>{errs.create}</strong></p>}
           </>}
           <div className="row-between" style={{ marginTop: 24 }}>
-            {step > 1 ? <Button onClick={() => go(step - 1)}>Back to {STEPS[step - 2]}</Button> : <span />}
-            {step < 5 ? <Button kind="primary" className="main" onClick={() => go(step + 1)}>Save and continue</Button> : <Button kind="primary" className="main" onClick={create}>Create case</Button>}
+            {step > 1 ? <Button onClick={() => go(step - 1)}>{t('c2.back', { name: t(STEP_KEYS[step - 2]) })}</Button> : <span />}
+            {step < 5 ? <Button kind="primary" className="main" onClick={() => go(step + 1)}>{t('pg.c2.42')}</Button> : <Button kind="primary" className="main" onClick={create}>{t('pg.c2.30')}</Button>}
           </div>
         </div>
       </div>
-      {dup && <Dialog title={`A case with FIR ${f.fir} exists (${dup.id}). Continue?`} onClose={() => setDup(null)} actions={<><Button onClick={() => nav(`/cases/${dup.id}`)}>Open {dup.id} instead</Button><Button kind="primary" disabled={!dupReason.trim()} onClick={async () => { setDup(null); await save(1, 2); }}>Continue for a separate investigation</Button></>}>
-        <p>Open the existing case, or continue for a separate investigation with a reason.</p>
-        <Field label="Reason" required id="dr"><textarea id="dr" className="input" value={dupReason} onChange={(e) => setDupReason(e.target.value)} /></Field>
+      {dup && <Dialog title={`A case with FIR ${f.fir} exists (${dup.id}). Continue?`} onClose={() => setDup(null)} actions={<><Button onClick={() => nav(`/cases/${dup.id}`)}>Open {dup.id} instead</Button><Button kind="primary" disabled={!dupReason.trim()} onClick={async () => { setDup(null); await save(1, 2); }}>{t('pg.c2.43')}</Button></>}>
+        <p>{t('pg.c2.44')}</p>
+        <Field label={t('pg.c2.27')} required id="dr"><textarea id="dr" className="input" value={dupReason} onChange={(e) => setDupReason(e.target.value)} /></Field>
       </Dialog>}
     </>
   );

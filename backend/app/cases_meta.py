@@ -47,7 +47,8 @@ def _v5_cases() -> dict[str, dict[str, Any]]:
 
 def visible(o: Any, allowed: Any) -> list[dict[str, Any]]:
     out = []
-    for cid, c in {**CASES, **_v5_cases()}.items():
+    from . import legacy
+    for cid, c in {**(CASES if legacy.on() else {}), **_v5_cases()}.items():
         if not allowed(o, "case.read", cid):
             continue
         records = allowed(o, "records.read", cid)

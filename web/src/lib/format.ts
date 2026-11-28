@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // Display formats from PDF Chapter 13.3. All times are IST.
 
 export function fmtMsisdn(e164: string | undefined | null): string {
@@ -83,14 +84,11 @@ export function nowIst(): number {
 
 export function relTime(ts: number, now = nowIst()): string {
   const diff = Math.max(0, now - ts) / 1000;
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-  if (diff < 86400) {
-    const h = Math.floor(diff / 3600);
-    return `${h} hour${h === 1 ? '' : 's'} ago`;
-  }
+  if (diff < 60) return t('rel.now');
+  if (diff < 3600) return t('rel.min', { n: Math.floor(diff / 60) });
+  if (diff < 86400) return t('rel.hour', { n: Math.floor(diff / 3600) });
   const d = Math.floor(diff / 86400);
-  if (d < 30) return `${d} day${d === 1 ? '' : 's'} ago`;
+  if (d < 30) return t('rel.day', { n: d });
   return fmtDate(ts);
 }
 

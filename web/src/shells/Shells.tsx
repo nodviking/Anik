@@ -20,6 +20,7 @@ import { AccentLab } from '../shell/AccentLab';
 import { NotesDrawer } from '../shell/NotesDrawer';
 import { initials, panelPref, setPanelPref } from '../shell/util';
 import { activeNav } from '../shell/navMap';
+import { pathOk, useRoutesVersion } from '../routeAccess';
 import type { Role } from '../server/types';
 import { Walkthrough } from '../components/Saathi';
 
@@ -29,9 +30,10 @@ export function helpFor(path: string) { const m = HELP.find(([re]) => re.test(pa
 // ---------- Section panel parts ----------
 interface Row { to: string; label: string; icon: ReactNode; roles?: Role[]; end?: boolean; count?: number }
 function Rows({ rows, roles }: { rows: Row[]; roles: Role[] }) {
+  useRoutesVersion();
   const loc = useLocation();
   const cur = activeNav(loc.pathname, loc.search).panel;
-  return <>{rows.filter((r) => !r.roles || r.roles.some((x) => roles.includes(x))).map((r) => {
+  return <>{rows.filter((r) => (!r.roles || r.roles.some((x) => roles.includes(x))) && pathOk(r.to)).map((r) => {
     const on = r.to === cur;
     return (
       <Link key={r.to + r.label} to={r.to} className={`navrow plain ${on ? 'active' : ''}`} aria-current={on ? 'page' : undefined}>
@@ -102,6 +104,7 @@ function MainSidebar() {
   useLang();
   const s = useSession();
   const loc = useLocation();
+  useRoutesVersion();
   const nav = useNavigate();
   const unread = useUnread();
   const roles = s?.roles || [];
@@ -127,7 +130,7 @@ function MainSidebar() {
     const on = r.to === cur;
     return <Link key={r.to} to={r.to} className={`navrow plain ${on ? 'active' : ''}`} aria-current={on ? 'page' : undefined}>{r.icon}<span className="grow">{r.label}</span>{r.count != null && <span className="count">{r.count}</span>}</Link>;
   };
-  const vis = (r: Row & { show?: boolean }) => r.show !== false && (!r.roles || r.roles.some((x) => roles.includes(x)));
+  const vis = (r: Row & { show?: boolean }) => r.show !== false && (!r.roles || r.roles.some((x) => roles.includes(x))) && pathOk(r.to);
   return (
     <>
       <div className="ms-brand">
@@ -155,8 +158,8 @@ function MainSidebar() {
 export function SevChip({ s }: { s?: string }) {
   if (!s) return null;
   // plain words first; the code stays in the tooltip (UI review: "S2" reads as Subject 2)
-  const name: Record<string, string> = { S1: 'Critical priority', S2: 'High priority', S3: 'Medium priority', S4: 'Low priority' };
-  return <span className={`sev ${s}`} title={`Case severity ${s}`}>{name[s] || s}</span>;
+  const name: Record<string, string> = { S1: t('sev.S1'), S2: t('sev.S2'), S3: t('sev.S3'), S4: t('sev.S4') };
+  return <span className={`sev ${s}`} title={s}>{name[s] || s}</span>;
 }
 
 function CasePanel({ caseId }: { caseId: string }) {
@@ -186,7 +189,7 @@ function CasePanel({ caseId }: { caseId: string }) {
           <div style={{ position: 'relative' }} ref={ref}>
             <button type="button" className="iconbtn" aria-label="More case pages" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={18} /></button>
             {menu && <div className="menu" role="menu" style={{ left: 0, right: 'auto', top: 40 }}>
-              {more.filter(([, , r]) => r.some((x) => roles.includes(x))).map(([to, l]) => <Link key={to} to={to} role="menuitem" className="plain">{l}</Link>)}
+              {more.filter(([to, , r]) => r.some((x) => roles.includes(x)) && pathOk(to)).map(([to, l]) => <Link key={to} to={to} role="menuitem" className="plain">{l}</Link>)}
             </div>}
           </div>
         }
@@ -392,7 +395,7 @@ export function AccessLayout({ children, under, split }: { children: ReactNode; 
   );
 }
 export function LegalNotice() {
-  return <p className="under">Authorised use only. Every action is recorded.</p>;
+  return <p className="under">{t('pg.a1.7')}</p>;
 }
 export function DeviceLine() {
   const d = devicesRegistry().find((x) => x.id === 'STN-JPR-DESK-04');

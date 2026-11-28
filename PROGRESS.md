@@ -2,7 +2,8 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-28 23:56 (this commit) feat(ask): the model routes v5 questions; rules stay the fallback; routing score 15 of 15 with Ollama and Groq, 12 of 15 with rules
+- 2026-11-29 00:39 (this commit) feat(demo): the demo starts on the v5 path; old demo behind ANIK_LEGACY_DEMO=1; Hindi on every reachable route
+- 2026-11-28 23:56 9553d35 feat(ask): the model routes v5 questions; rules stay the fallback; routing score 15 of 15 with Ollama and Groq, 12 of 15 with rules
 - 2026-11-28 22:22 1bd7ded docs(v5): test report for Part D; screenshots retaken; two render guards
 - 2026-11-28 21:56 d0a3f7a feat(i18n): Hindi for every v5 page, the UI kit and Home; i18n gate in make check; Hindi route walk
 - 2026-11-28 21:50 87cf4dc feat(ask, outcome): cited answers in English, Hindi and Hinglish, verified findings and the draft report as PDF and Excel on any case
