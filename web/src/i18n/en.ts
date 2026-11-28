@@ -363,4 +363,9 @@ export const en = {
   'ui.nextPage': 'Next page',
   'ui.search': 'Search',
   'home.continueLabel': 'Continue:',
+  'ask.byLocal': 'The local model chose the analysis; every fact above comes from the records.',
+  'ask.byGroq': 'The model on Groq chose the analysis (only the question left this computer); every fact above comes from the records.',
+  'ask.byRules': 'Chosen by the built-in rules (the model is off); every fact above comes from the records.',
+  'ask.byRulesFallback': 'The model did not answer in time, so the built-in rules chose the analysis.',
+  'ask.byGuard': 'Answered by the safety rules before any analysis.',
 };

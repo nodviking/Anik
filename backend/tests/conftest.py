@@ -6,6 +6,7 @@ import tempfile
 
 os.environ.setdefault("ANIK_STATE_DIR", tempfile.mkdtemp(prefix="anik-state-"))
 os.environ["ANIK_AUTOMATION"] = "0"
+os.environ.setdefault("ANIK_ROUTER", "rules")  # v5 Ask routes by rules in tests: no model call, same answer every run
 # Never read the officer's real model choice (~/.anik/ai-settings.json): tests start on the default, local Ollama.
 os.environ["ANIK_SETTINGS_FILE"] = os.path.join(tempfile.mkdtemp(prefix="anik-ai-"), "ai-settings.json")
 

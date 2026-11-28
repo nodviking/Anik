@@ -52,6 +52,7 @@ export function V5Ask({ caseId, files, subjects }: { caseId: string; files: V5Fi
               <p>{it.a.answer}</p>
               {it.a.facts.length > 0 && <ol>{it.a.facts.map((f, k) => <li key={k}>{f.text} <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(f.cite.file_id)}${f.cite.line ? `&line=${f.cite.line}` : ''}`}><span data-data>{f.cite.file}</span>{f.cite.line ? `, ${t('rec.line')} ${f.cite.line}` : ''}</Link></li>)}</ol>}
               <UsedFiles used={it.a.files_used} />
+              {it.a.routed_by && <p className="small muted">{t(it.a.routed_by.by === 'model' ? (it.a.routed_by.provider === 'groq' ? 'ask.byGroq' : 'ask.byLocal') : it.a.routed_by.by === 'guard' ? 'ask.byGuard' : it.a.routed_by.model_error ? 'ask.byRulesFallback' : 'ask.byRules')}</p>}
               {it.a.facts.length > 0 && (it.saved ? <p className="small">{t('ask.saved', { id: it.saved })}</p> : <Button small icon={<FilePlus size={14} />} onClick={() => keep(i)}>{t('ask.keep')}</Button>)}
             </>
           )}

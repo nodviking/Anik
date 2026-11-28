@@ -30,6 +30,7 @@ const cond = /(['"`])(?:(?!\1).)*\bif\b[^.'"`]*\bthen\b(?:(?!\1).)*\1/i;
 
 let fails = 0;
 for (const f of files) {
+  if (/docs\/prompts\//.test(f)) continue;  // the owner's prompts quote other products' copy; they are input, not ANIK's words
   const lines = readFileSync(f, 'utf8').split('\n');
   lines.forEach((l, i) => {
     for (const c of checks) {

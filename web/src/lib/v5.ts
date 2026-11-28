@@ -106,7 +106,7 @@ export async function uploadFile(caseId: string, file: File, onProgress: (p: Upl
 export const citeLabel = (c: Cite | null | undefined, files: Record<string, string>) => (c ? `${files[c.file_id] || c.file_id}, line ${c.line}` : '');
 
 export interface AskFact { text: string; cite: { file_id: string; file: string; line: number | null; number?: string; time?: string } }
-export interface AskAnswer { lang: 'en' | 'hi'; intent: string | null; answer: string; facts: AskFact[]; files_used: FilesUsed[]; grounded: boolean }
+export interface AskAnswer { lang: 'en' | 'hi'; intent: string | null; answer: string; facts: AskFact[]; files_used: FilesUsed[]; grounded: boolean; routed_by?: { by: string; provider?: string; model_error?: string } }
 export interface V5Finding { id: string; case_id: string; text: string; facts: AskFact[]; source: string; status: 'observation' | 'finding' | 'rejected'; created_by: string; created_at: number; verified_by: string | null; verified_at: number | null }
 
 export const v5Outcome = {

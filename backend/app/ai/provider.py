@@ -72,6 +72,13 @@ def groq_choose(system: str, schema: dict[str, Any], question: str, timeout_s: f
                             "messages": [{"role": "system", "content": system}, {"role": "user", "content": question}],
                             "response_format": {"type": "json_schema", "json_schema": {"name": "tool_choice", "schema": schema}}}
     r = httpx.post(GROQ_URL, headers={"Authorization": f"Bearer {key}"}, json=body, timeout=timeout_s)
+    if r.status_code == 429:  # rate limited: wait as asked (at most 5 s) and try once more; then the rules route
+        try:
+            wait = min(5.0, float(r.headers.get("retry-after") or 2))
+        except ValueError:
+            wait = 2.0
+        time.sleep(wait)
+        r = httpx.post(GROQ_URL, headers={"Authorization": f"Bearer {key}"}, json=body, timeout=timeout_s)
     if r.status_code == 400:  # older deployments: plain JSON mode with the schema in the prompt
         body["response_format"] = {"type": "json_object"}
         body["messages"][0]["content"] = system + "\nAnswer with one JSON object matching this schema: " + json.dumps(schema)
