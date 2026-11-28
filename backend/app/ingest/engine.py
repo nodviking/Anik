@@ -14,7 +14,7 @@ import os
 import shutil
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -28,51 +28,73 @@ MIN_COVERAGE = 0.95
 
 SPLIT = """CASE WHEN contains(line, '"') THEN regexp_extract_all(',' || line, ',("(?:[^"]|"")*"|[^,]*)', 1) ELSE string_split(line, ',') END"""
 
+SPLIT_QUOTED = """regexp_extract_all(',' || line, ',("(?:[^"]|"")*"|[^,]*)', 1)"""
+SPLIT_PLAIN = """string_split(replace(line, '''', ''), ',')"""
+
 MACROS = r"""
 CREATE OR REPLACE MACRO unq(x) AS CASE WHEN x LIKE '"%"' AND length(x) >= 2 THEN replace(x[2:-2], '""', '"') ELSE x END;
 CREATE OR REPLACE MACRO cl(x) AS nullif(trim(trim(trim(unq(CASE WHEN x LIKE '="%' THEN x[2:] ELSE x END)), '''')), '');
-CREATE OR REPLACE MACRO cv(x) AS CASE WHEN cl(x) IN ('-', '--', '---', 'NA', 'N/A', 'null', 'NULL', '404-70--') THEN NULL ELSE cl(x) END;
-CREATE OR REPLACE MACRO nrm(d) AS CASE WHEN regexp_full_match(d, '91[6-9][0-9]{9}') THEN d[3:] WHEN regexp_full_match(d, '0[6-9][0-9]{9}') THEN d[2:] ELSE d END;
-CREATE OR REPLACE MACRO num(x) AS CASE WHEN regexp_full_match(cv(x), '[0-9 +]+') THEN nrm(regexp_replace(cv(x), '[ +]', '', 'g')) ELSE cv(x) END;
-CREATE OR REPLACE MACRO digits(x) AS CASE WHEN regexp_matches(coalesce(cv(x), ''), '[Ee]\+') THEN NULL ELSE nullif(regexp_replace(coalesce(cv(x), ''), '[^0-9]', '', 'g'), '') END;
-CREATE OR REPLACE MACRO int_(x) AS try_cast(try_cast(replace(cv(x), ',', '') AS DOUBLE) AS BIGINT);
-CREATE OR REPLACE MACRO dirx(x) AS CASE WHEN cv(x) IS NULL THEN NULL
-  WHEN regexp_matches(lower(cv(x)), 'frw|fow|forward|^cf') THEN 'FWD'
-  WHEN regexp_matches(lower(cv(x)), 'out|smo|^moc|^mo$') THEN 'OUT' ELSE 'IN' END;
+CREATE OR REPLACE MACRO cv_(x) AS CASE WHEN cl(x) IN ('-', '--', '---', 'NA', 'N/A', 'null', 'NULL', '404-70--') THEN NULL ELSE cl(x) END;
+CREATE OR REPLACE MACRO cv(x) AS CASE WHEN x = '' THEN NULL
+  WHEN x[1] NOT IN ('''', '=', '"', ' ') AND x[-1] NOT IN ('''', '"', ' ') THEN (CASE WHEN x IN ('-', '--', '---', 'NA', 'N/A', 'null', 'NULL', '404-70--') THEN NULL ELSE x END)
+  ELSE cv_(x) END;
+CREATE OR REPLACE MACRO cvf(x) AS CASE WHEN x IN ('', '-', '--', '---', 'NA', 'N/A', 'null', 'NULL', '404-70--') THEN NULL ELSE nullif(trim(x), '') END;
+CREATE OR REPLACE MACRO nrm(d) AS CASE WHEN length(d) = 12 AND starts_with(d, '91') AND d[3] IN ('6', '7', '8', '9') THEN d[3:]
+  WHEN length(d) = 11 AND starts_with(d, '0') AND d[2] IN ('6', '7', '8', '9') THEN d[2:] ELSE d END;
+CREATE OR REPLACE MACRO num(c) AS CASE WHEN c IS NULL THEN NULL WHEN regexp_full_match(c, '[0-9]+') THEN nrm(c)
+  WHEN regexp_full_match(c, '[0-9 +]+') THEN nrm(replace(replace(c, ' ', ''), '+', '')) ELSE c END;
+CREATE OR REPLACE MACRO digits(c) AS CASE WHEN c IS NULL THEN NULL WHEN regexp_full_match(c, '[0-9]+') THEN c WHEN contains(upper(c), 'E+') THEN NULL
+  ELSE nullif(regexp_replace(c, '[^0-9]', '', 'g'), '') END;
+CREATE OR REPLACE MACRO int_(c) AS coalesce(try_cast(c AS BIGINT), try_cast(try_cast(replace(c, ',', '') AS DOUBLE) AS BIGINT));
+CREATE OR REPLACE MACRO dirx(c) AS CASE WHEN c IS NULL THEN NULL
+  WHEN c IN ('IN', 'in', 'Incoming', 'INCOMING', 'SMT', 'a_in', 'MTC', 'MT', 'A2P_SMSIN', 'P2P_SMSIN', 'VDO-IN', 'IN-CC', 'v_in') THEN 'IN'
+  WHEN c IN ('OUT', 'out', 'Outgoing', 'OUTGOING', 'SMO', 'a_out', 'MOC', 'MO', 'P2POUT', 'VDO-OUT', 'OUT-CC', 'v_out') THEN 'OUT'
+  WHEN regexp_matches(lower(c), 'frw|fow|forward|^cf') THEN 'FWD'
+  WHEN regexp_matches(lower(c), 'out|smo|^moc|^mo$') THEN 'OUT' ELSE 'IN' END;
 CREATE OR REPLACE MACRO svcx(s, c) AS CASE
-  WHEN regexp_matches(upper(coalesce(cv(s), '') || ' ' || coalesce(cv(c), '')), 'GPRS|DATA') THEN 'DATA'
-  WHEN regexp_matches(upper(coalesce(cv(s), '') || ' ' || coalesce(cv(c), '')), 'SMS|A2P|P2P|P2A|SMT|SMO|DSM') THEN 'SMS'
-  WHEN regexp_matches(upper(coalesce(cv(s), '') || ' ' || coalesce(cv(c), '')), 'VIDEO|VDO|^V_|\bV_') THEN 'VIDEO'
+  WHEN s IN ('SMS', 'sms') THEN 'SMS'
+  WHEN coalesce(s, '') IN ('Voice', 'VOICE', 'voice', '', 'a_in', 'a_out', 'a_frw', 'in', 'out', 'IN', 'OUT')
+   AND coalesce(c, '') IN ('IN', 'OUT', 'in', 'out', 'Incoming', 'Outgoing', 'a_in', 'a_out', 'a_frw', 'frw', 'FOW', 'CALLFORWARD', 'Callforward', 'IN-CC', 'OUT-CC', '') THEN 'VOICE'
+  WHEN regexp_matches(upper(coalesce(s, '') || ' ' || coalesce(c, '')), 'GPRS|DATA') THEN 'DATA'
+  WHEN regexp_matches(upper(coalesce(s, '') || ' ' || coalesce(c, '')), 'SMS|A2P|P2P|P2A|SMT|SMO|DSM') THEN 'SMS'
+  WHEN regexp_matches(upper(coalesce(s, '') || ' ' || coalesce(c, '')), 'VIDEO|VDO|^V_|\bV_') THEN 'VIDEO'
   ELSE 'VOICE' END;
-CREATE OR REPLACE MACRO kindx(x) AS CASE WHEN x IS NULL THEN NULL WHEN regexp_full_match(x, '[6-9][0-9]{9}') THEN 'number'
-  WHEN regexp_full_match(x, '[0-9]{3,6}') THEN 'short_code' WHEN regexp_full_match(x, '[A-Za-z]{2}-[A-Za-z0-9]+(-[A-Za-z])?') THEN 'sender_id' ELSE 'other' END;
 """
 
 
-def _ts(lay: Layout, expr: str) -> str:
-    fmts = ", ".join("'" + f + "'" for f in lay.formats)
-    t = f"try_strptime(regexp_replace({expr}, '\\s+', ' ', 'g'), [{fmts}])"
+def _ts(lay: Layout, expr: str, formats: tuple[str, ...] | None = None) -> str:
+    fmts = ", ".join("'" + f + "'" for f in (formats or lay.formats))
+    t = f"coalesce(try_strptime({expr}, [{fmts}]), try_strptime(regexp_replace({expr}, '\\s+', ' ', 'g'), [{fmts}]))"
     return f"({t} + INTERVAL 330 MINUTE)" if lay.tz == "UTC" else t
 
 
-def select_sql(lay: Layout, header: list[str]) -> tuple[str, dict[str, int | None]]:
-    """The SELECT that fills the normalised schema from the split cells f[]."""
+def start_expr(lay: Layout, c: Callable[[str], str]) -> str:
+    """The text the start time is read from (cleaned cells)."""
+    if "start" in lay.fields:
+        return c("start")
+    return f"coalesce({c('date')}, '') || ' ' || coalesce({c('time')}, '')"
+
+
+def select_sql(lay: Layout, header: list[str], formats: tuple[str, ...] | None = None) -> tuple[str, dict[str, int | None], list[int]]:
+    """(SELECT list over the cleaned cells c<i>, column index per field, the cleaning SELECT that makes c<i> from f[]).
+    Each referenced cell is cleaned once; the normalising expressions then work on clean text."""
     ix = {k: lay.col(header, k) for k in set(lay.fields) | {"target"}}
+    used: set[int] = set()
 
     def c(k: str) -> str:
         i = ix.get(k)
-        return f"f[{i + 1}]" if i is not None else "NULL"
+        if i is None:
+            return "NULL::VARCHAR"
+        used.add(i)
+        return f"c{i}"
 
-    if "start" in lay.fields:
-        start = _ts(lay, f"cl({c('start')})")
-    else:
-        start = _ts(lay, f"coalesce(cl({c('date')}), '') || ' ' || coalesce(cl({c('time')}), '')")
+    start = _ts(lay, start_expr(lay, c), formats)
     if "end" in lay.fields:
-        end = _ts(lay, f"cl({c('end')})")
+        end = _ts(lay, c("end"), formats)
     elif "end_date" in lay.fields:
-        end = _ts(lay, f"coalesce(cl({c('end_date')}), '') || ' ' || coalesce(cl({c('end_time')}), '')")
+        end = _ts(lay, f"coalesce({c('end_date')}, '') || ' ' || coalesce({c('end_time')}, '')", formats)
     else:
-        end = f"({start} + to_seconds(coalesce(int_({c('duration')}), 0)))" if lay.family == IPDR else "NULL"
+        end = f"({start} + to_seconds(coalesce(int_({c('duration')}), 0)))" if lay.family == IPDR else "NULL::TIMESTAMP"
     direction = f"dirx({c('direction')})"
     if lay.party_ab:
         target = f"CASE WHEN {direction} = 'OUT' THEN num({c('calling')}) ELSE num({c('called')}) END"
@@ -80,43 +102,54 @@ def select_sql(lay: Layout, header: list[str]) -> tuple[str, dict[str, int | Non
     else:
         target, other = f"num({c('target')})", f"num({c('other')})"
     if "latlon" in lay.fields:
-        lat = f"try_cast(split_part(cv({c('latlon')}), '/', 1) AS DOUBLE)"
-        lon = f"try_cast(split_part(cv({c('latlon')}), '/', 2) AS DOUBLE)"
+        lat = f"try_cast(split_part({c('latlon')}, '/', 1) AS DOUBLE)"
+        lon = f"try_cast(split_part({c('latlon')}, '/', 2) AS DOUBLE)"
     elif "lat" in lay.fields:
-        lat, lon = f"try_cast(cv({c('lat')}) AS DOUBLE)", f"try_cast(cv({c('lon')}) AS DOUBLE)"
+        lat, lon = f"try_cast({c('lat')} AS DOUBLE)", f"try_cast({c('lon')} AS DOUBLE)"
     elif "bts_first" in lay.fields:  # BSNL: "<site>_<city>_<code>;<lat>;<lon>"
-        lat = f"try_cast(regexp_extract(cv({c('bts_first')}), ';(-?[0-9]+\\.[0-9]+);(-?[0-9]+\\.[0-9]+)\\s*$', 1) AS DOUBLE)"
-        lon = f"try_cast(regexp_extract(cv({c('bts_first')}), ';(-?[0-9]+\\.[0-9]+);(-?[0-9]+\\.[0-9]+)\\s*$', 2) AS DOUBLE)"
+        lat = f"try_cast(regexp_extract({c('bts_first')}, ';(-?[0-9]+\\.[0-9]+);(-?[0-9]+\\.[0-9]+)\\s*$', 1) AS DOUBLE)"
+        lon = f"try_cast(regexp_extract({c('bts_first')}, ';(-?[0-9]+\\.[0-9]+);(-?[0-9]+\\.[0-9]+)\\s*$', 2) AS DOUBLE)"
     else:
-        lat = lon = "NULL"
-    nat = f"cv({c('nat_ip')})"
-    pub_ip = f"coalesce({nat}, cv({c('public_ip')}), cv({c('src_ip')}))"
-    priv_ip = f"CASE WHEN {nat} IS NOT NULL THEN cv({c('src_ip')}) ELSE cv({c('private_ip')}) END"
+        lat = lon = "NULL::DOUBLE"
+    nat = c("nat_ip")
+    pub_ip = f"coalesce({nat}, {c('public_ip')}, {c('src_ip')})"
+    priv_ip = f"CASE WHEN {nat} IS NOT NULL THEN {c('src_ip')} ELSE {c('private_ip')} END"
     pub_port = f"coalesce(int_({c('nat_port')}), int_({c('public_port')}), CASE WHEN {nat} IS NULL THEN int_({c('src_port')}) END)"
     priv_port = f"CASE WHEN {nat} IS NOT NULL THEN int_({c('src_port')}) ELSE int_({c('private_port')}) END"
     service = "'DATA'" if lay.family == IPDR else f"svcx({c('service')}, {c('direction')})"
     cols = {
-        "target": target, "other": other, "direction": "NULL" if lay.family == IPDR else direction, "service": service,
+        "target": target, "other": other, "direction": "NULL::VARCHAR" if lay.family == IPDR else direction, "service": service,
         "start": start, "end": end, "duration": f"int_({c('duration')})",
-        "cell_first": f"upper(cv({c('cell_first')}))", "cell_last": f"upper(cv({c('cell_last')}))", "bts_first": f"cv({c('bts_first')})",
-        "lat": lat, "lon": lon, "imei": f"digits({c('imei')})", "imsi": f"digits({c('imsi')})", "lrn_operator": f"cv({c('lrn_operator')})",
-        "roaming": f"cv({c('roaming')})", "public_ip": pub_ip, "public_port": pub_port, "private_ip": priv_ip, "private_port": priv_port,
-        "dest_ip": f"cv({c('dest_ip')})", "dest_port": f"int_({c('dest_port')})", "bytes_up": f"int_({c('bytes_up')})", "bytes_down": f"int_({c('bytes_down')})",
-        "apn": f"cv({c('apn')})", "rat": f"cv({c('rat')})", "connection": f"cv({c('connection')})", "protocol": f"cv({c('protocol')})",
+        "cell_first": f"upper({c('cell_first')})", "cell_last": f"upper({c('cell_last')})", "bts_first": c("bts_first"),
+        "lat": lat, "lon": lon, "imei": f"digits({c('imei')})", "imsi": f"digits({c('imsi')})", "lrn_operator": c("lrn_operator"),
+        "roaming": c("roaming"), "public_ip": pub_ip, "public_port": pub_port, "private_ip": priv_ip, "private_port": priv_port,
+        "dest_ip": c("dest_ip"), "dest_port": f"int_({c('dest_port')})", "bytes_up": f"int_({c('bytes_up')})", "bytes_down": f"int_({c('bytes_down')})",
+        "apn": c("apn"), "rat": c("rat"), "connection": c("connection"), "protocol": c("protocol"),
     }
     if lay.family == IPDR:
-        for k in ("other", "lrn_operator"):
-            cols[k] = "NULL"
+        cols["other"], cols["lrn_operator"] = "NULL::VARCHAR", "NULL::VARCHAR"
     sel = ",\n  ".join(f"{v} AS \"{k}\"" for k, v in cols.items())
-    return sel, ix
+    return sel, ix, sorted(used)
 
 
-def _parts(src: Path, work: Path) -> list[tuple[Path, int]]:
-    """Line-aligned parts of at most PART_BYTES. Small files are read in place."""
-    size = src.stat().st_size
-    if size <= PART_BYTES:
-        return [(src, 0)]
-    out: list[tuple[Path, int]] = []
+def best_formats(con: duckdb.DuckDBPyConnection, lay: Layout, header: list[str], table: str) -> tuple[str, ...]:
+    """The layout's formats, the one that reads most of a sample first (try_strptime stops at the first that fits)."""
+    ix = {k: lay.col(header, k) for k in set(lay.fields)}
+    expr = start_expr(lay, lambda k: f"c{ix[k]}" if ix.get(k) is not None else "NULL::VARCHAR")
+    hits = []
+    for f in lay.formats:
+        n = con.execute(f"SELECT count(try_strptime({expr}, '{f}')) FROM (SELECT * FROM {table} LIMIT 500)").fetchone()[0]  # type: ignore[index]
+        hits.append((n, f))
+    best = max(hits)[1] if hits and max(hits)[0] else None
+    return (best, *[f for f in lay.formats if f != best]) if best else lay.formats
+
+
+def _parts(src: Path, work: Path) -> Iterator[Path]:
+    """Line-aligned parts of at most PART_BYTES, each deleted once read: the extra disk is one part, not a copy of the
+    file. Small files are read in place."""
+    if src.stat().st_size <= PART_BYTES:
+        yield src
+        return
     with open(src, "rb") as f:
         k = 0
         while True:
@@ -128,9 +161,10 @@ def _parts(src: Path, work: Path) -> list[tuple[Path, int]]:
             with open(p, "wb") as w:
                 w.write(buf)
                 w.write(rest)
-            out.append((p, k))
+            del buf
+            yield p
+            p.unlink(missing_ok=True)
             k += 1
-    return out
 
 
 def _utf8_copy(src: Path, enc: str, work: Path) -> Path:
@@ -145,67 +179,101 @@ def _utf8_copy(src: Path, enc: str, work: Path) -> Path:
 
 
 def run(src: Path, d: Detected, file_id: str, out: Path, progress: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
-    """Normalises src into out (a Parquet file). Returns the data-quality report. Raises nothing for bad rows: they
-    are counted with their reason."""
+    """Normalises src into the folder out (one Parquet file per part). Returns the data-quality report, with
+    "parquet" set to the glob of the parts. Bad rows raise nothing: they are counted with their reason."""
     lay = d.layout
     assert lay is not None
     t0 = time.time()
-    out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
     work = Path(tempfile.mkdtemp(prefix="anik-ingest-", dir=str(out.parent)))
-    con = duckdb.connect(str(work / "work.duckdb"))
+    con = duckdb.connect()
     try:
         con.execute(f"SET temp_directory='{work}'")
         con.execute("SET preserve_insertion_order=true")
         con.execute(f"SET memory_limit='{os.environ.get('ANIK_INGEST_MEMORY', '4GB')}'")
         con.execute(MACROS)
-        sel, ix = select_sql(lay, d.header)
+        sel, ix, used = select_sql(lay, d.header)
+        inner = ", ".join(f"f[{k + 1}] AS r{k}" for k in used) or "NULL AS r_none"
+        outer = ", ".join(f"CLEAN(r{k}) AS c{k}" for k in used) or "NULL AS c_none"
+        fmts: tuple[str, ...] | None = None
+        timings: dict[str, float] = {}
+
+        def x(label: str, sql: str) -> None:
+            t = time.time()
+            con.execute(sql)
+            timings[label] = round(timings.get(label, 0.0) + time.time() - t, 2)
         width = len(d.header)
-        hdr_norm = norm(",".join(d.header))
+        hdr_norm = norm(",".join(d.header)).replace("'", "''")
+        first_raw = next((h for h in d.header if h.strip()), "").replace("'", "''")[:30]
+        # a plain line whose target and date cells are filled is data: the footer and padding checks are skipped for it
+        key_cells: list[int] = [v for k in ("target", "calling", "nat_ip", "public_ip", "src_ip") if (v := ix.get(k)) is not None][:1] + [v for k in ("start", "date") if (v := ix.get(k)) is not None][:1]
+        fast = (f"WHEN len(f) >= greatest(3, {width} * 0.5) AND " + " AND ".join(f"coalesce(f[{k + 1}], '') <> ''" for k in key_cells) + " THEN 'data'") if len(key_cells) == 2 else ""
         src_utf8 = src if d.encoding in ("utf-8", "utf-8-sig") else _utf8_copy(src, d.encoding, work)
-        parts = _parts(src_utf8, work)
-        offset = 0
-        for i, (p, _k) in enumerate(parts):
-            raw = f"read_csv('{p}', columns={{'line': 'VARCHAR'}}, delim=e'\\x01', quote='', escape='', header=false, auto_detect=false, ignore_errors=false)"
-            con.execute(f"CREATE OR REPLACE TABLE raw AS SELECT row_number() OVER () + {offset} AS line_no, line FROM {raw}")
+        n_parts = max(1, -(-src_utf8.stat().st_size // PART_BYTES))
+        offset = data_lines = unreadable = no_party = rows = 0
+        skipped: dict[str, int] = {}
+        bad: str | None = None
+        for i, p in enumerate(_parts(src_utf8, work)):
+            raw = f"read_csv('{p}', columns={{'line': 'VARCHAR'}}, delim=e'\\x01', quote='', escape='', header=false, auto_detect=false)"
+            x("read", f"CREATE OR REPLACE TEMP TABLE raw AS SELECT row_number() OVER () + {offset} AS line_no, line FROM {raw}")
             n_lines = con.execute("SELECT count(*) FROM raw").fetchone()[0]  # type: ignore[index]
-            con.execute(f"""CREATE OR REPLACE TABLE cls AS SELECT line_no, line, f, CASE
-                WHEN line IS NULL OR trim(line) = '' THEN 'blank line'
-                WHEN regexp_full_match(trim(line), '[-=_*,. ]+') THEN 'separator line'
-                WHEN regexp_full_match(line, '[\\s",]*') THEN 'empty row'
-                WHEN regexp_replace(lower(line), '[^a-z0-9]+', ' ', 'g') = ' ' || '{hdr_norm.replace("'", "''")}' || ' '
-                  OR trim(regexp_replace(lower(line), '[^a-z0-9]+', ' ', 'g')) = '{hdr_norm.replace("'", "''")}' THEN 'repeated header'
-                WHEN len(f) < greatest(3, {width} * 0.5) OR len(list_filter(f, x -> trim(x) NOT IN ('', '""', '=""'))) < greatest(2, {width} * 0.25) THEN 'text line (banner or footer)'
-                ELSE 'data' END AS cls
-                FROM (SELECT line_no, line, {SPLIT} AS f FROM raw WHERE line_no > {d.header_line})""")
-            con.execute(f"CREATE {'OR REPLACE TABLE norm' if i == 0 else 'TABLE IF NOT EXISTS norm'} AS SELECT * FROM (SELECT '{file_id}' AS file_id, line_no, {sel}, line AS raw, regexp_matches(line, '[0-9]\\.[0-9]+E\\+[0-9]+') AS damaged FROM cls WHERE cls = 'data') LIMIT 0")
-            con.execute(f"INSERT INTO norm SELECT '{file_id}' AS file_id, line_no, {sel}, line AS raw, regexp_matches(line, '[0-9]\\.[0-9]+E\\+[0-9]+') AS damaged FROM cls WHERE cls = 'data'")
-            con.execute(f"CREATE {'OR REPLACE TABLE skipped' if i == 0 else 'TABLE IF NOT EXISTS skipped'} AS SELECT cls, count(*) n FROM cls WHERE cls != 'data' GROUP BY cls LIMIT 0")
-            con.execute("INSERT INTO skipped SELECT cls, count(*) n FROM cls WHERE cls != 'data' GROUP BY cls")
+            for quoted in (False, True):
+                # Most lines have no double quote: apostrophes go from the whole line, cells split on commas and get a
+                # cheap clean. Lines with double quotes take the full CSV unquoting, cell by cell.
+                split = SPLIT_QUOTED if quoted else SPLIT_PLAIN
+                cleaner = "cv_" if quoted else "cvf"
+                stmt = f"""SELECT line_no, line, cls, {outer.replace('CLEAN', cleaner)} FROM (SELECT line_no, line, CASE
+                    WHEN line IS NULL OR line = '' THEN 'blank line'
+                    WHEN contains(line, '{first_raw}') AND trim(regexp_replace(lower(line), '[^a-z0-9]+', ' ', 'g')) = '{hdr_norm}' THEN 'repeated header'
+                    {'' if quoted else fast}
+                    WHEN trim(line) = '' THEN 'blank line'
+                    WHEN regexp_full_match(trim(line), '[-=_*,. ]+') THEN 'separator line'
+                    WHEN regexp_full_match(line, '[\\s",]*') THEN 'empty row'
+                    WHEN len(f) < greatest(3, {width} * 0.5) OR len(f) - len(list_filter(f, x -> trim(x) IN ('', '""', '=""'))) < greatest(2, {width} * 0.25) THEN 'text line (banner or footer)'
+                    ELSE 'data' END AS cls, {inner}
+                    FROM (SELECT line_no, line, {split} AS f FROM raw WHERE line_no > {d.header_line} AND {'' if quoted else 'NOT '}contains(coalesce(line, ''), '"')))"""
+                x("split+clean", f"CREATE OR REPLACE TEMP TABLE c1 AS {stmt}" if not quoted else f"INSERT INTO c1 {stmt}")
+            con.execute("DROP TABLE raw")
+            for k, c in con.execute("SELECT cls, count(*) FROM c1 WHERE cls != 'data' GROUP BY 1").fetchall():
+                skipped[k] = skipped.get(k, 0) + int(c)
+            if fmts is None:
+                fmts = best_formats(con, lay, d.header, "(SELECT * FROM c1 WHERE cls = 'data')")
+                sel, _, _ = select_sql(lay, d.header, fmts)
+            x("normalise", f"CREATE OR REPLACE TEMP TABLE n AS SELECT '{file_id}' AS file_id, line_no, {sel}, line AS raw, contains(line, 'E+') AND regexp_matches(line, '[0-9]\\.[0-9]+E\\+[0-9]+') AS damaged FROM c1 WHERE cls = 'data' ORDER BY line_no")
+            con.execute("DROP TABLE c1")
+            dl, un, npy = con.execute("SELECT count(*), count(*) FILTER (WHERE start IS NULL), count(*) FILTER (WHERE start IS NOT NULL AND target IS NULL AND other IS NULL AND public_ip IS NULL) FROM n").fetchone()  # type: ignore[misc]
+            data_lines, unreadable, no_party = data_lines + dl, unreadable + un, no_party + npy
+            if un and bad is None:
+                bad = con.execute("SELECT raw FROM n WHERE start IS NULL LIMIT 1").fetchone()[0]  # type: ignore[index]
+            good = dl - un - npy
+            if good:
+                x("write", f"COPY (SELECT * FROM n WHERE start IS NOT NULL AND NOT (target IS NULL AND other IS NULL AND public_ip IS NULL)) TO '{out / f'part-{i:04d}.parquet'}' (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 262144)")
+            rows += good
+            con.execute("DROP TABLE n")
             offset += n_lines
             if progress:
-                rows = con.execute("SELECT count(*) FROM norm").fetchone()[0]  # type: ignore[index]
-                progress({"stage": "reading", "rows": rows, "part": i + 1, "parts": len(parts), "lines": offset})
-        return _finish(con, d, lay, ix, out, offset, t0)
+                progress({"stage": "reading", "rows": rows, "part": i + 1, "parts": n_parts, "lines": offset})
+        if unreadable:
+            skipped["date or time not readable"] = unreadable
+        if no_party:
+            skipped["no number or IP in the row"] = no_party
+        q = _finish(con, d, lay, ix, out, offset, t0, data_lines, rows, skipped, bad)
+        q["timings"] = timings
+        return q
     finally:
         con.close()
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _finish(con: duckdb.DuckDBPyConnection, d: Detected, lay: Layout, ix: dict[str, int | None], out: Path, lines: int, t0: float) -> dict[str, Any]:
+def _finish(con: duckdb.DuckDBPyConnection, d: Detected, lay: Layout, ix: dict[str, int | None], folder: Path, lines: int, t0: float,
+            data_lines: int, rows: int, skipped: dict[str, int], bad: str | None) -> dict[str, Any]:
     def q(sql: str) -> list[Any]:
         return con.execute(sql).fetchall()
 
-    data_lines = q("SELECT count(*) FROM norm")[0][0]
-    unreadable = q("SELECT count(*) FROM norm WHERE start IS NULL")[0][0]
-    no_party = q("SELECT count(*) FROM norm WHERE start IS NOT NULL AND target IS NULL AND other IS NULL AND public_ip IS NULL")[0][0]
-    bad_date = q("SELECT raw FROM norm WHERE start IS NULL LIMIT 1")
-    con.execute(f"COPY (SELECT * FROM norm WHERE start IS NOT NULL AND NOT (target IS NULL AND other IS NULL AND public_ip IS NULL) ORDER BY line_no) TO '{out}' (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 262144)")
-    rows = data_lines - unreadable - no_party
-    skipped = {r[0]: int(r[1]) for r in q("SELECT cls, sum(n) FROM skipped GROUP BY cls")}
-    if unreadable:
-        skipped["date or time not readable"] = unreadable
-    if no_party:
-        skipped["no number or IP in the row"] = no_party
+    out = str(folder / "*.parquet")
+    bad_date = [(bad,)] if bad else []
     src = {"start": ("start", "date"), "end": ("end", "end_date", "duration"), "public_ip": ("nat_ip", "public_ip", "src_ip"), "public_port": ("nat_port", "public_port", "src_port"),
            "private_ip": ("src_ip", "private_ip"), "private_port": ("src_port", "private_port"), "target": ("target", "calling"), "other": ("other", "called")}
     fields = [f for f in (CDR_FIELDS if lay.family != IPDR else IPDR_FIELDS) if any(ix.get(k) is not None for k in src.get(f, (f,)))]
@@ -221,7 +289,7 @@ def _finish(con: duckdb.DuckDBPyConnection, d: Detected, lay: Layout, ix: dict[s
     if d.period and rows:
         from .layouts import DMY
         fmts = ", ".join("'" + f + "'" for f in (*DMY, "%d-%b-%Y", "%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d"))
-        p = q(f"SELECT try_strptime('{d.period[0]}', [{fmts}]), try_strptime('{d.period[1]}', [{fmts}])")[0]
+        p = con.execute(f"SELECT try_strptime(?, [{fmts}]), try_strptime(?, [{fmts}])", [d.period[0], d.period[1]]).fetchall()[0]  # banner text is data: bound, not pasted
         if p[0] and p[1]:
             hi = p[1] if p[1].hour or p[1].minute or p[1].second else p[1].replace(hour=23, minute=59, second=59)
             first = "coalesce(\"end\", start)" if lay.family == IPDR else "start"  # a session may start before the window and run into it
@@ -244,7 +312,7 @@ def _finish(con: duckdb.DuckDBPyConnection, d: Detected, lay: Layout, ix: dict[s
         "status": status, "reason": reason, "lines": lines, "data_lines": data_lines, "rows": rows, "skipped": skipped, "missing": missing,
         "duplicates": int(dups), "damaged": int(damaged), "outside_period": outside, "declared_total": d.declared_total,
         "period": list(d.period) if d.period else None, "first": rng[0].isoformat() if rng[0] else None, "last": rng[1].isoformat() if rng[1] else None,
-        "coverage": round(coverage, 4), "seconds": round(time.time() - t0, 2),
+        "coverage": round(coverage, 4), "seconds": round(time.time() - t0, 2), "parquet": out if rows else None,
     }
 
 

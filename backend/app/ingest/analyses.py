@@ -51,6 +51,17 @@ def count(s: Scope) -> int:
         con.close()
 
 
+def _detail(con: Any, q: str, a: list[Any], key: str, keys: list[Any]) -> dict[Any, tuple[Any, ...]]:
+    """First and last time with their citations, for the shown keys only (a second, filtered pass: the heavy
+    arg_min/arg_max never runs on the whole case)."""
+    if not keys:
+        return {}
+    marks = ", ".join("?" for _ in keys)
+    rows = con.execute(f"""SELECT {key}, min(start), max(start), arg_min(file_id, start), arg_min(line_no, start), arg_max(file_id, start), arg_max(line_no, start)
+          FROM {q} AND {key} IN ({marks}) GROUP BY 1""", [*a, *keys]).fetchall()
+    return {r[0]: r[1:] for r in rows}
+
+
 def contacts(s: Scope, subject: str | None = None, limit: int = 50) -> dict[str, Any]:
     con = connect()
     try:
@@ -62,11 +73,15 @@ def contacts(s: Scope, subject: str | None = None, limit: int = 50) -> dict[str,
         n = con.execute(f"SELECT count(*) FROM {q}", a).fetchone()[0]  # type: ignore[index]
         rows = con.execute(f"""SELECT other, count(*) events, count(*) FILTER (WHERE service IN ('VOICE','VIDEO')) calls, count(*) FILTER (WHERE service = 'SMS') sms,
               coalesce(sum(duration) FILTER (WHERE service IN ('VOICE','VIDEO')), 0) secs, count(*) FILTER (WHERE direction = 'IN') inn, count(*) FILTER (WHERE direction = 'OUT') outn,
-              min(start) t_first, max(start) t_last, count(*) FILTER (WHERE hour(start) >= {s.night_start} OR hour(start) < {s.night_end}) night,
-              arg_min(file_id, start) f1, arg_min(line_no, start) l1, arg_max(file_id, start) f2, arg_max(line_no, start) l2, count(DISTINCT target) subjects
-              FROM {q} GROUP BY other ORDER BY events DESC, secs DESC LIMIT {int(limit)}""", a).fetchall()
-        out = [{"number": r[0], "events": r[1], "calls": r[2], "sms": r[3], "seconds": int(r[4]), "in": r[5], "out": r[6], "first": _j(r[7]), "last": _j(r[8]),
-                "night": r[9], "cite_first": _cite(r[10], r[11]), "cite_last": _cite(r[12], r[13]), "subjects": r[14]} for r in rows]
+              count(*) FILTER (WHERE hour(start) >= {s.night_start} OR hour(start) < {s.night_end}) night
+              FROM {q} GROUP BY other ORDER BY events DESC, secs DESC, other LIMIT {int(limit)}""", a).fetchall()
+        det = _detail(con, q, a, "other", [r[0] for r in rows])
+        subs = dict(con.execute(f"SELECT other, count(DISTINCT target) FROM {q} AND other IN ({', '.join('?' for _ in rows) or 'NULL'}) GROUP BY 1", [*a, *[r[0] for r in rows]]).fetchall()) if rows else {}
+        out = []
+        for r in rows:
+            d = det.get(r[0], (None,) * 6)
+            out.append({"number": r[0], "events": r[1], "calls": r[2], "sms": r[3], "seconds": int(r[4]), "in": r[5], "out": r[6], "night": r[7], "first": _j(d[0]), "last": _j(d[1]),
+                        "cite_first": _cite(d[2], d[3]), "cite_last": _cite(d[4], d[5]), "subjects": subs.get(r[0], 0)})
         top = out[0] if out else None
         return _out(s, n, ("an.contacts", {"top": top["number"], "events": top["events"]} if top else {}), contacts=out)
     finally:
@@ -82,12 +97,15 @@ def common(s: Scope, subjects: list[str] | None = None, limit: int = 100) -> dic
         marks = ", ".join("?" for _ in subs)
         q, a = _base(s, f"target IN ({marks}) AND other IS NOT NULL AND other NOT IN ({marks})")
         a = [*a, *subs, *subs]
-        rows = con.execute(f"""SELECT other, count(DISTINCT target) k, list(DISTINCT target ORDER BY target) who, count(*) events, min(start), max(start),
-              arg_min(file_id, start), arg_min(line_no, start) FROM {q} GROUP BY other HAVING count(DISTINCT target) >= 2 ORDER BY k DESC, events DESC LIMIT {int(limit)}""", a).fetchall()
-        per = {}
+        # one pass: events per (number, subject); the rest is arithmetic on that small table
+        con.execute(f"CREATE TEMP TABLE pair AS SELECT other, target, count(*) n FROM {q} GROUP BY 1, 2", a)
+        rows = con.execute(f"""SELECT other, count(*) k, list(target ORDER BY target) who, sum(n) events, map(list(target), list(n)) per FROM pair
+              GROUP BY other HAVING count(*) >= 2 ORDER BY k DESC, events DESC, other LIMIT {int(limit)}""").fetchall()
+        det = _detail(con, q, a, "other", [r[0] for r in rows])
+        out = []
         for r in rows:
-            per[r[0]] = {x[0]: x[1] for x in con.execute(f"SELECT target, count(*) FROM {q} AND other = ? GROUP BY 1", [*a, r[0]]).fetchall()}
-        out = [{"number": r[0], "subjects": r[1], "who": list(r[2]), "events": r[3], "per_subject": per[r[0]], "first": _j(r[4]), "last": _j(r[5]), "cite": _cite(r[6], r[7])} for r in rows]
+            d = det.get(r[0], (None,) * 6)
+            out.append({"number": r[0], "subjects": r[1], "who": list(r[2]), "events": int(r[3]), "per_subject": dict(r[4]), "first": _j(d[0]), "last": _j(d[1]), "cite": _cite(d[2], d[3])})
         return _out(s, sum(x["events"] for x in out), ("an.common", {"n": len(out), "subjects": len(subs)}), numbers=out, subjects=subs)
     finally:
         con.close()
@@ -98,14 +116,18 @@ def network(s: Scope, subjects: list[str] | None = None, limit: int = 150) -> di
     con = connect()
     try:
         q, a = _base(s, "other IS NOT NULL AND target IS NOT NULL AND service != 'DATA'")
-        edges = con.execute(f"""SELECT target, other, count(*) w, coalesce(sum(duration), 0) sec, arg_min(file_id, start), arg_min(line_no, start)
-              FROM {q} GROUP BY 1, 2 ORDER BY w DESC LIMIT {int(limit)}""", a).fetchall()
+        edges = con.execute(f"SELECT target, other, count(*) w, coalesce(sum(duration), 0) sec FROM {q} GROUP BY 1, 2 ORDER BY w DESC, 1, 2 LIMIT {int(limit)}", a).fetchall()
+        cites = {}
+        if edges:
+            pairs = [f"{e[0]}|{e[1]}" for e in edges]
+            cites = {r[0]: r[1:] for r in con.execute(f"""SELECT target || '|' || other k, arg_min(file_id, start), arg_min(line_no, start) FROM {q}
+                     AND target || '|' || other IN ({', '.join('?' for _ in pairs)}) GROUP BY 1""", [*a, *pairs]).fetchall()}
         nodes: dict[str, dict[str, Any]] = {}
         for e in edges:
             for v in e[:2]:
                 nodes.setdefault(v, {"id": v, "subject": v in subs, "degree": 0})["degree"] += 1
         return _out(s, sum(e[2] for e in edges), ("an.network", {"nodes": len(nodes), "edges": len(edges)}), nodes=list(nodes.values()),
-                    edges=[{"from": e[0], "to": e[1], "events": e[2], "seconds": int(e[3]), "cite": _cite(e[4], e[5])} for e in edges])
+                    edges=[{"from": e[0], "to": e[1], "events": e[2], "seconds": int(e[3]), "cite": _cite(*cites.get(f"{e[0]}|{e[1]}", (None, None)))} for e in edges])
     finally:
         con.close()
 
@@ -143,22 +165,29 @@ def ratio(s: Scope) -> dict[str, Any]:
         con.close()
 
 
-def devices(s: Scope) -> dict[str, Any]:
+def devices(s: Scope, limit: int = 200) -> dict[str, Any]:
     """Handset and SIM changes: a number seen with more than one IMEI, and an IMEI seen with more than one number."""
     con = connect()
     try:
         q, a = _base(s, "imei IS NOT NULL AND target IS NOT NULL AND length(imei) >= 14")
-        per_num = con.execute(f"""SELECT target, left(imei, 14) im, count(*) n, min(start), max(start), arg_min(file_id, start), arg_min(line_no, start), arg_max(file_id, start), arg_max(line_no, start)
-              FROM {q} GROUP BY 1, 2 ORDER BY 1, 4""", a).fetchall()
+        con.execute(f"CREATE TEMP TABLE dv AS SELECT target, left(imei, 14) im, count(*) n, min(start) t1, max(start) t2 FROM {q} GROUP BY 1, 2", a)
+        total = con.execute("SELECT coalesce(sum(n), 0) FROM dv").fetchone()[0]  # type: ignore[index]
+        con.execute(f"""CREATE TEMP TABLE want AS SELECT * FROM dv WHERE target IN (SELECT target FROM dv GROUP BY 1 HAVING count(*) > 1 ORDER BY count(*) DESC, 1 LIMIT {int(limit)})
+                        OR im IN (SELECT im FROM dv GROUP BY 1 HAVING count(*) > 1 ORDER BY count(*) DESC, 1 LIMIT {int(limit)})""")
+        n_hand = con.execute("SELECT count(*) FROM (SELECT target FROM dv GROUP BY 1 HAVING count(*) > 1)").fetchone()[0]  # type: ignore[index]
+        n_sim = con.execute("SELECT count(*) FROM (SELECT im FROM dv GROUP BY 1 HAVING count(*) > 1)").fetchone()[0]  # type: ignore[index]
+        rows = con.execute(f"""SELECT w.target, w.im, w.n, w.t1, w.t2, arg_min(r.file_id, r.start), arg_min(r.line_no, r.start), arg_max(r.file_id, r.start), arg_max(r.line_no, r.start)
+              FROM (SELECT target, imei, start, file_id, line_no FROM {q}) r JOIN want w ON r.target = w.target AND left(r.imei, 14) = w.im
+              GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 4""", a).fetchall()
         by_num: dict[str, list[dict[str, Any]]] = {}
         by_imei: dict[str, list[dict[str, Any]]] = {}
-        for r in per_num:
+        for r in rows:
             e = {"number": r[0], "imei": r[1], "events": r[2], "first": _j(r[3]), "last": _j(r[4]), "cite_first": _cite(r[5], r[6]), "cite_last": _cite(r[7], r[8])}
             by_num.setdefault(r[0], []).append(e)
             by_imei.setdefault(r[1], []).append(e)
-        handset = [{"number": k, "imeis": v} for k, v in by_num.items() if len(v) > 1]
-        sim = [{"imei": k, "numbers": v} for k, v in by_imei.items() if len(v) > 1]
-        return _out(s, sum(r[2] for r in per_num), ("an.devices", {"handset": len(handset), "sim": len(sim)}), handset_changes=handset, sim_changes=sim)
+        handset = sorted(({"number": k, "imeis": v[:20], "count": len(v)} for k, v in by_num.items() if len(v) > 1), key=lambda x: (-int(str(x["count"])), str(x["number"])))[:limit]
+        sim = sorted(({"imei": k, "numbers": v[:20], "count": len(v)} for k, v in by_imei.items() if len(v) > 1), key=lambda x: (-int(str(x["count"])), str(x["imei"])))[:limit]
+        return _out(s, int(total), ("an.devices", {"handset": int(n_hand), "sim": int(n_sim)}), handset_changes=handset, sim_changes=sim, handset_total=int(n_hand), sim_total=int(n_sim))
     finally:
         con.close()
 
@@ -350,8 +379,14 @@ def home(s: Scope) -> dict[str, Any]:
     """The analysis home: one sentence per question, on the same Files and Subjects selection."""
     out: dict[str, Any] = {}
     for k, fn in (("contacts", contacts), ("common", common), ("locations", locations), ("devices", devices), ("night", night), ("cgnat", cgnat)):
+        if k == "locations" and not s.subject:
+            out[k] = {"headline": {"key": "an.locations.pick", "values": {}}, "rows": None}  # a map of everyone's towers answers no question
+            continue
         try:
-            r = fn(Scope(**{**s.__dict__, "picked": s.picked}))
+            if k == "locations":
+                r = locations(Scope(**{**s.__dict__, "subject": None, "picked": s.picked}), subject=s.subject)
+            else:
+                r = fn(Scope(**{**s.__dict__, "picked": s.picked}))
             out[k] = {"headline": r["headline"], "rows": r["rows"]}
         except Exception as e:  # noqa: BLE001  one card failing does not hide the others
             out[k] = {"error": str(e)[:200]}

@@ -29,3 +29,6 @@ web/.bundle-check/
 
 # Organisers sample: looks like real personal data, never commit
 data/cdr_ipdr_td_sample_data*/
+
+# Benchmark files (synthetic, several GB)
+backend/data/bench/

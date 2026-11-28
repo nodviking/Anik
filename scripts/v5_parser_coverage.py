@@ -37,7 +37,7 @@ def main() -> int:
             if det.layout is None:
                 row.update(status="needs mapping" if det.header else "failed", reason="sent to column mapping" if det.header else "no header row found")
             else:
-                q = engine.run(p, det, f"F{k}", tmp / f"{k}.parquet")
+                q = engine.run(p, det, f"F{k}", tmp / f"{k}")
                 row.update({x: q[x] for x in ("status", "reason", "data_lines", "rows", "skipped", "missing", "coverage", "declared_total", "duplicates", "damaged", "outside_period", "first", "last")})
         except Exception as e:  # noqa: BLE001  a crash is a result here
             row.update(status="crash", reason=f"{type(e).__name__}: {str(e)[:160]}")

@@ -2,7 +2,8 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-28 20:36 (this commit) feat(unit): v5 cases, chunked resumable upload to 5 GB, records in both views, analyses, compare and IPDR lookup
+- 2026-11-28 21:33 (this commit) perf(import): 1 GB in 13 s and 5 GB in 75 s; analyses on 50 M rows under 4 s; benchmark scripts
+- 2026-11-28 20:36 5052e98 feat(unit): v5 cases, chunked resumable upload to 5 GB, records in both views, analyses, compare and IPDR lookup
 - 2026-11-28 20:36 e3fb6b3 feat(import): layout registry and DuckDB engine; every layout of the organisers' index reads, never a silent zero
 - 2026-11-28 17:30 (this commit) docs(security): VAPT retest; F1 to F5 fixed, F6 and F10 open, new F11; risk Low
 - 2026-11-28 17:05 dd7cf7e feat(evidence): Add evidence runs the same automation as the intake folder
