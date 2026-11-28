@@ -144,3 +144,6 @@ export function fmtWhen(ts: number | undefined | null, time = true): string {
   const day = `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
   return time ? `${day}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}` : day;
 }
+
+/** A Unix time in seconds from the unit server as the page's IST wall-clock value. */
+export const fromUnix = (s: number) => s * 1000 + 5.5 * 3600 * 1000;

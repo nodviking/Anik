@@ -7,8 +7,6 @@ import { onRoutesChange, routeOk, routesKnown } from './routeAccess';
 import { AccountShell, AdminShell, CaseShell, GlobalShell, SystemLayout, helpFor } from './shells/Shells';
 import { applyPrefs, bumpSession, useSession } from './shells/session';
 import { ToastProvider, Skeleton, NoAccess, useToast } from './components/ui';
-import { EvidenceProvider } from './components/evidence';
-import { AnalyseFrame } from './components/AnalyseFrame';
 import { onShell } from './lib/desktop';
 import { runTour, tourOf } from './lib/tour';
 import { auth, ready, seeded, system } from './lib/api';
@@ -28,8 +26,6 @@ function SlowSkeleton() {
   useEffect(() => { const t = setTimeout(() => setShow(true), 400); return () => clearTimeout(t); }, []);
   return show ? <Skeleton /> : null;
 }
-const DevComponents = lazy(() => import('./dev/Components'));
-const DevPerf = lazy(() => import('./dev/Perf'));
 
 function Guard({ r, children }: { r: RouteDef; children: ReactNode }) {
   const s = useSession();
@@ -138,7 +134,7 @@ const TrainingBanner = __ANIK_TRAINING__ ? lazy(() => import('./training/Trainin
 function Root() {
   const loc = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
-  return <ToastProvider><EvidenceProvider>{TrainingBanner && <Suspense fallback={null}><TrainingBanner /></Suspense>}<Shortcuts /><IdleLock /><ShellNotices /><TestTour /><Prefs /><Suspense fallback={<div style={{ padding: 32 }}><SlowSkeleton /></div>}><Outlet /></Suspense></EvidenceProvider></ToastProvider>;
+  return <ToastProvider>{TrainingBanner && <Suspense fallback={null}><TrainingBanner /></Suspense>}<Shortcuts /><IdleLock /><ShellNotices /><TestTour /><Prefs /><Suspense fallback={<div style={{ padding: 32 }}><SlowSkeleton /></div>}><Outlet /></Suspense></ToastProvider>;
 }
 
 function wrap(r: RouteDef) {
@@ -147,7 +143,7 @@ function wrap(r: RouteDef) {
   const L: Record<string, (c: ReactNode) => ReactNode> = {
     access: (c) => c, print: (c) => c, system: (c) => <SystemLayout>{c}</SystemLayout>,
     global: (c) => <GlobalShell>{c}</GlobalShell>, account: (c) => <AccountShell>{c}</AccountShell>, admin: (c) => <AdminShell>{c}</AdminShell>,
-    case: (c) => (/\/analysis($|\/)|\/network/.test(r.path) && !/location|towers/.test(r.path) ? <AnalyseFrame>{c}</AnalyseFrame> : c),
+    case: (c) => c,
   };
   return <Guard r={r}>{L[r.layout](inner)}</Guard>;
 }
@@ -166,8 +162,6 @@ export default function App() {
         { path: '/', element: <Navigate to="/dashboard" replace /> },
         ...other.map((r) => ({ path: r.path, element: wrap(r) })),
         { path: '/cases/:caseId', element: <CaseGate />, children: caseRoutes.map((r) => ({ path: r.path, element: wrap(r) })) },
-        { path: '/dev/perf', element: <Suspense fallback={<Skeleton />}><GlobalShell><DevPerf /></GlobalShell></Suspense> },
-        { path: '/dev/components', element: <Suspense fallback={<Skeleton />}><GlobalShell><DevComponents /></GlobalShell></Suspense> },
         { path: '*', element: wrap(ROUTES.find((r) => r.id === 'Q2')!) },
       ],
     }]);

@@ -68,7 +68,7 @@ export interface CallRecord {
   record_id: string; case_id: string; dataset_version: number; file_id: string; row_no: number; row_text: string; subject: string;
   a_party: string; b_party: string; call_type: CallType; start_ts: number; duration_s: number; cell_first: string; cell_last: string;
   imei: string; imsi: string; roaming_circle?: string; flags: Flag[]; decisions: Decision[]; source_zone: string; raw_date?: string;
-  /** Operator export detail (PS03 formats). line_no is the physical line in the file; row_no counts data rows from 1. */
+  /** Operator export detail. line_no is the physical line in the file; row_no counts data rows from 1. */
   operator?: string; req?: 'number' | 'imei' | 'cell'; dir?: 'IN' | 'OUT' | 'FWD'; service?: 'VOICE' | 'VIDEO' | 'SMS'; subtype?: string; party_kind?: 'number' | 'sender_id' | 'short_code' | 'other';
   imei14?: string; line_no?: number; bts?: string; lrn?: string; called_operator?: string; event_key?: string; bystander?: boolean; ip?: string; port?: string; damaged_reason?: string; same_as?: string;
 }
@@ -111,8 +111,6 @@ export interface Answer {
   datasetVersion: number; model: string; choices?: string[]; context: string[]; feedback?: { by: string; at: number; text: string }; supervisor?: boolean;
   helpRoute?: { label: string; href: string }; followUps?: string[]; openAs?: string;
   /** Fixed answer structure (v3 section 6.7), generated from the tool call plan, never by the model. */
-  /** A chart built from the tool output (src/viz/fromTool.ts), never from the model. */
-  chart?: import('../viz/fromTool').ChartSpec;
   keyFindings?: { text: string; cites: Citation[] }[]; why?: { datasets: string[]; filters: string[]; fit: string; excluded: string[] }; limits?: string; runMs?: number; scanned?: number; fallback?: boolean;
   /** Who chose the tool: the local model, the safety guard, the in-page parser (fallback) or the officer (a chip or choice). */
   chosenBy?: 'model' | 'guard' | 'parser' | 'officer'; routeMs?: number;

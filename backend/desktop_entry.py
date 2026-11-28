@@ -13,9 +13,7 @@ from pathlib import Path
 
 def main() -> None:
     here = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-    os.environ.setdefault("ANIK_PS03_DIR", str(here / "data" / "ps03"))
-    os.environ.setdefault("ANIK_FIXTURE_DIR", str(here / "data" / "fixture"))
-    os.environ.setdefault("ANIK_EVAL_FILE", str(here / "data" / "ai_eval" / "latest.json"))
+    os.environ.setdefault("ANIK_SEED_DIR", str(here / "seed"))  # the synthetic demo case generator
     port = int(os.environ.get("ANIK_PORT", "8000"))
     import uvicorn
 

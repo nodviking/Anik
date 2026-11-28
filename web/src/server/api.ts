@@ -3,7 +3,6 @@ import { db, DEFAULT_THRESHOLDS, getCase, nextId, officerName, resetDb, touchDat
 import { audit, describe } from './audit';
 import { ApiError, caseAccess, ctx, hasRole, memberOf, requireEdit, saveStored, stored } from './session';
 import { addRecent, notify, now, rt } from './core';
-import * as A from './analytics';
 import type { Authority, Case, CaseRole, Note, Officer, Preferences, Role, Task, WidgetSlot } from './types';
 
 export const homeDefault = (sv: boolean): WidgetSlot[] => [{ id: 'cases', size: 'W' }, { id: 'alerts', size: 'M' }, { id: 'continue', size: 'M' }, { id: 'security', size: 'M' }, { id: 'ai', size: 'M' }, ...(sv ? [{ id: 'pulse', size: 'M' } as WidgetSlot] : [])];
@@ -245,55 +244,6 @@ export const inbox = {
   markAll: (ids: string[]) => rt(() => { const c = ctx(); db.notifications.filter((n) => ids.includes(n.id) && n.to === c.officer.id).forEach((n) => (n.read = true)); audit({ officer: c.officer.id, route: 'B2', event: 'notify.read', detail: `${ids.length} marked read` }); }),
 };
 
-// ---------- Tasks ----------
-export const tasks = {
-  mine: (due: string, done: boolean) => rt(() => {
-    const c = ctx();
-    const t = now();
-    let list = db.tasks.filter((x) => x.assignee === c.officer.id && !!x.done === done);
-    if (due === 'overdue') list = list.filter((x) => x.due < t);
-    if (due === 'today') list = list.filter((x) => fmtDate(x.due) === fmtDate(t));
-    if (due === 'this-week') list = list.filter((x) => x.due < t + 7 * 86400000);
-    list.sort((a, b) => a.due - b.due);
-    const overdue = db.tasks.filter((x) => x.assignee === c.officer.id && !x.done && x.due < t).length;
-    return { list, overdue, cases: db.cases.filter((k) => memberOf(k, c.officer.id) && k.status !== 'Closed') };
-  }),
-  forCase: (caseId: string) => rt(() => { const c = ctx(); caseAccess(c, caseId); return db.tasks.filter((x) => x.caseId === caseId); }),
-  create: (t: Omit<Task, 'id' | 'createdBy' | 'createdAt' | 'source'> & { source?: string }, route = 'B3') => rt(() => {
-    const c = ctx();
-    const k = getCase(t.caseId);
-    if (!k) throw new ApiError(400, 'Choose a case.');
-    requireEdit(c, t.caseId);
-    if (!memberOf(k, t.assignee)) throw new ApiError(400, 'A task can only be assigned to a member of the case.');
-    const task: Task = { ...t, id: nextId('T', 3), createdBy: c.officer.id, createdAt: now(), source: t.source || (hasRole(c, 'SV') ? 'Supervisor' : 'Self') };
-    db.tasks.push(task);
-    if (t.assignee !== c.officer.id) notify({ to: t.assignee, category: 'Task', caseId: t.caseId, text: `Task: ${t.title}, due ${fmtDate(t.due)}.`, href: `/cases/${t.caseId}/tasks`, action: 'Open tasks', detail: `Assigned by ${c.officer.name}.` });
-    audit({ officer: c.officer.id, caseId: t.caseId, route, event: 'task.created', object: task.id, detail: t.title });
-    return task;
-  }),
-  complete: (id: string, outcome: string, route = 'B3') => rt(() => {
-    const c = ctx();
-    const t = db.tasks.find((x) => x.id === id)!;
-    if (t.assignee !== c.officer.id && !hasRole(c, 'SV')) throw new ApiError(403, 'Only the assignee can complete this task.');
-    t.done = { at: now(), by: c.officer.id, outcome };
-    audit({ officer: c.officer.id, caseId: t.caseId, route, event: 'task.completed', object: id, detail: outcome });
-  }),
-  reassign: (id: string, to: string) => rt(() => {
-    const c = ctx();
-    const t = db.tasks.find((x) => x.id === id)!;
-    if (!memberOf(getCase(t.caseId)!, to)) throw new ApiError(400, 'A task can only be assigned to a member of the case.');
-    const from = t.assignee; t.assignee = to;
-    for (const o of [from, to]) notify({ to: o, category: 'Task', caseId: t.caseId, text: `Task reassigned: ${t.title}, due ${fmtDate(t.due)}.`, href: `/cases/${t.caseId}/tasks`, action: 'Open tasks', detail: `Now with ${officerName(to)}.` });
-    audit({ officer: c.officer.id, caseId: t.caseId, route: 'B3', event: 'task.reassigned', object: id, detail: `${from} to ${to}` });
-  }),
-  changeDue: (id: string, due: number) => rt(() => {
-    const c = ctx();
-    const t = db.tasks.find((x) => x.id === id)!;
-    t.due = due;
-    for (const o of new Set([t.assignee, t.createdBy])) if (o !== c.officer.id) notify({ to: o, category: 'Task', caseId: t.caseId, text: `Task: ${t.title}, due ${fmtDate(due)}.`, href: `/cases/${t.caseId}/tasks`, action: 'Open tasks', detail: `Due date changed by ${c.officer.name}.` });
-  }),
-};
-
 // ---------- Global search (B4) ----------
 export type SearchType = 'number' | 'imei' | 'ip' | 'case' | 'person' | 'tower';
 export function recogniseType(q: string): SearchType {
@@ -327,7 +277,7 @@ export const search = {
         const k = getCase(cid)!;
         if (!k.crossCase && !memberOf(k, c.officer.id)) continue;
         if (visible(k)) {
-          const subj = A.subjectsOf(cid).find((s) => digitsOnly(s.number).endsWith(d.slice(-10)));
+          const subj = db.subjects.find((s) => s.caseId === cid && digitsOnly(s.number).endsWith(d.slice(-10)));
           items.push({ title: `${k.id} ${k.title}`, sub: k.status, href: e ? `/cases/${cid}/numbers/${digitsOnly(e)}` : `/cases/${cid}`, why: subj ? `subject ${subj.letter} in this case` : `number appears ${n} times as B-party` });
         } else restricted++;
       }
@@ -468,33 +418,6 @@ export const cases = {
     return k;
   }),
   get: (caseId: string) => rt(() => { const c = ctx(); const a = caseAccess(c, caseId); return { ...a, lead: lead(a.c) }; }, 20),
-  overview: (caseId: string) => rt(() => {
-    const c = ctx();
-    const a = caseAccess(c, caseId);
-    const m = memberOf(a.c, c.officer.id); if (m) m.lastOpened = now();
-    audit({ officer: c.officer.id, caseId, route: 'C3', event: 'case.view' });
-    addRecent(c.officer.id, `${caseId} overview`, `/cases/${caseId}`, caseId);
-    const files = db.files.filter((f) => f.caseId === caseId);
-    const recs = A.caseRecords(caseId);
-    const counts = {
-      files: files.length, records: recs.length + A.caseSessions(caseId).length, subjects: A.subjectsOf(caseId).length,
-      findings: db.findings.filter((f) => f.caseId === caseId).length, unverified: db.findings.filter((f) => f.caseId === caseId && f.status === 'Unverified').length,
-      reports: db.reports.filter((r) => r.caseId === caseId).length,
-    };
-    const system: { id: string; text: string; href: string; source: string }[] = [];
-    const unm = files.filter((f) => f.status === 'Needs mapping');
-    if (unm.length) system.push({ id: 'sys-map', text: `${unm.length} file${unm.length > 1 ? 's' : ''} need${unm.length > 1 ? '' : 's'} column mapping`, href: `/cases/${caseId}/evidence/${unm[0].id}/mapping`, source: 'System check' });
-    if (counts.unverified) system.push({ id: 'sys-unv', text: `${counts.unverified} finding${counts.unverified > 1 ? 's' : ''} not yet verified`, href: `/cases/${caseId}/findings?status=unverified`, source: 'System check' });
-    const oos = files.filter((f) => (f.issues.out_of_scope || 0) > 0 && db.records.some((r) => r.file_id === f.id && r.flags.includes('out_of_scope') && !r.decisions.some((d) => d.flag === 'out_of_scope')));
-    if (oos.length) system.push({ id: 'sys-oos', text: `Data outside scope found in ${oos.length} file${oos.length > 1 ? 's' : ''}; decide in Legal`, href: `/cases/${caseId}/legal`, source: 'System check' });
-    const steps = [...system, ...a.c.nextSteps.filter((s) => !s.dismissed)];
-    const sub = A.subjectsOf(caseId).map((s) => ({ s, records: recs.filter((r) => r.subject === s.letter).length }));
-    const summary = recs.length ? A.caseSummary(caseId) : null;
-    const activity = db.audit.filter((e) => e.caseId === caseId && !e.event.startsWith('case.view')).slice(-8).reverse().map((e) => ({ ...e, text: describe(e), who: officerName(e.officer) }));
-    const cross = A.crossCaseIdentifiers(caseId).filter((x) => !x.linked && !a.c.dismissedSuggestions.includes(x.identifier + x.otherCase));
-    const alerts = (db.alerts || []).filter((x) => x.caseId === caseId && x.status === 'Open');
-    return { ...a, counts, steps, sub, summary, activity, cross, alerts, lead: lead(a.c) };
-  }),
   tickStep: (caseId: string, stepId: string, dismiss = false) => rt(() => {
     const c = ctx(); const { c: k } = requireEdit(c, caseId);
     let s = k.nextSteps.find((x) => x.id === stepId);
@@ -615,34 +538,6 @@ export const members = {
     let m = memberOf(k, to); if (!m) { m = { officerId: to, caseRole: 'Lead IO', addedAt: now(), addedBy: c.officer.id }; k.members.push(m); } else m.caseRole = 'Lead IO';
     audit({ officer: c.officer.id, caseId, route: 'C6', event: 'case.lead.transferred', object: to, detail: `from ${cur.officerId}` });
   }),
-};
-
-// ---------- Linked cases (C7) ----------
-export const links = {
-  get: (caseId: string) => rt(() => {
-    const c = ctx(); const a = caseAccess(c, caseId);
-    const linked = db.links.filter((l) => (l.caseA === caseId || l.caseB === caseId) && l.status !== 'Removed').map((l) => ({ ...l, other: getCase(l.caseA === caseId ? l.caseB : l.caseA)!, incoming: l.caseB === caseId }));
-    const suggestions = A.crossCaseIdentifiers(caseId).filter((x) => !x.linked && !a.c.dismissedSuggestions.includes(x.identifier + x.otherCase) && !linked.some((l) => l.other.id === x.otherCase));
-    return { ...a, linked, suggestions };
-  }),
-  request: (caseId: string, other: string, reason: string, identifiers: string[]) => rt(() => {
-    const c = ctx(); requireEdit(c, caseId);
-    if (!reason.trim()) throw new ApiError(400, 'Give a reason for linking the cases.');
-    const l = { id: nextId('LK', 2), caseA: caseId, caseB: other, requestedBy: c.officer.id, at: now(), reason, status: 'Requested' as const, identifiers };
-    db.links.push(l);
-    const o = getCase(other)!;
-    notify({ to: lead(o), category: 'Case', caseId: other, text: `${c.officer.name} asked to link ${caseId} with your case ${other}.`, href: `/cases/${other}/linked`, action: 'Review link request', detail: reason });
-    audit({ officer: c.officer.id, caseId, route: 'C7', event: 'case.link.requested', object: other, detail: reason });
-  }),
-  accept: (linkId: string) => rt(() => {
-    const c = ctx(); const l = db.links.find((x) => x.id === linkId)!;
-    if (lead(getCase(l.caseB)!) !== c.officer.id && !hasRole(c, 'SV')) throw new ApiError(403, 'Only the IO of the other case can accept.');
-    l.status = 'Accepted';
-    notify({ to: l.requestedBy, category: 'Case', caseId: l.caseA, text: `Link between ${l.caseA} and ${l.caseB} was accepted.`, href: `/cases/${l.caseA}/linked`, action: 'Open linked cases', detail: '' });
-    audit({ officer: c.officer.id, caseId: l.caseB, route: 'C7', event: 'case.link.accepted', object: l.caseA });
-  }),
-  dismiss: (caseId: string, key: string, reason: string) => rt(() => { const c = ctx(); const { c: k } = requireEdit(c, caseId); k.dismissedSuggestions.push(key); audit({ officer: c.officer.id, caseId, route: 'C7', event: 'case.link.removed', detail: `suggestion dismissed: ${reason}` }); }),
-  unlink: (linkId: string) => rt(() => { const c = ctx(); const l = db.links.find((x) => x.id === linkId)!; l.status = 'Removed'; audit({ officer: c.officer.id, caseId: l.caseA, route: 'C7', event: 'case.link.removed', object: l.caseB }); }),
 };
 
 // ---------- Notes (C8) ----------

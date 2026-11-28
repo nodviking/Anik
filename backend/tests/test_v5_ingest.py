@@ -21,7 +21,7 @@ from app.ingest import detect, engine
 from .helpers import auth
 
 ROOT = Path(__file__).resolve().parents[2]
-GEN = ROOT / "_generators" / "ps03" / "synth_layouts.py"
+GEN = ROOT / "seed" / "synth_layouts.py"
 
 
 @pytest.fixture(scope="module")

@@ -102,7 +102,7 @@ export function FileState({ f, caseId }: { f: V5File; caseId: string }) {
   if (f.status === 'reading' || f.status === 'queued' || f.status === 'detecting')
     return <span>{t('up.reading', { what: `${f.operator || ''} ${kindLabel(f.kind)}`.trim(), rows: f.progress?.rows || 0 })}{f.progress?.parts && f.progress.parts > 1 ? ` (${t('up.part', { k: f.progress.part || 0, n: f.progress.parts })})` : ''}</span>;
   if (f.status === 'imported' && q)
-    return <span>{t('up.done', { label: layoutLabel(f), rows: q.rows, s: q.seconds })} <Link to={`/cases/${caseId}/evidence/${f.id}/quality`}>{t('up.quality')}</Link></span>;
+    return <span>{t('up.done', { label: layoutLabel(f), rows: q.rows, s: q.seconds })} <Link to={`/cases/${caseId}/evidence/${f.id}`}>{t('up.quality')}</Link></span>;
   if (f.status === 'needs mapping') return <span>{t('up.mapping')} <Link to={`/cases/${caseId}/evidence/${f.id}/mapping`}>{t('up.mapNow')}</Link></span>;
   if (f.status === 'duplicate') return <span>{f.reason}</span>;
   return <strong>{f.reason || t('up.failed')}</strong>;

@@ -19,7 +19,6 @@ from typing import Any
 
 from .. import state
 from ..auditlog import audit
-from ..automation import casestore as cs
 from . import detect, engine
 from .layouts import IPDR, Detected
 
@@ -46,6 +45,15 @@ _hashers: dict[str, Any] = {}
 _hash_lock = threading.Lock()
 
 
+def sha256_file(p: Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with p.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 _migrated: set[str] = set()
 
 
@@ -63,7 +71,7 @@ def _migrate() -> None:
 
 
 def root(case_id: str) -> Path:
-    p = cs.case_dir(case_id) / "v5"
+    p = state.state_dir() / "cases" / case_id / "v5"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -185,7 +193,7 @@ def complete_upload(uid: str, by: str, sha_final: str | None = None, provenance:
     part = root(u["case_id"]) / "uploads" / f"{uid}.part"
     with _hash_lock:
         h = _hashers.pop(uid, None)
-    sha = h[0].hexdigest() if h is not None and h[1] == chunks else cs.sha256_file(part)
+    sha = h[0].hexdigest() if h is not None and h[1] == chunks else sha256_file(part)
     want = u["sha_client"] if u["sha_client"] != "pending" else (sha_final or "").lower() or None
     if want and sha != want:
         state.execute("UPDATE v5_uploads SET status = 'failed' WHERE id = ?", (uid,))

@@ -23,4 +23,5 @@ h = call("/api/health/detail", "RJ-CYB-2690")
 m = h["model"]
 print("AI mode:", h["ai"], "| provider", m.get("provider", "ollama"), "| version", m.get("version"), "| model", m["model"],
       "installed" if m["installed"] else "NOT installed (run: ollama pull " + m["model"] + ")")
-print(call("/api/cases/CR-2026-0214/route", "RJ-CYB-2231", {"question": "Kya kisi ne phone badla?", "use_model": True}))
+r = call("/api/v5/cases/CR-2026-0301/ask", "RJ-CYB-2231", {"question": "Kya kisi ne phone badla?"})
+print("Routed by", (r.get("route") or {}).get("by"), "to", r["intent"], "with", len(r["facts"]), "cited facts")

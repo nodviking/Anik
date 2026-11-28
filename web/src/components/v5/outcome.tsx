@@ -21,14 +21,14 @@ export function V5Ask({ caseId, files, subjects }: { caseId: string; files: V5Fi
   const [busy, setBusy] = useState(false);
   const send = async (text: string) => {
     if (!text.trim()) return;
-    setBusy(true);
+    setBusy(true); setQ('');
     const i = thread.length;
     setThread((x) => [...x, { q: text }]);
     try {
       const a = await v5Outcome.ask(caseId, text, Object.fromEntries(new URLSearchParams(location.search)));
       setThread((x) => x.map((y, k) => (k === i ? { ...y, a } : y)));
     } catch (e) { setThread((x) => x.map((y, k) => (k === i ? { ...y, err: (e as Error).message } : y))); }
-    setQ(''); setBusy(false);
+    setBusy(false);
   };
   const keep = async (i: number) => {
     const it = thread[i];

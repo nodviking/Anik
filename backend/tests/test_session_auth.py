@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 c = TestClient(app, base_url="https://testserver")
-CASE = "CR-2026-0214"
+CASE = "CR-2026-0301"
 PW = "Anik@2026"
 
 
@@ -26,7 +26,7 @@ def sign_in(officer: str, client: TestClient | None = None) -> TestClient:
 
 
 def test_forged_header_without_a_session_is_refused(fresh_state) -> None:
-    for path in (f"/api/cases/{CASE}/records?limit=1", "/api/automation/items", "/api/jobs", "/api/watchlist"):
+    for path in (f"/api/v5/cases/{CASE}/records?limit=1", "/api/v5/home", "/api/audit/verify"):
         r = TestClient(app, base_url="https://testserver").get(path, headers={"X-Officer-Id": "RJ-CYB-2231"})
         assert r.status_code == 401, (path, r.status_code)
 
@@ -34,12 +34,12 @@ def test_forged_header_without_a_session_is_refused(fresh_state) -> None:
 def test_analyst_session_cannot_reach_supervisor_endpoints(fresh_state) -> None:
     an = sign_in("RJ-CYB-3058")
     assert an.get("/api/me").json()["officer"]["id"] == "RJ-CYB-3058"
-    assert an.get("/api/automation/unit").status_code == 403
+    assert an.get("/api/audit/verify").status_code == 403
     assert an.post(f"/api/cases/{CASE}/break-glass", json={"officer": "RJ-CYB-3058", "reason": "x"}).status_code == 403
     # a forged header beside a real session changes nothing: the session decides
-    assert an.get("/api/automation/unit", headers={"X-Officer-Id": "RJ-CYB-1102"}).status_code == 403
-    sv = sign_in("RJ-CYB-1102")
-    assert sv.get("/api/automation/unit").status_code == 200
+    assert an.get("/api/audit/verify", headers={"X-Officer-Id": "RJ-AUD-0207"}).status_code == 403
+    au = sign_in("RJ-AUD-0207")
+    assert au.get("/api/audit/verify").status_code == 200
 
 
 def test_cookie_is_httponly_secure_strict_and_signed(fresh_state) -> None:

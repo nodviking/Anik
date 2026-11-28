@@ -40,7 +40,7 @@ const post = <T,>(path: string, body: unknown) => call<T>(path, { method: 'POST'
 const qs = (p: Record<string, unknown>) => new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v)])).toString();
 
 export const v5 = {
-  createCase: (id: string, title: string, members: [string, string][] = []) => post<{ id: string }>('/api/v5/cases', { id, title, members }),
+  createCase: (id: string, title: string, members: [string, string][] = [], more: { fir?: string; ps?: string; crime_head?: string; description?: string; authority?: Record<string, string> } = {}) => post<{ id: string }>('/api/v5/cases', { id, title, members, ...more }),
   files: (caseId: string) => call<{ files: V5File[]; subjects: Subject[]; layouts: LayoutInCase[]; limit_bytes: number; chunk: number }>(`/api/v5/cases/${encodeURIComponent(caseId)}/files`),
   file: (caseId: string, fid: string) => call<V5File>(`/api/v5/cases/${encodeURIComponent(caseId)}/files/${encodeURIComponent(fid)}`),
   mapping: (caseId: string, fid: string, body: { fields: Record<string, string | null>; operator: string; family: string; date_order: string }) =>
@@ -134,4 +134,19 @@ export const v5Case = {
   home: () => call<V5Home>('/api/v5/home'),
   nextId: () => call<{ id: string }>('/api/v5/next-case-number'),
   overview: (caseId: string) => call<V5Overview>(`/api/v5/cases/${encodeURIComponent(caseId)}/overview`),
+};
+
+export interface Backup { name: string; at: number; bytes: number; originals: number; restore: { at: number; ok: boolean; integrity: boolean; audit_chain: boolean; audit_events: number; originals_changed: number } | null }
+export interface Health {
+  uptime_s: number; disk: { free: number; total: number }; imports: { waiting: number; reading: number; failed: number; needs_mapping: number; imported: number };
+  model: { mode: string; provider: string; model: string; up: boolean; external: boolean }; audit: { ok: boolean | null; checked_at: number | null }; backup: Backup | null;
+  nightly: { at: number } | null;
+}
+/** Unit administration on the unit server (backend/app/admin_api.py). Times are Unix seconds. */
+export const unitAdmin = {
+  health: () => call<Health>('/api/admin/health'),
+  backups: () => call<{ list: Backup[]; keep_days: number; hour: string }>('/api/admin/backups'),
+  backupNow: () => post<Backup>('/api/admin/backups', {}),
+  testRestore: (name: string) => post<NonNullable<Backup['restore']>>(`/api/admin/backups/${encodeURIComponent(name)}/test`, {}),
+  checkAudit: () => post<{ audit_ok: boolean; audit_at: number }>('/api/admin/audit/check', {}),
 };

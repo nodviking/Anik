@@ -21,8 +21,8 @@ async function launch() {
   for (let i = 0; i < 240; i++) { await sleep(500); try { const j = JSON.parse(readFileSync(PORTFILE, 'utf8')); if (j.healthy) return j; } catch { /* not yet */ } }
   return null;
 }
-const mk = async (info) => {
-  const base = `http://127.0.0.1:${info.port}`, H = await signIn(base, info.token);
+const mk = async (info, officer) => {
+  const base = `http://127.0.0.1:${info.port}`, H = await signIn(base, info.token, officer);
   return {
     get: async (p) => { try { const r = await fetch(base + p, { headers: H, signal: AbortSignal.timeout(5000) }); return { status: r.status, body: await r.json() }; } catch { return { status: 0, body: {} }; } },
     post: async (p, b) => { const r = await fetch(base + p, { method: 'POST', headers: H, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; },
@@ -42,13 +42,13 @@ sh('pkill -x Ollama'); sh('pkill -f "ollama serve"'); sh('pkill -f llama-server'
 for (let i = 0; i < 20 && sh('curl -s -m 1 http://127.0.0.1:11434/api/version'); i++) await sleep(500);
 await sleep(6000);
 let h = (await api.get('/api/status')).body;
-let r = await api.post('/api/cases/CR-2026-0214/route', { question: 'Did anyone change handset or SIM?' });
-rec('Ollama stopped: Ask uses the labelled rule router', h.ai === 'fallback' && r.body.choice === 'device_changes' && r.body.mode === 'fallback', `ai ${h.ai}, ${r.body.choice} by ${r.body.by}`);
+let r = await api.post('/api/v5/cases/CR-2026-0301/ask', { question: 'Did anyone change handset or SIM?' });
+rec('Ollama stopped: Ask uses the built-in rules, and says so', h.ai === 'fallback' && r.body.intent === 'devices' && r.body.routed_by?.by === 'rules', `ai ${h.ai}, ${r.body.intent} by ${r.body.routed_by?.by}`);
 if (ollamaApp) execSync('open -g -a Ollama'); else spawn('ollama', ['serve'], { detached: true, stdio: 'ignore' }).unref();
 const tO = Date.now(); let back = false;
 for (let i = 0; i < 60 && !back; i++) { await sleep(1000); back = (await api.get('/api/status')).body.ai === 'model'; }
-r = await api.post('/api/cases/CR-2026-0214/route', { question: 'Did anyone change handset or SIM?' });
-rec('Ollama back: Ask uses the local model again', back && r.body.by === 'model', `${r.body.choice} by ${r.body.by}`, Date.now() - tO);
+r = await api.post('/api/v5/cases/CR-2026-0301/ask', { question: 'Did anyone change handset or SIM?' });
+rec('Ollama back: Ask uses the local model again', back && r.body.routed_by?.by === 'model', `${r.body.intent} by ${r.body.routed_by?.by}`, Date.now() - tO);
 
 // 2. Unit server killed: the app restarts it on the same port
 sh('pkill -9 -f anik-unit');
@@ -70,21 +70,14 @@ const restored2 = await tourDone(api2);
 rec('relaunch: work and layouts from the last session are restored', restored2 === true, `first launch restored ${restored1}, relaunch restored ${restored2}`);
 sh(`osascript -e 'quit app "ANIK"'`); await sleep(2500);
 
-// 5. Tampered original: the frozen unit server from the app, on a copy of the dataset with one CSV changed by one byte
-const tmp = mkdtempSync(join(tmpdir(), 'anik-tamper-'));
-const src = '/Applications/ANIK.app/Contents/Resources/sidecar/_internal/data/ps03';
-cpSync(src, join(tmp, 'ps03'), { recursive: true });
-const victim = join(tmp, 'ps03', sh(`cd "${join(tmp, 'ps03')}" && ls 02_cdr/*/*.csv | head -1`));
-appendFileSync(victim, ' ');
-const port = 48899;
-const p = spawn('/Applications/ANIK.app/Contents/Resources/sidecar/anik-unit', [], { env: { ...process.env, ANIK_PORT: String(port), ANIK_SESSION_TOKEN: 't', ...TRAINING_ENV, ANIK_PS03_DIR: join(tmp, 'ps03') }, stdio: 'ignore' });
-let files = null;
-for (let i = 0; i < 120 && !files; i++) { await sleep(500); try { const sb = `http://127.0.0.1:${port}`; if ((await fetch(sb + '/health')).ok) { const res = await fetch(`${sb}/api/cases/CR-2026-0214/files`, { headers: await signIn(sb, 't') }); if (res.ok) files = await res.json(); } } catch { /* starting */ } }
-p.kill();
-const fl = Array.isArray(files) ? files : files?.files || [];
-const bad = fl.filter((f) => f.hash_match === false).map((f) => f.path || f.name);
-rec('tampered original: the manifest check flags exactly the changed file', bad.length === 1, bad.join(', '));
-rmSync(tmp, { recursive: true, force: true });
-
+// 5. Tampered original: one byte of a write-once original changed on disk; the backup test restore re-hashes every
+// original and must flag it
+const ad = await mk(info2, 'RJ-CYB-2690');
+const b = (await ad.post('/api/admin/backups', {})).body;
+const dataDir = sh(`ls -d "${join(homedir(), 'Library/Application Support/in.anik.app')}"/*/cases/CR-2026-0301/v5/originals 2>/dev/null | head -1`);
+const victim = dataDir && join(dataDir, sh(`ls "${dataDir}" | head -1`));
+if (victim) appendFileSync(victim, ' ');
+const t5 = (await ad.post(`/api/admin/backups/${b.db}/test`, {})).body;
+rec('tampered original: the restore test flags the changed file', !!victim && t5.originals_changed === 1 && t5.ok === false, `${t5.originals_changed} changed`);
 writeFileSync(join(out, 'drills.json'), JSON.stringify({ at: new Date().toISOString(), results }, null, 1));
 console.log(results.every((x) => x.ok) ? 'DRILLS PASSED' : `DRILLS: ${results.filter((x) => !x.ok).length} failed`);

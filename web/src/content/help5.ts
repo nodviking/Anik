@@ -1,7 +1,5 @@
-// Help for the v5 path, in English and Hindi. The old demo's articles (help.ts) show only with ANIK_LEGACY_DEMO=1.
-import type { Article } from './help';
-import { ARTICLES, GLOSSARY } from './help';
-import { legacyOn } from '../routeAccess';
+// Help, in English and Hindi.
+export interface Article { id: string; title: string; group: string; route?: string; steps: { h: string; p: string }[] }
 import { getLang } from '../i18n';
 
 const D = '/cases/CR-2026-0301';
@@ -146,5 +144,5 @@ const GLOSSARY_HI: [string, string][] = [
 ];
 
 /** The articles for the current mode and language. */
-export const helpArticles = (): Article[] => (legacyOn() ? ARTICLES : getLang() === 'hi' ? HI : EN);
-export const helpGlossary = (): [string, string][] => (legacyOn() ? GLOSSARY : getLang() === 'hi' ? GLOSSARY_HI : GLOSSARY_EN);
+export const helpArticles = (): Article[] => (getLang() === 'hi' ? HI : EN);
+export const helpGlossary = (): [string, string][] => (getLang() === 'hi' ? GLOSSARY_HI : GLOSSARY_EN);

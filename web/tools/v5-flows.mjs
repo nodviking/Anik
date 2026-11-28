@@ -45,15 +45,10 @@ await shot('01-home');
 let caseId = '';
 await step('new case', async () => {
   await page.goto(`${base}/cases/new`); await wait(1500);
-  await page.fill('#title', 'Synthetic v5 case'); await page.fill('#fir', `${String(Date.now()).slice(-4)}/2026`);
-  await page.click('text=Save and continue'); await wait(900);
-  await page.fill('#ref', `REQ/V5/${String(Date.now()).slice(-5)}`); await page.fill('#rd', '2026-08-01'); await page.fill('#ab', 'DCP Cyber, Jaipur');
-  await page.fill('#nums', Object.values(ex.subjects).join(', ')); await page.fill('#pf', '2026-07-01'); await page.fill('#pt', '2026-07-31');
-  for (const tp of ['CDR', 'IPDR']) { const c = page.locator('label.check', { hasText: tp }).first().locator('input'); if (!(await c.isChecked())) await c.check(); }
-  await page.locator('label.check', { hasText: 'I confirm' }).locator('input').check();
-  for (let i = 0; i < 3; i++) { await page.click('text=Save and continue'); await wait(900); }
-  await page.click('text=Create case'); await page.waitForURL(/\/cases\/CR-\d{4}-\d{4}$/, { timeout: 20000 });
-  caseId = page.url().split('/').pop();
+  await page.fill('#nc-title', 'Synthetic v5 case'); await page.fill('#nc-fir', `${String(Date.now()).slice(-4)}/2026`);
+  await page.fill('#nc-ref', `REQ/V5/${String(Date.now()).slice(-5)}`); await page.fill('#nc-date', '2026-08-01'); await page.fill('#nc-by', 'DCP Cyber, Jaipur');
+  await page.click('text=Create case'); await page.waitForURL(/\/cases\/CR-\d{4}-\d{4}\/evidence\/upload$/, { timeout: 20000 });
+  caseId = page.url().split('/')[4];
   const f = await api(`/api/v5/cases/${caseId}/files`);
   rec('new case', f.status === 200 && f.body.files.length === 0, `${caseId}: created in the page and on the unit server, empty`);
   await shot('02-new-case');
@@ -89,7 +84,7 @@ const byLayout = (code, op, kind) => fl.files.find((f) => f.layout === code && (
 // 4. Data quality
 await step('data quality', async () => {
   const f = byLayout('DOT22', 'Jio', 'cdr');
-  await page.goto(`${base}/cases/${caseId}/evidence/${f.id}/quality`); await wait(1500);
+  await page.goto(`${base}/cases/${caseId}/evidence/${f.id}`); await wait(1500);
   const tx = await text();
   rec('data quality', /Rows read/.test(tx) && /Total stated in the file/.test(tx) && /the same as the rows read/.test(tx) && tx.includes('Nodal officer, operator (synthetic)'), `${f.name}: rows read, declared total matched, skipped reasons listed, received from and on in the custody`);
   await shot('04-quality');
@@ -202,7 +197,8 @@ await step('ask', async () => {
   let k = 0;
   const answers = [];
   for (const [lang, q] of QS) {
-    await page.fill('#v5q', q); await page.click('form.askbox button[type=submit]'); await wait(2500);
+    await page.fill('#v5q', q); await page.click('form.askbox button[type=submit]', { timeout: 90000 });
+    await page.waitForFunction((n) => document.querySelectorAll('section.answer').length > n && !!document.querySelectorAll('section.answer')[n].querySelector('p + p, .banner, ol'), k, { timeout: 90000 }); await wait(300);
     const sec = page.locator('section.answer').nth(k);
     const tx = (await sec.textContent()) || '';
     const cites = await sec.locator('a.cite').count();
@@ -250,7 +246,7 @@ await step('draft report', async () => {
 
 // 13. Audit log has every step
 await step('audit', async () => {
-  const st = process.env.ANIK_STATE_DIR || `${process.env.HOME}/Library/Caches/anik-e2e/state`;
+  const st = process.env.ANIK_STATE_DIR || `${process.env.HOME}/Library/Caches/anik-e2e/state`; // the unit server's state folder
   const py = execFileSync(`${ROOT}/backend/.venv/bin/python`, ['-c', `import sqlite3,json,sys;c=sqlite3.connect(sys.argv[1]);ev=[json.loads(b) for (b,) in c.execute('select body from audit')];print(json.dumps(sorted({e['event'] for e in ev if e.get('case')==sys.argv[2]})))`, `${st}/anik.db`, caseId]).toString();
   const evs = JSON.parse(py);
   const need = ['case.created', 'evidence.upload.started', 'evidence.uploaded', 'evidence.imported', 'records.viewed', 'record.viewed', 'records.exported', 'analysis.run', 'analysis.compare', 'assistant.question', 'finding.observation.saved', 'finding.verified', 'report.exported'];

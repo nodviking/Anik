@@ -1,4 +1,4 @@
-.PHONY: certs check test e2e egress maps dev dev-training unit ai app install-app demo-automation
+.PHONY: certs check test e2e egress maps dev dev-training unit ai app install-app
 certs:
 	sh ops/pki/make-dev-certs.sh
 check:
@@ -10,21 +10,14 @@ test:
 egress:
 	backend/.venv/bin/python scripts/no_egress_check.py
 e2e:
-	cd web && node tools/flows.mjs ./.e2e-out
+	cd web && node tools/v5-flows.mjs
 maps:
 	sh ops/maps/fetch.sh
 # Development: the FastAPI unit server (talks to the local Ollama) and the web app together. Ctrl C stops both.
 dev:
 	@curl -s -m 2 http://127.0.0.1:11434/api/version >/dev/null || echo "Ollama is not running: Ask uses the template router. Start the Ollama app or run: ollama serve"
 	@trap 'kill 0' INT TERM; (cd backend && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000) & (cd web && npx vite --port 5173) & wait
-# v4 demo: a separate state (backend/data/demo-state), seeded without two PS03 files that the demo drops into
-# backend/data/demo-intake/CR-2026-0214 by hand. See docs/automation-demo.md.
-DEMO_HOLD = LEA20261003094512870114_VVM_86617960298290_2119.csv,404_70_1402_164110430_05.csv
-demo-automation:
-	@echo "Demo state: backend/data/demo-state; intake folder: backend/data/demo-intake/CR-2026-0214"
-	@trap 'kill 0' INT TERM; (cd backend && ANIK_STATE_DIR=data/demo-state ANIK_INTAKE_DIR=data/demo-intake ANIK_DEMO_HOLDBACK=$(DEMO_HOLD) .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000) & (cd web && npx vite --port 5173) & wait
-# Training: offline sign-in aids, the training password and code on the sign-in pages, and the in-page training
-# data. Never for a real deployment; `make dev` and production builds run with it off.
+# Training: offline sign-in aids, the training password and code on the sign-in pages. Never for a real deployment; `make dev` and production builds run with it off.
 dev-training:
 	@trap 'kill 0' INT TERM; (cd backend && ANIK_TRAINING_MODE=1 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000) & (cd web && ANIK_TRAINING_MODE=1 npx vite --port 5173) & wait
 unit:

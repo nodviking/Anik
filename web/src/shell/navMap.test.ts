@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { activeNav } from './navMap';
 
-const K = '/cases/CR-2026-0214';
+const K = '/cases/CR-2026-0301';
 describe('navMap', () => {
   it.each([
     ['/home', 'home', '/home'],

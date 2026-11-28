@@ -69,8 +69,12 @@ def runtime_check() -> dict[str, Any]:
         tok = sessions.issue("RJ-CYB-2231", ttl_s=120)  # a short session for the check, revoked at the end
         h = {"Authorization": f"Bearer {tok}", "X-Anik-Token": SESSION_TOKEN}
         c.get("/health", headers=h)
-        for t in ("common_contacts", "device_changes", "numbers_outside", "co_travel", "dark_calls"):
-            c.post(f"/api/cases/CR-2026-0214/tools/{t}", json={}, headers=h)
+        from .ingest import store
+        for case in [x["id"] for x in store.cases()][:1]:
+            c.get(f"/api/v5/cases/{case}/records?limit=5", headers=h)
+            for t in ("contacts", "common", "devices", "night", "cgnat"):
+                c.post(f"/api/v5/cases/{case}/analyse/{t}", json={}, headers=h)
+            c.post(f"/api/v5/cases/{case}/ask", json={"question": "Who talks to whom?"}, headers=h)
     finally:
         socket.socket.connect = real  # type: ignore[method-assign]
     if attempts:

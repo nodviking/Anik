@@ -1,19 +1,19 @@
-"""Training officers known to the unit server: roles, case membership and the lead IO of each case.
-Mirrors the in-page seed (web/src/server/seed.ts)."""
+"""Training officers known to the unit server: roles and the directory the page shows. Case membership is kept with
+each case on the unit server (ingest/store.py, v5_members)."""
 
 from __future__ import annotations
 
 from .permissions import Officer
 
 DEV_OFFICERS: dict[str, tuple[tuple[str, ...], set[str]]] = {
-    "RJ-CYB-2231": (("IO",), {"CR-2026-0142", "CR-2026-0131", "CR-2026-0160", "CR-2026-0214", "CR-2025-0877", "CR-2026-0098"}),
-    "RJ-CYB-2417": (("IO",), {"CR-2026-0142", "CR-2026-0214", "CR-2026-0098"}),
-    "RJ-CYB-3058": (("AN",), {"CR-2026-0142", "CR-2026-0131", "CR-2026-0214"}),
+    "RJ-CYB-2231": (("IO",), set()),
+    "RJ-CYB-2417": (("IO",), set()),
+    "RJ-CYB-3058": (("AN",), set()),
     "RJ-CYB-1102": (("SV",), set()),
     "RJ-CYB-1187": (("SV",), set()),
     "RJ-CYB-2690": (("AD",), set()),
-    "RJ-LGL-0412": (("RV",), {"CR-2026-0142", "CR-2026-0214"}),
-    "RJ-AUD-0207": (("AU",), {"CR-2026-0142"}),
+    "RJ-LGL-0412": (("RV",), set()),
+    "RJ-AUD-0207": (("AU",), set()),
     "RJ-CYB-2290": (("IO",), set()),
     "RJ-CYB-3311": (("AN",), set()),
 }
@@ -30,7 +30,6 @@ DIRECTORY: dict[str, dict[str, str]] = {
     "RJ-AUD-0207": {"name": "Insp. Vikram Joshi", "rank": "Inspector", "designation": "State security cell, internal audit"},
     "RJ-CYB-3311": {"name": "Const. Deepak Saini", "rank": "Constable", "designation": "Cyber PS Jaipur"},
 }
-LEAD_IO: dict[str, str] = {"CR-2025-0877": "RJ-CYB-2231", "CR-2026-0098": "RJ-CYB-2417", "CR-2026-0214": "RJ-CYB-2231", "CR-2026-0142": "RJ-CYB-2231", "CR-2026-0131": "RJ-CYB-2231", "CR-2026-0160": "RJ-CYB-2231"}
 SUPERVISORS = [o for o, (r, _) in DEV_OFFICERS.items() if "SV" in r]
 ADMINS = [o for o, (r, _) in DEV_OFFICERS.items() if "AD" in r]
 
@@ -43,14 +42,3 @@ def get(officer_id: str, device: str | None = None) -> Officer:
         return Officer(SYSTEM, ("SYS",), set(), device=None)
     roles, cases = DEV_OFFICERS[officer_id]
     return Officer(officer_id, roles, set(cases), device=device)
-
-
-def members(case_id: str, roles: tuple[str, ...] = ("IO", "AN")) -> list[str]:
-    """Case members with one of the given roles, lead IO first."""
-    out = [o for o, (r, cs) in DEV_OFFICERS.items() if case_id in cs and any(x in roles for x in r)]
-    lead = LEAD_IO.get(case_id)
-    return sorted(out, key=lambda o: (o != lead, o))
-
-
-def is_lead_or_supervisor(o: Officer, case_id: str) -> bool:
-    return LEAD_IO.get(case_id) == o.id or "SV" in o.roles

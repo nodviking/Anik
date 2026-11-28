@@ -25,7 +25,7 @@ export function V5Evidence({ caseId, files }: { caseId: string; files: V5File[] 
           <thead><tr><th>{t('ev.file')}</th><th>{t('ev.operator')}</th><th>{t('ev.kind')}</th><th className="num">{t('ev.size')}</th><th>{t('ev.state')}</th></tr></thead>
           <tbody>{files.map((f) => (
             <tr key={f.id}>
-              <td className="trunc" title={f.name}><Link to={`/cases/${caseId}/evidence/${f.id}/quality`} data-data>{f.name}</Link></td>
+              <td className="trunc" title={f.name}><Link to={`/cases/${caseId}/evidence/${f.id}`} data-data>{f.name}</Link></td>
               <td>{opName(f.operator)}</td>
               <td>{f.layout ? kindLabel(f.kind) : ''}</td>
               <td className="num">{fmtBytes(f.size)}</td>

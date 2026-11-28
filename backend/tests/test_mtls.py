@@ -50,7 +50,7 @@ def client(name: str | None) -> httpx.Client:
 
 def call(name: str | None) -> httpx.Response:
     with client(name) as c:
-        return c.post("/api/cases/CR-2026-0142/tools/top_contacts", json={"subject": "A"}, headers={**auth("RJ-CYB-2231"), "X-Client-Cert-Subject": "CN=forged"})
+        return c.post("/api/v5/cases/CR-2026-0301/analyse/contacts", json={}, headers={**auth("RJ-CYB-2231"), "X-Client-Cert-Subject": "CN=forged"})
 
 
 def test_without_certificate_is_refused() -> None:
@@ -63,7 +63,7 @@ def test_revoked_certificate_is_refused() -> None:
         call("STN-JPR-DESK-09")
 
 
-def test_valid_certificate_reaches_api_and_device_is_audited() -> None:
+def test_valid_certificate_reaches_api_and_device_is_audited(demo_case: str) -> None:
     r = call("STN-JPR-DESK-04")
     assert r.status_code == 200
     assert '"device": "CN=STN-JPR-DESK-04"' in AUDIT[-1]["body"]

@@ -26,6 +26,9 @@ class CaseIn(BaseModel):
     members: list[list[str]] = []
     fir: str | None = None
     ps: str | None = None
+    crime_head: str | None = None
+    description: str | None = None
+    authority: dict[str, str] | None = None  # requisition reference, date, authorised by
 
 
 class UploadIn(BaseModel):

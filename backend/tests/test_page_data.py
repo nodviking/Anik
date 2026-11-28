@@ -8,29 +8,26 @@ from app.main import app
 from tests.helpers import auth
 
 c = TestClient(app)
-CASE = "CR-2026-0214"
 
 
-def test_auditor_gets_details_but_no_files_or_subjects() -> None:
+def test_auditor_gets_details_but_no_files_or_subjects(demo_case: str) -> None:
     au = auth("RJ-AUD-0207")
     me = c.get("/api/me", headers=au).json()
-    assert "password" not in str(me) and "pw_hash" not in str(me) and "E3" not in me["routes"] and "P8" in me["routes"]
-    assert c.get(f"/api/cases/{CASE}/originals", headers=au).status_code == 403
-    assert c.get("/api/reference-files/cell_master.csv", headers=au).status_code == 403
-    for o in ("RJ-CYB-1102",):  # a supervisor reads records of unit cases
-        assert c.get(f"/api/cases/{CASE}/originals", headers=auth(o)).status_code == 200
+    assert "password" not in str(me) and "pw_hash" not in str(me) and "P8" in me["routes"]
+    cases = {x["id"]: x for x in c.get("/api/cases", headers=au).json()}
+    assert demo_case in cases and not cases[demo_case]["subjects"]
+    assert c.get(f"/api/v5/cases/{demo_case}/records?limit=1", headers=au).status_code == 403
+    assert c.get(f"/api/v5/cases/{demo_case}/records?limit=1", headers=auth("RJ-CYB-1102")).status_code == 200  # a supervisor reads unit cases
 
 
-def test_io_gets_files_and_subjects_of_member_cases_only() -> None:
+def test_io_gets_files_and_subjects_of_member_cases_only(demo_case: str) -> None:
     io = auth("RJ-CYB-2417")
     cases = {x["id"]: x for x in c.get("/api/cases", headers=io).json()}
-    assert CASE in cases and cases[CASE]["subjects"] and cases[CASE]["records"]
-    assert "CR-2025-0877" not in cases  # not a member
-    files = c.get(f"/api/cases/{CASE}/originals", headers=io).json()
-    assert len(files) >= 29 and all("path" not in f for f in files)
-    text = c.get(f"/api/cases/{CASE}/originals/{files[0]['sha256']}/text", headers=io)
-    assert text.status_code == 200 and len(text.text) > 100
-    assert c.get(f"/api/cases/{CASE}/originals/{'0' * 64}/text", headers=io).status_code == 404
+    assert demo_case in cases and cases[demo_case]["subjects"] and cases[demo_case]["records"]
+    assert all(demo_case == k or "RJ-CYB-2417" in str(v) for k, v in cases.items())
+    files = c.get(f"/api/v5/cases/{demo_case}/files", headers=io).json()["files"]
+    assert len(files) == 22 and all("original" not in f and "path" not in f for f in files)
+    assert c.get(f"/api/v5/cases/{demo_case}/files", headers=auth("RJ-CYB-2290")).status_code == 403
     assert c.get("/api/directory", headers=io).status_code == 200 and "pw_hash" not in c.get("/api/directory", headers=io).text
 
 

@@ -28,13 +28,13 @@ def test_detailed_health_needs_an_administrator() -> None:
     assert c.get("/api/health/detail").status_code == 401
     assert c.get("/api/health/detail", headers=IO).status_code == 403
     d = c.get("/api/health/detail", headers=ADMIN).json()
-    assert {"model", "audit_chain", "cases"} <= set(d) and "endpoint" in d["model"]
+    assert {"model", "audit_chain"} <= set(d) and "endpoint" in d["model"]
 
 
 def test_signed_in_status_has_no_server_details() -> None:
     assert c.get("/api/status").status_code == 401
     s = c.get("/api/status", headers=IO).json()
-    assert s["ai"] in ("model", "fallback") and "cases" in s
+    assert s["ai"] in ("model", "fallback") and "cases" not in s
     assert not {"endpoint", "version", "keep_alive", "models", "error", "vram_bytes"} & set(s["model"]) and "audit_chain" not in s
 
 

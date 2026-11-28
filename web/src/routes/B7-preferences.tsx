@@ -3,29 +3,11 @@ import { useEffect, useState } from 'react';
 import { me } from '../lib/api';
 import { Button, Confirm, Field, PageHead, Saved } from '../components/ui';
 import { useSession, bumpSession, applyPrefs } from '../shells/session';
-import { legacyOn } from '../routeAccess';
 import { AccentControl, accentLabAllowed } from '../shell/AccentLab';
 import { defaultPrefs } from '../server/store';
 import type { Preferences } from '../server/types';
-import { auto } from '../server/automation';
-import { AutomationPaused, useAuto } from '../components/automation';
 import { unitProvider, unitSetProvider, unitTestProvider, type AiProvider } from '../server/unit';
 import { t, useLang } from '../i18n';
-
-/** v4: the daily automation digest at 09:00 IST, kept on the unit server. */
-function DigestSwitch() {
-  const q = useAuto(['prefs'], () => auto.prefs());
-  const [busy, setBusy] = useState(false);
-  return (
-    <section className="span-12 panel" aria-labelledby="digest-h">
-      <h2 id="digest-h" style={{ marginBottom: 4 }}>{t('pg.b7.16')}</h2>
-      <p className="small muted" style={{ marginBottom: 10 }}>{t('pg.b7.17')}</p>
-      {q.down ? <AutomationPaused compact /> : !q.data ? <p className="small muted">{q.error || 'Checking.'}</p> : (
-        <label className="switch"><input type="checkbox" role="switch" checked={q.data.digest} disabled={busy} onChange={async (e) => { setBusy(true); await auto.setPrefs({ digest: e.target.checked }); await q.refetch(); setBusy(false); }} />{t('pg.b7.18')}</label>
-      )}
-    </section>
-  );
-}
 
 /** Ask's model: local Ollama (default) or gpt-oss-120b on Groq. Switching on Groq needs a key the first time. */
 function AiModelSection() {
@@ -98,20 +80,19 @@ export default function PreferencesPage() {
           <Opt k="density" label={t('pg.b7.8')} value={p.density} opts={[['Comfortable', 'Comfortable, rows 40 px'], ['Compact', 'Compact, more rows on screen']]} onSel={(v) => save('density', { density: v as Preferences['density'] })} />
           <Opt k="motion" label={t('pg.b7.9')} value={p.reduceMotion ? 'reduce' : 'full'} opts={[['full', 'Quiet transitions on'], ['reduce', 'Reduce motion: no transitions']]} onSel={(v) => save('motion', { reduceMotion: v === 'reduce' })} />
           <h2 style={{ margin: '16px 0 12px' }}><span className="secno">03</span>{t('pg.b7.29')}</h2>
-          <Opt k="language" label={t('pg.b7.10')} value={p.language} opts={[['en', 'English'], ['hi', 'हिन्दी (Hindi)']]} onSel={(v) => { save('language', { language: v as 'en' | 'hi' }); void auto.setPrefs({ language: v as 'en' | 'hi' }); }} />
+          <Opt k="language" label={t('pg.b7.10')} value={p.language} opts={[['en', 'English'], ['hi', 'हिन्दी (Hindi)']]} onSel={(v) => { save('language', { language: v as 'en' | 'hi' }); }} />
           <p className="small muted">{t('b7.never')}</p>
           <Opt k="dateFormat" label={t('pg.b7.11')} value={p.dateFormat} opts={[['DD-MM-YYYY', 'DD-MM-YYYY (26-11-2026)']]} onSel={() => {}} />
           <Opt k="startPage" label={t('pg.b7.12')} value={p.startPage} opts={[['/home', 'Home'], ['/cases', 'Case list'], ['/inbox', 'Inbox']]} onSel={(v) => save('startPage', { startPage: v as Preferences['startPage'] })} />
           <label className="check"><input type="checkbox" checked={p.rememberId} onChange={(e) => { save('rememberId', { rememberId: e.target.checked }); try { if (e.target.checked) localStorage.setItem('anik.officerId', s.officer.id); else localStorage.removeItem('anik.officerId'); } catch { /* storage blocked */ } }} />{t('pg.b7.30')}<Saved show={savedKey === 'rememberId'} /></label>
         </section>
-        {accentLabAllowed(s.roles) && legacyOn() && <section className="span-12 panel" aria-label={t('pg.b7.13')}><h2 style={{ marginBottom: 12 }}>{t('pg.b7.13')}</h2><AccentControl /></section>}
+        {false && accentLabAllowed(s.roles) && <section className="span-12 panel" aria-label={t('pg.b7.13')}><h2 style={{ marginBottom: 12 }}>{t('pg.b7.13')}</h2><AccentControl /></section>}
         <section className="span-6 panel" aria-label={t('pg.b7.14')}>
           <h2 style={{ marginBottom: 12 }}>{t('pg.b7.31')}</h2>
           <div className="tablewrap"><table className="t"><thead><tr><th><button>{t('pg.b7.32')}</button></th><th className="num"><button>{t('pg.b7.33')}<span className="sorted">{t('pg.b7.34')}</span></button></th></tr></thead><tbody><tr><td className="mono">+91 98293 01930</td><td className="num">110</td></tr><tr><td className="mono">+91 63761 19911</td><td className="num">51</td></tr></tbody></table></div>
           <p style={{ marginTop: 12 }}>{t('pg.b7.35')}</p>
           <div className="row"><Button kind="primary">{t('pg.b7.36')}</Button><Button>{t('pg.b7.37')}</Button></div>
         </section>
-        <DigestSwitch />
         <section className="span-12 panel" id="notifications">
           <h2 style={{ marginBottom: 12 }}><span className="secno">04</span>{t('pg.b7.38')}</h2>
           <div className="tablewrap"><table className="t"><thead><tr><th><button>{t('pg.b7.39')}</button></th><th><button>{t('pg.b7.40')}</button></th></tr></thead><tbody>

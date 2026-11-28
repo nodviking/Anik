@@ -127,3 +127,40 @@ Every route of `web/tools/allroutes.txt` and `web/tools/v5routes.txt` (121 route
 | Q3 | Something went wrong | `/500` | Keep | Something went wrong |
 | Q4 | Maintenance | `/maintenance` | Keep | Maintenance |
 | Q5 | Connection lost | `/offline` | Keep | Connection lost |
+
+## 1.2 and 1.4 One product on the v5 engine
+
+Removed:
+
+- Unit server: the old tool registry and its tools (`app/ai/registry.py`, `app/ai/tools/`), the PS03 analytics
+  (`app/analytics/`, including `ps03.py` with its hard-coded `SUBJECTS`), the v4 automation and job runner
+  (`app/automation/`, `app/jobs/`, `app/api_automation.py`), the old evidence API (`app/evidence_api.py`), the legacy
+  switch (`app/legacy.py`, `ANIK_LEGACY_DEMO`), the fixed case memberships and lead IOs of the old demo cases
+  (`auth/officers.py`), the hard-coded case table (`cases_meta.py`), the old model evaluation endpoint and its file.
+  The nightly work that was worth keeping (audit chain check, backup, restore test) is now `app/upkeep.py`.
+- Data: `data/ps03/` (the old demo case files), `backend/data/` (the old training fixture), `_generators/ps03/synth_story.py`.
+  The layout generator moved to `seed/synth_layouts.py`.
+- Web: 77 route files merged or deleted as in the table above; the in-page server's case data and analysis code
+  (`server/api2.ts`, `api4.ts`, `api5.ts`, `analytics*.ts`, `assistant.ts`, `boards.ts`, `automation.ts`, `seedFiles.ts`,
+  `fixtures.ts`, `cgnatSamples.ts`, `ingest.ts`, `server/ps03/`), the old components that read it (boards, watch list,
+  briefing, requisition drafts, intake panel, the old evidence panel and chart data), the old in-page tests and the
+  parser parity test, the developer pages, and 14 browser scripts written for the old case.
+- Tests: 17 test files of the old pipeline. The API, page-data, session, mTLS and public-surface tests now run on the
+  demo case through the v5 endpoints, and add an IDOR test (another case, its files and rows by id).
+
+Rebuilt on the unit server in this item: File detail (D3, now with the validation report and custody), Location (F5) and
+Network (F11) as the v5 analysis views, New case (C2, one card), System health (P10) and Backups (P11) on
+`/api/admin/health` and `/api/admin/backups` (real disk, imports, model, audit chain, backup and restore test; the old
+page showed made-up services). The egress check, the AI check, the VAPT retest and the desktop smoke test and drills
+now use the demo case and the v5 endpoints.
+
+Not offered until their item is done (`PENDING` in `backend/app/auth/routes.py`): D7 court certificate draft (2.3) and
+N1 cell towers (2.4).
+
+Grep proof, run after the change, outside docs and the progress log:
+
+```
+$ git grep -nE "CR-2026-0214|CR-2026-0142|CR-2026-0131|CR-2026-0160|CR-2025-0877|CR-2026-0098|\bSUBJECTS\b|ps03|PS03|LEGACY_DEMO|legacyOn|ANIK_PS03|\blegacy\b" \
+    -- . ':!docs' ':!PROGRESS.md' ':!BUGS.md' ':!MORNING.md' ':!ss' ':!web/package-lock.json'
+(no output)
+```

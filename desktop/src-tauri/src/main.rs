@@ -136,7 +136,7 @@ fn main() {
             // The training password comes from the test environment (ANIK_TRAINING_PASSWORD), never from the build.
             let tour = if std::env::var("ANIK_TEST").as_deref() == Ok("1") {
                 let pw = std::env::var("ANIK_TRAINING_PASSWORD").unwrap_or_default().replace(['\\', '\''], "");
-                format!(", tour: {{ dwellMs: 7000, password: '{}', routes: ['/home', '/cases/CR-2026-0214/analysis', '/cases/CR-2026-0214/assistant/T-0001', '/cases/CR-2026-0214/analysis/location', '/cases/CR-2026-0214/boards/BD-01', '/security'] }}", pw)
+                format!(", tour: {{ dwellMs: 7000, password: '{}', routes: ['/home', '/cases/CR-2026-0301', '/cases/CR-2026-0301/records', '/cases/CR-2026-0301/analysis', '/cases/CR-2026-0301/assistant', '/cases/CR-2026-0301/findings'] }}", pw)
             } else { String::new() };
             let init = format!("window.__ANIK__ = Object.freeze({{ api: 'http://127.0.0.1:{}', token: '{}', desktop: true{} }});", sc.port, sc.token, tour);
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))

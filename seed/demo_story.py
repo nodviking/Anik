@@ -21,7 +21,7 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_generators" / "ps03"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import synth_layouts as L  # noqa: E402  (header texts of the layouts)
 
 CASE, TITLE = "CR-2026-0301", "Online extortion with morphed photos, Ajmer"

@@ -14,7 +14,6 @@ import { t, useLang, type Key } from '../i18n';
 import { applyPrefs, bumpSession, useSession } from './session';
 import { Banner } from '../components/ui';
 import { Rail, Logo } from '../shell/Rail';
-import { Bell, useUnread } from '../shell/Bell';
 import { CommandPalette, openPalette } from '../shell/CommandPalette';
 import { AccentLab } from '../shell/AccentLab';
 import { NotesDrawer } from '../shell/NotesDrawer';
@@ -106,7 +105,7 @@ function MainSidebar() {
   const loc = useLocation();
   useRoutesVersion();
   const nav = useNavigate();
-  const unread = useUnread();
+  const unread = 0;
   const roles = s?.roles || [];
   const a = activeNav(loc.pathname, loc.search);
   const cur = a.rail === 'home' ? a.panel : a.rail ? `/${a.rail}` : null;
@@ -114,17 +113,9 @@ function MainSidebar() {
   const rows: (Row & { show?: boolean })[] = [
     { to: '/home', label: 'Home', icon: I(HomeIcon) },
     { to: '/cases', label: t('nav.cases'), icon: I(FolderOpen), show: roles.some((r) => r !== 'AD') },
-    { to: '/boards', label: 'Boards', icon: I(LayoutGrid), show: roles.some((r) => ['IO', 'AN', 'SV', 'RV'].includes(r)) },
-    { to: '/inbox', label: t('nav.inbox'), icon: I(Inbox), count: unread || undefined },
-    { to: '/tasks', label: t('nav.tasks'), icon: I(ListChecks) },
-    { to: '/requisitions', label: t('nav.requisitions'), icon: I(FileText), roles: ['IO', 'SV', 'AU'] },
-    { to: '/supervision', label: t('nav.supervision'), icon: I(Eye), roles: ['SV'] },
-    { to: '/supervision/automation', label: t('nav.automation'), icon: I(Bot), roles: ['SV'] },
     { to: '/security', label: 'Security', icon: I(ShieldCheck) },
   ];
   const tools: Row[] = [
-    { to: '/records-check', label: t('nav.recordsCheck'), icon: I(UserSearch), roles: ['IO', 'SV', 'AU'] },
-    { to: '/playbooks', label: t('nav.playbooks'), icon: I(BookOpen) },
   ];
   const Item = (r: Row) => {
     const on = r.to === cur;
@@ -207,7 +198,6 @@ function CasePanel({ caseId }: { caseId: string }) {
             { to: `${b}/assistant`, label: t('nav.ask'), icon: I(MessageSquare), end: true },
             { to: `${b}/analysis`, label: t('nav.analyse'), icon: I(BarChart3) },
             { to: `${b}/analysis/location`, label: t('nav.map'), icon: I(Map) },
-            { to: `${b}/boards`, label: t('nav.board'), icon: I(LayoutGrid) },
           ]} />
           <Group>{t('nav.grpOutcome')}</Group>
           <Rows roles={roles} rows={[{ to: `${b}/findings`, label: t('nav.outcome'), icon: I(CheckSquare) }]} />
@@ -296,7 +286,7 @@ function TopUtility() {
   return (
     <div className="topbar-util">
       <OfflineBar />
-      <div className="topbar-right"><LangPicker compact onPick={(l) => { void me.savePrefs({ language: l }).then((np) => { applyPrefs(np); bumpSession(); }).catch(() => undefined); }} /><Bell /></div>
+      <div className="topbar-right"><LangPicker compact onPick={(l) => { void me.savePrefs({ language: l }).then((np) => { applyPrefs(np); bumpSession(); }).catch(() => undefined); }} /></div>
     </div>
   );
 }
@@ -305,7 +295,7 @@ function TopUtility() {
 export function Frame({ children }: { children: ReactNode }) {
   const s = useSession();
   const loc = useLocation();
-  const unread = useUnread();
+  const unread = 0;
   const officer = s?.officer.id || 'anon';
   const [open, setOpen] = useState(() => panelPref(officer));
   const [narrowOpen, setNarrowOpen] = useState(false);

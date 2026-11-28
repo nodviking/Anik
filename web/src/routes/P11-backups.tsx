@@ -1,27 +1,40 @@
-// P11 Backups: encrypted, on the unit backup device or state data centre, never public cloud.
+// P11 Backups: a copy of the state database every night at 01:30, kept two weeks, each one test-restored (it must
+// open, pass SQLite's integrity check, hold an audit chain that verifies, and the originals must be unchanged).
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { admin } from '../lib/api';
-import { Banner, Button, KV, Load, PageHead, Table, useApi } from '../components/ui';
-import { fmtBytes, fmtDateTime, fmtHash } from '../lib/format';
+import { useQuery } from '@tanstack/react-query';
+import { Banner, Button, ErrorState, PageHead, Skeleton } from '../components/ui';
+import { unitAdmin } from '../lib/v5';
+import { fmtBytes, fmtDateTime, fromUnix } from '../lib/format';
+import { t, useLang } from '../i18n';
+import { useSession } from '../shells/session';
 
 export default function Backups() {
-  const q = useApi(['backups'], () => admin.backups());
-  const qc = useQueryClient();
+  useLang();
+  const s = useSession();
+  const ad = !!s?.roles.includes('AD');
+  const q = useQuery({ queryKey: ['admin', 'backups'], queryFn: unitAdmin.backups });
   const [busy, setBusy] = useState<string | null>(null);
-  const refresh = () => qc.invalidateQueries({ queryKey: ['backups'] });
+  const [err, setErr] = useState<string | null>(null);
+  if (q.isLoading) return <Skeleton />;
+  if (!q.data) return <ErrorState error={q.error} retry={() => q.refetch()} />;
+  const run = async (k: string, f: () => Promise<unknown>) => { setBusy(k); setErr(null); try { await f(); await q.refetch(); } catch (e) { setErr((e as Error).message); } finally { setBusy(null); } };
   return (
-    <Load q={q}>{(d) => (
-      <>
-        <PageHead title="Backups" sub="Encrypted backups on the unit backup device and the state data centre." actions={<Button kind="primary" disabled={!!busy} onClick={async () => { setBusy('now'); await admin.backupNow(); refresh(); setBusy(null); }}>{busy === 'now' ? 'Backing up' : 'Back up now'}</Button>} />
-        {d.stale && <Banner>The last restore test is older than 30 days. Test a restore.</Banner>}
-        <section className="panel" style={{ marginBottom: 24 }}><KV rows={[['Last backup', d.last ? fmtDateTime(d.last.at) : 'None'], ['Last restore test', d.lastTest ? fmtDateTime(d.lastTest) : 'Never'], ['Schedule', 'Daily at 02:30, kept 30 days; monthly kept 1 year'], ['Encryption', 'AES-256, keys in the unit vault']]} /></section>
-        <Table rows={d.list} rowKey={(b) => b.id} defaultSort={{ key: 'at', dir: 'desc' }} cols={[
-          { key: 'id', label: 'Backup', get: (b) => b.id, mono: true }, { key: 'at', label: 'Time', get: (b) => b.at, render: (b) => <span className="nowrap small">{fmtDateTime(b.at)}</span> }, { key: 'kind', label: 'Kind', get: (b) => b.kind },
-          { key: 'size', label: 'Size', num: true, get: (b) => b.size, render: (b) => fmtBytes(b.size) }, { key: 'hash', label: 'Hash verified', get: (b) => b.hash, render: (b) => <span className="mono small">{fmtHash(b.hash)} {b.verified ? 'verified' : ''}</span> },
-          { key: 'test', label: 'Restore test', get: (b) => b.restoreTested || 0, render: (b) => b.restoreTested ? fmtDateTime(b.restoreTested) : <Button small disabled={!!busy} onClick={async () => { setBusy(b.id); await admin.testRestore(b.id); refresh(); setBusy(null); }}>{busy === b.id ? 'Restoring to test area' : 'Test restore'}</Button> },
-        ]} />
-      </>
-    )}</Load>
+    <div>
+      <PageHead title={t('bk.title')} sub={t('bk.sub', { hour: q.data.hour, days: q.data.keep_days })}
+        actions={ad && <Button kind="primary" disabled={!!busy} onClick={() => run('now', unitAdmin.backupNow)}>{busy === 'now' ? t('bk.working') : t('bk.now')}</Button>} />
+      {err && <Banner>{err}</Banner>}
+      {!q.data.list.length ? <p className="muted">{t('bk.none')}</p> : (
+        <div className="tablewrap"><table>
+          <thead><tr><th>{t('bk.when')}</th><th className="num">{t('bk.size')}</th><th className="num">{t('bk.originals')}</th><th>{t('bk.restore')}</th></tr></thead>
+          <tbody>{q.data.list.map((b) => (
+            <tr key={b.name}>
+              <td className="nowrap">{fmtDateTime(fromUnix(b.at))}</td><td className="num">{fmtBytes(b.bytes)}</td><td className="num">{b.originals}</td>
+              <td>{b.restore ? (b.restore.ok ? t('bk.passed', { at: fmtDateTime(fromUnix(b.restore.at)), n: b.restore.audit_events }) : t('bk.failed'))
+                : ad ? <Button small disabled={!!busy} onClick={() => run(b.name, () => unitAdmin.testRestore(b.name))}>{busy === b.name ? t('bk.working') : t('bk.test')}</Button> : t('bk.notTested')}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </div>
   );
 }

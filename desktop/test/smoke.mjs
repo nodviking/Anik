@@ -39,29 +39,26 @@ const h = await get('/api/status');
 rec('local model is used', h.body.ai === 'model', `${h.body.model?.model} on ${h.body.model?.provider || 'ollama'}`);
 rec('basemap is served from the app', (await fetch(`${base}/maps/corridor.pmtiles`, { headers: { Range: 'bytes=0-6' } })).status === 206);
 
-// the dataset as received: manifest rows and hashes
-const files = await get('/api/cases/CR-2026-0214/files');
-const fl = Array.isArray(files.body) ? files.body : files.body.files || [];
-rec('first run import: every PS03 file matches MANIFEST rows and SHA-256', fl.length >= 29 && fl.every((f) => f.rows_match !== false && f.hash_match !== false), `${fl.length} files`);
-
-// the seven suggested questions through the local model
-const QS = ['Who are the main contacts of each suspect, and is there a common number?', 'Where was each subject on 24-09-2026 between 13:00 and 17:00? Who was at the hand over spot?',
-  'Did anyone change handset or SIM?', 'Which numbers outside the list matter to the case?', 'Which records are unreliable, duplicated or incomplete?',
-  '24 tarikh ko 3 se 4 baje Vaishali Nagar Ajmer mein kaun kaun tha?', 'S1 ne sabse zyada kisko call kiya?'];
-const EXPECT = ['common_contacts', 'dump_presence', 'device_changes', 'numbers_outside', 'data_quality', 'dump_presence', 'top_contacts'];
+// the demo case, seeded through the importer on first run: every file imported, every planted fact found by Ask
+let files = null;
+for (let i = 0; i < 240 && !(files && files.length >= 22 && files.every((f) => f.status === 'imported')); i++) { await sleep(1000); files = (await get('/api/v5/cases/CR-2026-0301/files')).body.files; }
+rec('first run: the demo case is imported (22 files, all 12 layouts)', files?.length === 22 && files.every((f) => f.status === 'imported'), `${files?.length} files`);
+const QS = [['Which number do all the suspects call?', '7001800008'], ['Who did suspect 1 talk to at night?', '7001200002'], ['Did suspect 2 change handset?', '7001200002'],
+  ['Who had IP 106.0.5.20 port 41234 on 12-08-2026 at 21:38:10?', '7001100001'], ['kal raat suspect 1 ne kisko call kiya?', '']];
 await post('/api/ai/warm', {});
-for (const [i, q] of QS.entries()) {
-  const r = await post('/api/cases/CR-2026-0214/route', { question: q, use_model: true });
-  rec(`question ${i + 1} chooses ${EXPECT[i]}`, r.body.choice === EXPECT[i], `${r.body.choice} by ${r.body.by}`, r.ms);
+for (const [q, want] of QS) {
+  const r = await post('/api/v5/cases/CR-2026-0301/ask', { question: q });
+  const cited = (r.body.facts || []).length > 0 && r.body.facts.every((f) => f.cite);
+  rec(`Ask: ${q}`, r.status === 200 && cited && JSON.stringify(r.body).includes(want), `${r.body.intent}, ${(r.body.facts || []).length} cited facts`, r.ms);
 }
-rec('export is allowed for the IO, and audited', (await get('/api/cases/CR-2026-0214/records/export')).status === 200);
-const ct = await post('/api/cases/CR-2026-0214/tools/co_travel', {});
-rec('co-travel finds 8107354926 on S1 route', JSON.stringify(ct.body).includes('8107354926'), '', ct.ms);
+rec('export is allowed for the IO, and audited', (await get('/api/v5/cases/CR-2026-0301/export')).status === 200);
+const co = await post('/api/v5/cases/CR-2026-0301/analyse/colocation', {});
+rec('co-location finds suspects 1 and 4 on the meeting tower', JSON.stringify(co.body).includes('404-70-1402-21007'), '', co.ms);
 const av = await get('/api/audit/verify', await signIn(base, info.token, 'RJ-AUD-0207'));
 rec('audit chain verifies', av.status === 200 && (av.body.ok ?? av.body.intact ?? true) !== false, JSON.stringify(av.body).slice(0, 80));
 
 // window captures at each step of the page's test tour
-const shots = { '/home': 'home', '/cases/CR-2026-0214/analysis': 'analyse', '/cases/CR-2026-0214/assistant/T-0001': 'ask-chart', '/cases/CR-2026-0214/analysis/location': 'map', '/cases/CR-2026-0214/boards/BD-01': 'board', '/security': 'security' };
+const shots = { '/home': 'home', '/cases/CR-2026-0301': 'case', '/cases/CR-2026-0301/records': 'records', '/cases/CR-2026-0301/analysis': 'analyse', '/cases/CR-2026-0301/assistant': 'ask', '/cases/CR-2026-0301/findings': 'findings' };
 let last = null; const taken = [];
 const tStart = Date.now();
 while (Date.now() - tStart < 150000) {
@@ -74,7 +71,7 @@ while (Date.now() - tStart < 150000) {
   }
   await sleep(500);
 }
-rec('window captures of Home, Analyse, Ask, Map, Board, Security', taken.length === 6, taken.join(', '));
+rec('window captures of Home, case, Records, Analyse, Ask, Findings', taken.length === 6, taken.join(', '));
 
 // quit cleanly: the sidecar stops with the app
 try { execSync(`osascript -e 'quit app "ANIK"'`); } catch { try { process.kill(-app.pid); } catch { /* gone */ } }

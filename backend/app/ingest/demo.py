@@ -10,6 +10,7 @@ import hashlib
 import importlib.util
 import json
 import logging
+import os
 import shutil
 import sys
 import threading
@@ -20,7 +21,7 @@ from .. import state
 from . import store
 
 ROOT = Path(__file__).resolve().parents[3]
-STORY = ROOT / "seed" / "demo_story.py"
+STORY = Path(os.environ.get("ANIK_SEED_DIR", ROOT / "seed")) / "demo_story.py"
 CASE = "CR-2026-0301"
 TITLE = "Online extortion with morphed photos, Ajmer"
 MEMBERS = [["RJ-CYB-2231", "Lead IO"], ["RJ-CYB-2417", "Co-investigator"], ["RJ-CYB-3058", "Analyst"], ["RJ-LGL-0412", "Reviewer"], ["RJ-AUD-0207", "Auditor"]]
