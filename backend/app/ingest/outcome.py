@@ -11,6 +11,7 @@ import io
 import json
 import secrets
 import time
+from pathlib import Path
 from typing import Any
 
 import duckdb
@@ -109,9 +110,10 @@ def report_xlsx(case_id: str, title: str) -> bytes:
     for s in d["subjects"]:
         ws.append([s["value"], s["kind"], s["label"]])
     wf = wb.create_sheet("Files")
-    wf.append(["File", "Operator", "Layout", "Record type", "Rows", "SHA-256", "Status"])
+    wf.append(["File", "Operator", "Layout", "Record type", "Rows", "SHA-256", "Status", "Received from", "Received on", "How received"])
     for f in d["files"]:
-        wf.append([f["name"], f["operator"], f["layout"], f["kind"], (f["quality"] or {}).get("rows"), f["sha256"], f["status"]])
+        pv = f.get("provenance") or {}
+        wf.append([f["name"], f["operator"], f["layout"], f["kind"], (f["quality"] or {}).get("rows"), f["sha256"], f["status"], pv.get("sender", ""), pv.get("received_on", ""), pv.get("medium", "")])
     wn = wb.create_sheet("Findings")
     wn.append(["ID", "Finding", "Verified by", "Fact", "File", "Line"])
     for f in d["findings"]:
@@ -126,42 +128,72 @@ def report_xlsx(case_id: str, title: str) -> bytes:
     return buf.getvalue()
 
 
-def report_pdf(case_id: str, title: str, by: str) -> bytes:
-    from xml.sax.saxutils import escape
+FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
+H: dict[str, dict[str, str]] = {
+    "en": {"title": "Draft analysis report: {case}", "prepared": "Prepared by {by} on {at} IST. Draft: not for issue until reviewed.", "summary": "Case summary",
+           "summary_line": "{rows} records in {files} files, from {first} to {last}.", "subjects": "Subjects", "files": "Evidence files", "file": "File",
+           "op": "Operator and layout", "rows": "Rows", "sha": "SHA-256", "received": "Received from, on", "findings": "Verified findings", "none": "No finding has been verified yet.",
+           "verified": "Verified by {who} on {at}.", "source": "Source: {file}, line {line}", "cited": "Cited rows as received", "header": "Header as received", "row": "Row as received"},
+    "hi": {"title": "मसौदा विश्लेषण रिपोर्ट: {case}", "prepared": "{by} द्वारा {at} IST पर तैयार। मसौदा: समीक्षा से पहले जारी नहीं।", "summary": "केस सारांश",
+           "summary_line": "{files} फ़ाइलों में {rows} रिकॉर्ड, {first} से {last} तक।", "subjects": "सब्जेक्ट", "files": "साक्ष्य फ़ाइलें", "file": "फ़ाइल",
+           "op": "ऑपरेटर और लेआउट", "rows": "पंक्तियाँ", "sha": "SHA-256", "received": "किससे, कब मिली", "findings": "सत्यापित निष्कर्ष", "none": "अभी कोई निष्कर्ष सत्यापित नहीं हुआ।",
+           "verified": "{who} द्वारा {at} को सत्यापित।", "source": "स्रोत: {file}, लाइन {line}", "cited": "जैसी मिलीं वैसी उद्धृत पंक्तियाँ", "header": "जैसा मिला वैसा हेडर", "row": "जैसी मिली वैसी पंक्ति"},
+}
 
-    from reportlab.lib import colors
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+def report_pdf(case_id: str, title: str, by: str, lang: str = "en") -> bytes:
+    """The draft report as PDF in English or Hindi. Text is shaped with HarfBuzz, so Devanagari headings come out
+    right and stay text (searchable, copyable). Record data is printed as received, never translated."""
+    from fpdf import FPDF
+
+    h = H.get(lang, H["en"])
     d = _summary(case_id)
-    st = getSampleStyleSheet()
-    small = st["BodyText"].clone("small", fontSize=7.5, leading=9, fontName="Courier")
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm, bottomMargin=15 * mm,
-                            title=f"Draft report {case_id}", author=by, pageCompression=0)
-    def p(text: Any, style: Any = "BodyText") -> Any:
-        return Paragraph(escape(str(text)), st[style] if isinstance(style, str) else style)
+    pdf = FPDF(format="A4")
+    pdf.set_margins(15, 15, 15)
+    pdf.set_auto_page_break(True, 15)
+    for style, w in (("", "400"), ("B", "600")):
+        pdf.add_font("Noto", style, str(FONTS / f"NotoSansDevanagari-latin-{w}.ttf"))
+        pdf.add_font("NotoDeva", style, str(FONTS / f"NotoSansDevanagari-devanagari-{w}.ttf"))
+    pdf.set_fallback_fonts(["NotoDeva"])
+    pdf.set_text_shaping(True)
+    pdf.set_title(h["title"].format(case=case_id))
+    pdf.set_author(by)
+    pdf.add_page()
 
-    story: list[Any] = [p(f"Draft analysis report: {case_id}", "Title"), p(title), p(f"Prepared by {by} on {time.strftime('%d-%m-%Y %H:%M')} IST. Draft: not for issue until reviewed."), Spacer(1, 6)]
+    def para(text: str, size: float = 10, bold: bool = False, gap: float = 1.5) -> None:
+        pdf.set_font("Noto", "B" if bold else "", size)
+        pdf.multi_cell(0, size * 0.5, str(text), new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(gap)
+
+    para(h["title"].format(case=case_id), 16, True)
+    para(title, 11)
+    para(h["prepared"].format(by=by, at=time.strftime("%d-%m-%Y %H:%M")), 9)
     sm = d["summary"]
-    story += [p("Case summary", "Heading2"), p(f"{sm['rows']} records in {len(sm['per_file'])} files, from {sm['first']} to {sm['last']}.")]
-    story += [p("Subjects", "Heading2")] + [p(f"{s['value']} ({s['label']})") for s in d["subjects"]]
-    story += [p("Evidence files", "Heading2")]
-    rows = [["File", "Operator / layout", "Rows", "SHA-256"]] + [[Paragraph(escape(f["name"]), small), f"{f['operator']} {f['layout']}", str((f["quality"] or {}).get("rows", "")), Paragraph(f["sha256"], small)] for f in d["files"]]
-    t = Table(rows, colWidths=[60 * mm, 35 * mm, 15 * mm, 70 * mm], repeatRows=1)
-    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.3, colors.grey), ("FONTSIZE", (0, 0), (-1, -1), 7.5), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
-    story += [t, p("Verified findings", "Heading2")]
+    para(h["summary"], 13, True)
+    para(h["summary_line"].format(rows=f"{sm['rows']:,}", files=len(sm["per_file"]), first=sm["first"], last=sm["last"]))
+    para(h["subjects"], 13, True)
+    for x in d["subjects"]:
+        para(f"{x['value']}  {x['label'] or ''}", gap=0.5)
+    para(h["files"], 13, True)
+    pdf.set_font("Noto", "", 7)
+    with pdf.table(col_widths=(60, 34, 14, 40, 32), text_align="LEFT", line_height=3.5) as t:
+        t.row([h["file"], h["op"], h["rows"], h["received"], h["sha"]])
+        for f in d["files"]:
+            pv = f.get("provenance") or {}
+            t.row([f["name"], f"{f['operator'] or ''} {f['layout'] or ''}", str((f["quality"] or {}).get("rows", "")), f"{pv.get('sender', '')} {pv.get('received_on', '')}".strip(), f["sha256"]])
+    pdf.ln(3)
+    para(h["findings"], 13, True)
     if not d["findings"]:
-        story.append(p("No finding has been verified yet."))
+        para(h["none"])
     for f in d["findings"]:
-        story += [p(f"{f['id']}: {f['text']}", "Heading3"), p(f"Verified by {f['verified_by']} on {time.strftime('%d-%m-%Y %H:%M', time.localtime(f['verified_at']))}.")]
+        para(f"{f['id']}: {f['text']}", 11, True, 0.5)
+        para(h["verified"].format(who=f["verified_by"], at=time.strftime("%d-%m-%Y %H:%M", time.localtime(f["verified_at"]))), 9)
         for x in f["facts"]:
             c = x["cite"]
-            story.append(p(f"{x['text']} [Source: {c.get('file')}, line {c.get('line')}]"))
-    story += [p("Cited rows as received", "Heading2")]
+            para(f"{x['text']}  [{h['source'].format(file=c.get('file'), line=c.get('line'))}]", 9, gap=0.8)
+    para(h["cited"], 13, True)
     for r in d["rows"]:
-        story += [p(f"{r['file']}, line {r['line']} ({r['operator']} {r['layout']})", "Heading4"), Paragraph(escape(r["header"])[:1500], small), Paragraph(escape(r["raw"])[:1500], small), Spacer(1, 4)]
-    doc.build(story)
-    return buf.getvalue()
+        para(f"{r['file']}, {h['source'].format(file='', line=r['line']).split(',')[-1].strip()} ({r['operator']} {r['layout']})", 9, True, 0.3)
+        para(f"{h['header']}: {r['header'][:1500]}", 7, gap=0.3)
+        para(f"{h['row']}: {r['raw'][:1500]}", 7, gap=2)
+    return bytes(pdf.output())

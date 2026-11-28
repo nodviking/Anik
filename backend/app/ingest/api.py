@@ -114,7 +114,7 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(404, "No such upload.")
         _need(o, "evidence.upload", u["case_id"])
         try:
-            return _public(store.complete_upload(uid, o.id, str((body or {}).get("sha256") or "") or None))
+            return _public(store.complete_upload(uid, o.id, str((body or {}).get("sha256") or "") or None, (body or {}).get("provenance")))
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
@@ -296,11 +296,11 @@ def mount(app: Any, officer: Any) -> None:
         return outcome.cited_rows(case_id, f["facts"])
 
     @router.get("/cases/{case_id}/report.{fmt}")
-    def report(case_id: str, fmt: str, o: Officer = Depends(officer)) -> Response:
+    def report(case_id: str, fmt: str, lang: str = "en", o: Officer = Depends(officer)) -> Response:
         _need(o, "records.export", case_id)
         title = next((c["title"] for c in store.cases() if c["id"] == case_id), case_id)
         if fmt == "pdf":
-            data, mime = outcome.report_pdf(case_id, title, o.id), "application/pdf"
+            data, mime = outcome.report_pdf(case_id, title, o.id, "hi" if lang == "hi" else "en"), "application/pdf"
         elif fmt == "xlsx":
             data, mime = outcome.report_xlsx(case_id, title), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         else:
@@ -314,7 +314,7 @@ def mount(app: Any, officer: Any) -> None:
 def _public(f: dict[str, Any], full: bool = False) -> dict[str, Any]:
     """A file as the page sees it. Paths on the unit server never leave it; the hash is on the file detail only."""
     keep = ("id", "case_id", "name", "size", "operator", "layout", "label", "family", "kind", "request", "status", "reason", "quality", "progress",
-            "created_by", "created_at", "finished_at", "excluded", "header", "header_line")
+            "created_by", "created_at", "finished_at", "excluded", "header", "header_line", "provenance")
     out = {k: f.get(k) for k in keep}
     if full:
         out.update(sha256=f.get("sha256"), meta=f.get("meta"), preview=f.get("preview"), candidates=f.get("candidates"))

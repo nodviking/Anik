@@ -9,7 +9,7 @@ import { Banner, Button, Empty, ErrorState, PageHead, Skeleton } from '../ui';
 import { v5Outcome, type AskAnswer, type V5Finding } from '../../lib/v5';
 import { ScopeBar, UsedFiles } from './v5ui';
 import type { V5File } from '../../lib/v5';
-import { t, useLang } from '../../i18n';
+import { getLang, t, useLang } from '../../i18n';
 
 const SAMPLES = ['ask.sample1', 'ask.sample2', 'ask.sample3', 'ask.sample4'] as const;
 
@@ -74,7 +74,7 @@ export function V5Findings({ caseId }: { caseId: string }) {
   const q = useQuery({ queryKey: [caseId, 'v5findings'], queryFn: () => v5Outcome.findings(caseId) });
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
-  const dl = async (fmt: 'pdf' | 'xlsx') => { setBusy(fmt); try { await v5Outcome.report(caseId, fmt); } finally { setBusy(''); } };
+  const dl = async (fmt: 'pdf' | 'xlsx') => { setBusy(fmt); try { await v5Outcome.report(caseId, fmt, getLang()); } finally { setBusy(''); } };
   return (
     <div>
       <PageHead title={t('fd.title')} sub={t('fd.sub')} actions={<><Button icon={<Download size={16} />} disabled={!!busy} onClick={() => dl('xlsx')}>{t('fd.excel')}</Button>

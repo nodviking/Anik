@@ -208,6 +208,14 @@ def test_new_case_end_to_end(fresh_state: Path, synth: tuple[Path, dict]) -> Non
     assert ok["status"] == "finding"
     pdf = c.get("/api/v5/cases/NEW-2026-0001/report.pdf", headers=io_)
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF") and len(pdf.content) > 2000
+    from pypdf import PdfReader
+    text = "".join(p.extract_text() for p in PdfReader(io.BytesIO(pdf.content)).pages)
+    assert "Cited rows as received" in text and rows[0]["raw"][:20] in text
+    hi = "".join(p.extract_text() for p in PdfReader(io.BytesIO(c.get("/api/v5/cases/NEW-2026-0001/report.pdf?lang=hi", headers=io_).content)).pages)
+    hi = "".join(ch for ch in hi if ch >= " " or ch == "\n")  # text extraction adds control characters at conjunct glyphs
+    # Hindi headings, shaped; extraction keeps the title exact (a vowel sign drawn before its consonant can come out in
+    # display order elsewhere, a limit of PDF text extraction, not of the page)
+    assert "मसौदा विश्लेषण रिपोर्ट" in hi and sum("\u0900" <= ch <= "\u097f" for ch in hi) > 150
     xl = c.get("/api/v5/cases/NEW-2026-0001/report.xlsx", headers=io_)
     from openpyxl import load_workbook as lw
     wb = lw(io.BytesIO(xl.content), read_only=True)

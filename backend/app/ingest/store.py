@@ -40,10 +40,26 @@ CREATE TABLE IF NOT EXISTS v5_mappings (key TEXT PRIMARY KEY, body TEXT NOT NULL
 
 MAX_BYTES = int(float(os.environ.get("ANIK_MAX_UPLOAD_GB", "5")) * 1024**3)
 CHUNK = 8 * 1024 * 1024
-JSON_COLS = ("header", "meta", "quality", "preview", "progress", "candidates")
+JSON_COLS = ("header", "meta", "quality", "preview", "progress", "candidates", "provenance")
 _parse_slots = threading.Semaphore(int(os.environ.get("ANIK_PARSE_SLOTS", "2")))
 _hashers: dict[str, Any] = {}
 _hash_lock = threading.Lock()
+
+
+_migrated: set[str] = set()
+
+
+def _migrate() -> None:
+    """Columns added after the first v5 release: provenance (who sent the file, when it was received) and source
+    (the file the engine reads: the original, or the CSV made from an Excel workbook)."""
+    key = str(state.state_dir())
+    if key in _migrated:
+        return
+    have = {r["name"] for r in state.query("PRAGMA table_info(v5_files)")}
+    for col in ("provenance", "source"):
+        if col not in have:
+            state.execute(f"ALTER TABLE v5_files ADD COLUMN {col} TEXT")
+    _migrated.add(key)
 
 
 def root(case_id: str) -> Path:
@@ -155,7 +171,7 @@ def put_chunk(uid: str, n: int, data: bytes) -> dict[str, Any]:
     return {"received": len(received), "chunks": chunks}
 
 
-def complete_upload(uid: str, by: str, sha_final: str | None = None) -> dict[str, Any]:
+def complete_upload(uid: str, by: str, sha_final: str | None = None, provenance: dict[str, Any] | None = None) -> dict[str, Any]:
     """sha_final: the page's SHA-256, computed chunk by chunk while it sent the file (when it started with "pending")."""
     u = upload(uid)
     if not u:
@@ -175,7 +191,7 @@ def complete_upload(uid: str, by: str, sha_final: str | None = None) -> dict[str
         state.execute("UPDATE v5_uploads SET status = 'failed' WHERE id = ?", (uid,))
         part.unlink(missing_ok=True)
         raise ValueError("The file changed during transfer: the SHA-256 on the unit server differs from the page's. Please upload it again.")
-    fid = new_file(u["case_id"], u["name"], part, sha, by, move=True)
+    fid = new_file(u["case_id"], u["name"], part, sha, by, move=True, provenance=provenance)
     state.execute("UPDATE v5_uploads SET status = 'done', file_id = ? WHERE id = ?", (fid, uid))
     return file(fid) or {}
 
@@ -187,8 +203,16 @@ def _next_id(case_id: str) -> str:
     return f"{case_id}-F{(n['n'] if n else 0) + 1:03d}-{secrets.token_hex(2)}"
 
 
-def new_file(case_id: str, name: str, src: Path, sha: str, by: str, move: bool = False, wait: bool = False) -> str:
-    """Keeps the original write-once, detects the layout, stores the first preview, then imports in the background."""
+def provenance_of(p: dict[str, Any] | None) -> dict[str, str]:
+    """Who sent the file, when it was received and how: free text, kept short, into the chain of custody."""
+    p = p or {}
+    return {k: str(p.get(k) or "").strip()[:200] for k in ("sender", "received_on", "medium") if str(p.get(k) or "").strip()}
+
+
+def new_file(case_id: str, name: str, src: Path, sha: str, by: str, move: bool = False, wait: bool = False, provenance: dict[str, Any] | None = None) -> str:
+    """Keeps the original write-once, detects the layout, stores the first preview, then imports in the background.
+    An Excel workbook is read through a CSV copy of its sheets (sheets.py); the workbook stays the original."""
+    _migrate()
     dup = state.one("SELECT id, name FROM v5_files WHERE case_id = ? AND sha256 = ? AND status != 'duplicate'", (case_id, sha))
     fid = _next_id(case_id)
     orig = root(case_id) / "originals" / f"{fid}_{safe_name(name)}"
@@ -198,19 +222,28 @@ def new_file(case_id: str, name: str, src: Path, sha: str, by: str, move: bool =
     now = time.time()
     state.execute("INSERT INTO v5_files (id, case_id, name, size, sha256, status, original, created_by, created_at) VALUES (?, ?, ?, ?, ?, 'detecting', ?, ?, ?)",
                   (fid, case_id, name, orig.stat().st_size, sha, str(orig), by, now))
-    audit(by, "evidence.uploaded", None, case=case_id, file=safe_name(name), file_id=fid, sha256=sha, size=orig.stat().st_size)
+    prov = provenance_of(provenance)
+    _set(fid, provenance=prov)
+    audit(by, "evidence.uploaded", None, case=case_id, file=safe_name(name), file_id=fid, sha256=sha, size=orig.stat().st_size, provenance=prov)
     if dup:
         _set(fid, status="duplicate", reason=f"Same SHA-256 as {dup['name']}: not imported again.", finished_at=time.time())
         return fid
     saved = {r["key"]: json.loads(r["body"]) for r in state.query("SELECT key, body FROM v5_mappings")}
+    read = orig
     try:
-        d = detect.detect(orig, name, saved)
+        from . import sheets
+        if sheets.kind(orig):
+            read = root(case_id) / "converted" / f"{fid}.csv"
+            read.parent.mkdir(parents=True, exist_ok=True)
+            info = sheets.to_csv(orig, read)
+            _set(fid, source=str(read), meta={"workbook": info})
+        d = detect.detect(read, name, saved)
     except Exception as e:  # noqa: BLE001
         _set(fid, status="failed", reason=f"The file could not be read: {type(e).__name__}.", finished_at=time.time())
         return fid
     lay = d.layout
-    pv = engine.preview(orig, d) if d.header else None
-    _set(fid, header=d.header, header_line=d.header_line, meta=d.meta, preview=pv, candidates=d.candidates, kind=d.kind, request=d.request,
+    pv = engine.preview(read, d) if d.header else None
+    _set(fid, header=d.header, header_line=d.header_line, meta={**d.meta, **({"workbook": info} if read != orig else {})}, preview=pv, candidates=d.candidates, kind=d.kind, request=d.request,
          operator=lay.operator if lay else None, layout=lay.code if lay else None, label=lay.label if lay else None, family=lay.family if lay else None)
     if lay is None:
         if not d.header:
@@ -236,7 +269,7 @@ def _import(fid: str, d: Detected, by: str) -> None:
     with _parse_slots:
         _set(fid, status="reading", progress={"stage": "reading", "rows": 0})
         try:
-            q = engine.run(Path(f["original"]), d, fid, out, progress=lambda p: _set(fid, progress=p))
+            q = engine.run(Path(f.get("source") or f["original"]), d, fid, out, progress=lambda p: _set(fid, progress=p))
         except Exception as e:  # noqa: BLE001  shown to the officer, never a silent zero
             _set(fid, status="failed", reason=f"Recognised as {d.layout.operator if d.layout else 'unknown'}, but the import stopped: {type(e).__name__}: {str(e)[:160]}", finished_at=time.time())
             audit("Automation", "evidence.import.failed", None, case=f["case_id"], file_id=fid)
@@ -258,10 +291,12 @@ def _set(fid: str, **kv: Any) -> None:
 
 
 def file(fid: str) -> dict[str, Any] | None:
+    _migrate()
     return _row(state.one("SELECT * FROM v5_files WHERE id = ?", (fid,)))
 
 
 def files(case_id: str) -> list[dict[str, Any]]:
+    _migrate()
     return [_row(r) for r in state.query("SELECT * FROM v5_files WHERE case_id = ? ORDER BY created_at", (case_id,))]  # type: ignore[misc]
 
 
@@ -288,7 +323,7 @@ def save_mapping(fid: str, fields: dict[str, str | None], operator: str, family:
     state.execute("INSERT INTO v5_mappings (key, body, by, at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET body = excluded.body, by = excluded.by, at = excluded.at",
                   (key, json.dumps(body), by, time.time()))
     audit(by, "evidence.mapping.saved", None, case=f["case_id"], file_id=fid, key=key)
-    d = detect.detect(Path(f["original"]), f["name"], {key: body})
+    d = detect.detect(Path(f.get("source") or f["original"]), f["name"], {key: body})
     if d.layout is None:
         raise ValueError("The mapping could not be applied.")
     _set(fid, status="queued", reason=None, operator=operator, layout=d.layout.code, label=d.layout.label, family=family, kind=d.kind, request=d.request)

@@ -78,7 +78,10 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
       )}
       <section className="section" style={{ marginTop: 16 }}>
         <h2>{t('q.custody')}</h2>
-        <KV rows={[[t('q.sha'), <code key="s" className="mono small">{f.sha256}</code>], [t('q.size'), fmtBytes(f.size)], [t('q.by'), <span key="b" data-data>{f.created_by}</span>]]} />
+        <KV rows={[[t('q.sha'), <code key="s" className="mono small">{f.sha256}</code>], [t('q.size'), fmtBytes(f.size)], [t('q.by'), <span key="b" data-data>{f.created_by}</span>],
+          [t('up.sender'), <span key="p1" data-data>{f.provenance?.sender || t('q.notGiven')}</span>], [t('up.receivedOn'), <span key="p2" data-data>{(f.provenance?.received_on || '').replace('T', ' ') || t('q.notGiven')}</span>],
+          [t('up.medium'), f.provenance?.medium ? t(`up.m.${f.provenance.medium.replace(/ /g, '')}` as 'up.m.Email') : t('q.notGiven')],
+          ...((f.meta as { workbook?: { kind: string; sheets: { sheet: string; lines: number }[] } } | undefined)?.workbook ? [[t('q.workbook'), <span key="w" data-data>{((f.meta as { workbook: { kind: string; sheets: { sheet: string; lines: number }[] } }).workbook.sheets).map((x) => `${x.sheet} (${x.lines})`).join(', ')}</span>] as [string, React.ReactNode]] : [])]} />
       </section>
     </div>
   );

@@ -21,6 +21,7 @@ export default function AddEvidence() {
   const q = useV5Files(caseId);
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
+  const [prov, setProv] = useState({ sender: '', received_on: '', medium: 'Email' });
   const input = useRef<HTMLInputElement>(null);
   const limit = q.data?.limit_bytes || 5 * 1024 ** 3;
   const add = (fs: FileList | null) => {
@@ -37,7 +38,7 @@ export default function AddEvidence() {
       const ctl = new AbortController();
       upd(i, { ctl });
       try {
-        const result = await uploadFile(caseId, it.file, (p) => upd(i, { p }), ctl.signal);
+        const result = await uploadFile(caseId, it.file, (p) => upd(i, { p }), ctl.signal, prov);
         upd(i, { result });
       } catch (e) {
         upd(i, { error: e instanceof ApiError ? e.message : t('up.failed') });
@@ -47,12 +48,19 @@ export default function AddEvidence() {
     setBusy(false);
   };
   const live = (id?: string) => q.data?.files.find((f) => f.id === id);
-  const ready = items.some((i) => !i.result && !i.error);
+  const ready = items.some((i) => !i.result && !i.error) && !!prov.sender.trim() && !!prov.received_on;
   return (
     <div>
       <PageHead title={t('up.title')} sub={t('up.sub', { limit: fmtBytes(limit) })}
         actions={<><Button onClick={() => nav(`/cases/${caseId}/evidence`)}>{t('up.back')}</Button>
           <Button kind="primary" className="main" icon={<Upload size={18} />} disabled={!ready || busy} onClick={start}>{busy ? t('up.sending') : t('up.start')}</Button></>} />
+      <fieldset className="row" style={{ gap: 16, flexWrap: 'wrap', alignItems: 'flex-end', border: 0, padding: 0, marginBottom: 12 }}>
+        <legend className="small">{t('up.prov')}</legend>
+        <label className="small">{t('up.sender')} *<input className="input" required value={prov.sender} placeholder={t('up.senderEx')} onChange={(e) => setProv({ ...prov, sender: e.target.value })} /></label>
+        <label className="small">{t('up.receivedOn')} *<input className="input" type="datetime-local" required value={prov.received_on} onChange={(e) => setProv({ ...prov, received_on: e.target.value })} /></label>
+        <label className="small">{t('up.medium')}<select className="input" value={prov.medium} onChange={(e) => setProv({ ...prov, medium: e.target.value })}>
+          {['Email', 'Operator portal', 'Pen drive', 'CD or DVD', 'By hand'].map((m) => <option key={m} value={m}>{t(`up.m.${m.replace(/ /g, '')}` as 'up.m.Email')}</option>)}</select></label>
+      </fieldset>
       <div className="empty" style={{ cursor: 'pointer' }} role="button" tabIndex={0} onClick={() => input.current?.click()} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') input.current?.click(); }}
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}>
         <p><strong>{t('up.drop')}</strong></p>

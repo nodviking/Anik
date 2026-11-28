@@ -17,7 +17,7 @@ export interface V5File {
   kind: 'cdr' | 'tower' | 'ipdr' | null; request: string | null; status: string; reason: string | null; quality: Quality | null;
   progress: { stage?: string; rows?: number; part?: number; parts?: number; proposed?: Record<string, string | null>; key?: string } | null;
   created_by: string; created_at: number; finished_at: number | null; header: string[] | null; header_line: number | null;
-  sha256?: string; meta?: Record<string, string>; preview?: { header: string[]; header_line: number; rows: { line: number; cells: string[] }[] }; candidates?: [string, number][];
+  sha256?: string; meta?: Record<string, unknown>; provenance?: Partial<Provenance> | null; preview?: { header: string[]; header_line: number; rows: { line: number; cells: string[] }[] }; candidates?: [string, number][];
 }
 export interface Subject { value: string; kind: 'number' | 'imei'; label: string; source: 'file' | 'officer'; file_id: string | null }
 export interface LayoutInCase { key: string; operator: string; layout: string; label: string; columns: number; files: number }
@@ -71,7 +71,8 @@ export interface CompareResult { sides: CompareSide[]; differences: { metric: st
 export interface UploadProgress { sent: number; size: number; stage: 'hashing' | 'sending' | 'checking' | 'done'; retries: number }
 
 /** Sends one file in slices with a retry per slice, resuming the parts the unit server already has. */
-export async function uploadFile(caseId: string, file: File, onProgress: (p: UploadProgress) => void, signal?: AbortSignal): Promise<V5File> {
+export interface Provenance { sender: string; received_on: string; medium: string }
+export async function uploadFile(caseId: string, file: File, onProgress: (p: UploadProgress) => void, signal?: AbortSignal, provenance?: Provenance): Promise<V5File> {
   const start = await post<{ id: string; chunk: number; received: number[] }>(`/api/v5/cases/${encodeURIComponent(caseId)}/uploads`, { name: file.name, size: file.size, sha256: 'pending' });
   const have = new Set(start.received);
   const size = start.chunk;
@@ -98,7 +99,7 @@ export async function uploadFile(caseId: string, file: File, onProgress: (p: Upl
     onProgress({ sent: Math.min(sent, file.size), size: file.size, stage: 'sending', retries });
   }
   onProgress({ sent: file.size, size: file.size, stage: 'checking', retries });
-  const f = await post<V5File>(`/api/v5/uploads/${start.id}/complete`, { sha256: hash.hex() });
+  const f = await post<V5File>(`/api/v5/uploads/${start.id}/complete`, { sha256: hash.hex(), provenance });
   onProgress({ sent: file.size, size: file.size, stage: 'done', retries });
   return f;
 }
@@ -120,8 +121,8 @@ export const v5Outcome = {
   save: (caseId: string, text: string, facts: AskFact[]) => post<V5Finding>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings`, { text, facts, source: 'assistant' }),
   rows: (caseId: string, fid: string) => post<{ file: string; line: number; header: string; raw: string }[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings/${fid}/rows`, {}),
   decide: (caseId: string, fid: string, verify: boolean, checked: number) => post<V5Finding>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings/${fid}/decide`, { verify, checked }),
-  async report(caseId: string, fmt: 'pdf' | 'xlsx') {
-    const r = await fetch(apiBase() + `/api/v5/cases/${encodeURIComponent(caseId)}/report.${fmt}`, { credentials: 'same-origin', headers: apiHeaders() });
+  async report(caseId: string, fmt: 'pdf' | 'xlsx', lang = 'en') {
+    const r = await fetch(apiBase() + `/api/v5/cases/${encodeURIComponent(caseId)}/report.${fmt}?lang=${lang}`, { credentials: 'same-origin', headers: apiHeaders() });
     if (!r.ok) throw new ApiError(r.status, 'The report could not be made.');
     downloadBlob(`${caseId}-draft-report.${fmt}`, await r.blob());
   },

@@ -2,7 +2,8 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-29 00:43 (this commit) fix(import): the field check on the organisers' sample flags no file; coverage requires it
+- 2026-11-29 00:56 (this commit) feat(evidence, report): provenance on upload, Excel operator files, Hindi PDF report
+- 2026-11-29 00:43 8392300 fix(import): the field check on the organisers' sample flags no file; coverage requires it
 - 2026-11-29 00:39 cedb17d feat(demo): the demo starts on the v5 path; old demo behind ANIK_LEGACY_DEMO=1; Hindi on every reachable route
 - 2026-11-28 23:56 9553d35 feat(ask): the model routes v5 questions; rules stay the fallback; routing score 15 of 15 with Ollama and Groq, 12 of 15 with rules
 - 2026-11-28 22:22 1bd7ded docs(v5): test report for Part D; screenshots retaken; two render guards

@@ -65,6 +65,7 @@ const files = readdirSync(SYN).filter((f) => f.endsWith('.csv')).map((f) => `${S
 if (big) files.push(big);
 await step('upload', async () => {
   await page.goto(`${base}/cases/${caseId}/evidence/upload`); await wait(1500);
+  await page.fill('fieldset input >> nth=0', 'Nodal officer, operator (synthetic)'); await page.fill('input[type=datetime-local]', '2026-08-02T11:00');
   await page.setInputFiles('input[type=file]', files);
   await shot('03-upload-chosen');
   const t0 = Date.now();
@@ -90,7 +91,7 @@ await step('data quality', async () => {
   const f = byLayout('DOT22', 'Jio', 'cdr');
   await page.goto(`${base}/cases/${caseId}/evidence/${f.id}/quality`); await wait(1500);
   const tx = await text();
-  rec('data quality', /Rows read/.test(tx) && /Total stated in the file/.test(tx) && /the same as the rows read/.test(tx), `${f.name}: rows read, declared total matched, skipped reasons listed`);
+  rec('data quality', /Rows read/.test(tx) && /Total stated in the file/.test(tx) && /the same as the rows read/.test(tx) && tx.includes('Nodal officer, operator (synthetic)'), `${f.name}: rows read, declared total matched, skipped reasons listed, received from and on in the custody`);
   await shot('04-quality');
 });
 
@@ -243,7 +244,7 @@ await step('draft report', async () => {
   const xl = `${out}/report.xlsx`; await d2.saveAs(xl);
   const head = readFileSync(pdf).subarray(0, 5).toString();
   const py = execFileSync(`${ROOT}/backend/.venv/bin/python`, ['-c', `import sys,openpyxl;wb=openpyxl.load_workbook(sys.argv[1],read_only=True);r=list(wb['Cited rows'].iter_rows(values_only=True));print(len(r)-1, bool(r[1][5]) if len(r)>1 else False)`, xl]).toString().trim();
-  const pdfText = readFileSync(pdf).includes('Cited rows as received') ? 'True' : 'False';  // page streams are written uncompressed
+  const pdfText = execFileSync(`${ROOT}/backend/.venv/bin/python`, ['-c', 'import sys;from pypdf import PdfReader;print("Cited rows as received" in "".join(p.extract_text() for p in PdfReader(sys.argv[1]).pages))', pdf]).toString().trim();
   rec('draft report: PDF and Excel open with the cited rows', head === '%PDF-' && py.split(' ')[1] === 'True' && pdfText === 'True', `PDF ${statSync(pdf).size} bytes with the cited rows section; Excel cited rows: ${py.split(' ')[0]}`);
 });
 
