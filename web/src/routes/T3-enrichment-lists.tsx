@@ -29,7 +29,7 @@ export default function EnrichmentLists() {
   };
   return (
     <>
-      <PageHead title="Enrichment lists" sub="Reference values shown beside records, never written into them. Each value names its list and version." actions={d?.can_edit && !edit && <Button kind="primary" onClick={startEdit}>Save a new version</Button>} />
+      <PageHead title="Enrichment lists" sub="Values shown beside records, never written into them. Each names its list and version." actions={d?.can_edit && !edit && <Button kind="primary" onClick={startEdit}>Save a new version</Button>} />
       <Tabs active={name} onChange={(k) => { setSp({ list: k }); setEdit(false); setMsg(null); }} items={NAMES.map(([k, l]) => ({ key: k, label: l }))} />
       {q.down ? <AutomationPaused /> : !d ? <p className="muted">{q.error || 'Loading the list.'}</p> : (
         <div className="grid">
