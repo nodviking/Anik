@@ -41,6 +41,7 @@ function Form({ d, caseId, setCaseId, sp }: { d: Awaited<ReturnType<typeof requi
         <Button icon={<Printer size={16} />} onClick={() => window.print()}>Print letter</Button>
         <Button kind="primary" onClick={() => setSent(true)}>Mark as sent</Button>
       </>} />
+      {sp.get('draft') && <Banner>Started from automatic draft {sp.get('draft')}. Check every field before submitting, and add the legal authority, the date range with its justification and your signature.</Banner>}
       {warnings.length > 0 && <Banner link={{ label: 'Legal authority', to: `/cases/${caseId}/legal` }}>{warnings[0]}</Banner>}
       {err && <p><strong>{err}</strong></p>}
       <div className="grid">

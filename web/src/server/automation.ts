@@ -55,6 +55,11 @@ export interface RefList {
   history: { version: number; created_at: number; by: string; source_note: string; count: number }[];
 }
 
+export interface ReqDraft {
+  id: string; case_id: string; kind: string; id_type: 'Number' | 'IMEI' | 'IP'; id_value: string; recipient: string; lead: string; sources: string[]; dataset_version: number;
+  job_id: string | null; created_at: number; status: string; note: string; left_for_io: string[];
+}
+
 export const auto = {
   jobs: (caseId?: string, status?: string, limit = 50) => send<Job[]>(`/api/jobs${q({ case: caseId, status, limit })}`),
   job: (id: string) => send<Job>(`/api/jobs/${encodeURIComponent(id)}`),
@@ -73,6 +78,8 @@ export const auto = {
   enrichment: (caseId: string) => send<Enrichment>(`/api/cases/${encodeURIComponent(caseId)}/enrichment`),
   refList: (name: string) => send<RefList>(`/api/reference/${name}`),
   saveRefList: (name: string, rows: Record<string, string>[], source_note: string) => send<RefList>(`/api/reference/${name}`, { rows, source_note }),
+  drafts: () => send<ReqDraft[]>('/api/requisition-drafts'),
+  decideDraft: (d: ReqDraft, what: 'dismiss' | 'used') => send<ReqDraft>(`/api/cases/${encodeURIComponent(d.case_id)}/requisition-drafts/${d.id}/${what}`, {}),
   items: (caseId?: string, kind?: string) => send<AutoItem[]>(`/api/automation/items${q({ case: caseId, kind })}`),
   decide: (id: string, what: 'read' | 'accept' | 'dismiss') => send<AutoItem>(`/api/automation/items/${encodeURIComponent(id)}/${what}`, {}),
 };

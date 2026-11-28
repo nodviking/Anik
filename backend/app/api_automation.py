@@ -249,6 +249,33 @@ def mount(app: Any, officer: Any) -> None:
         enr = (s or {}).get("results", {}).get("enrichment", {}).get("rows", [None])[0] if s else None
         return enr or {"lists": {}, "labels": {}, "imei": {}, "number": {}, "ip": {}, "none": True}
 
+    # ---------------------------------------------------------------- drafted requisitions (never sent)
+    from .automation import drafts
+
+    @router.get("/api/requisition-drafts")
+    def drafts_all(o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        if not any(r in ("IO", "SV") for r in o.roles):
+            raise HTTPException(403, "Requisitions are open to IOs and supervisors.")
+        cases = [r["case_id"] for r in state.query("SELECT DISTINCT case_id FROM requisition_drafts")]
+        return [d for cid in cases if allowed(o, "automation.read", cid) for d in drafts.drafts(cid)]
+
+    @router.get("/api/cases/{case_id}/requisition-drafts")
+    def drafts_list(case_id: str, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        if not (allowed(o, "automation.read", case_id) and any(r in ("IO", "SV") for r in o.roles)):
+            raise HTTPException(403, "Requisitions are open to IOs and supervisors of the case.")
+        return drafts.drafts(case_id)
+
+    @router.post("/api/cases/{case_id}/requisition-drafts/{draft_id}/{what}")
+    def drafts_decide(case_id: str, draft_id: str, what: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not (allowed(o, "case.read", case_id) and "IO" in o.roles):
+            raise HTTPException(403, "Only an IO of the case acts on a drafted requisition.")
+        try:
+            return drafts.decide(case_id, draft_id, what, o.id)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
     # ---------------------------------------------------------------- Inbox items
     @router.get("/api/automation/items")
     def items_mine(case: str | None = None, kind: str | None = None, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
