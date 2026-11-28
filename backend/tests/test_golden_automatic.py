@@ -81,3 +81,63 @@ def test_drop_every_file_and_let_automation_do_the_rest(fresh_state, oracle, mon
     assert any(x["id_value"] == "8107354926" for x in drafts.drafts(CASE))
     assert items.for_officer("RJ-CYB-2231", kind="refresh.changed") and items.for_officer("RJ-CYB-2231", kind="briefing")
     assert auditlog.verify_chain()
+
+
+def _drain(d: Path) -> None:
+    last: dict[str, float] = {}
+    for _ in range(40):
+        worker.tick(time.time(), last)
+        last.pop("intake.poll", None)
+        if not runner.list_jobs(status="queued") and not runner.list_jobs(status="running") and not list(d.glob("*.csv")):
+            break
+
+
+def test_add_evidence_runs_the_same_automation_as_the_intake_folder(fresh_state, monkeypatch) -> None:
+    """Security item 5 (demo gap): a file added through Evidence, Add evidence, gets the same treatment as one dropped
+    into the intake folder: write-once original, new dataset version, refresh with What changed, briefing."""
+    import hashlib
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from tests.helpers import auth
+
+    monkeypatch.setattr(assistant, "model_status", lambda max_age_s=5.0: {"mode": "fallback"})
+    monkeypatch.setattr(provider, "load", lambda: {"provider": "ollama", "groq_key": ""})
+    imei = "LEA20261003094512870114_VVM_86617960298290_2119.csv"
+    files = [Path(p) for p in ps03.default_files()]
+    d = cs.intake_dir(CASE)
+    for p in files:
+        if p.name != imei:
+            shutil.copyfile(p, d / p.name)
+            old = time.time() - 5
+            os.utime(d / p.name, (old, old))
+    _drain(d)
+    before = cs.latest_version(CASE)["version"]
+    assert not any(x["kind"] == "new SIM in a subject handset" and x["to"] == "7023849156" for x in refresh.latest(CASE)["results"]["device_changes"]["rows"])
+
+    body = next(p for p in files if p.name == imei).read_bytes()
+    c = TestClient(app, base_url="https://testserver")
+    url = f"/api/cases/{CASE}/evidence?name={imei}&sha256="
+    assert c.post(url + hashlib.sha256(body).hexdigest(), content=body, headers={**auth("RJ-AUD-0207"), "content-type": "application/octet-stream"}).status_code == 403
+    assert c.post(url + "0" * 64, content=body, headers={**auth("RJ-CYB-2231"), "content-type": "application/octet-stream"}).status_code == 400
+    r = c.post(url + hashlib.sha256(body).hexdigest(), content=body, headers={**auth("RJ-CYB-2231"), "content-type": "application/octet-stream"})
+    assert r.status_code == 202 and r.json()["job_id"]
+    _drain(d)
+
+    # the same pipeline: imported, a new dataset version, its refresh with the new SIM in What changed, a briefing
+    o = next(x for x in cs.originals(CASE) if x["name"] == imei)
+    assert o["status"] == cs.IMPORTED and "Add evidence" in o["placed_by"]
+    v = cs.latest_version(CASE)["version"]
+    assert v == before + 1
+    snap = refresh.latest(CASE)
+    assert snap["version"] == v and any(x["kind"] == "new SIM in a subject handset" and x["to"] == "7023849156" for x in snap["results"]["device_changes"]["rows"])
+    assert any("7023849156" in ln["text"] for ln in snap["lines"])
+    b = briefing.latest(CASE)
+    assert b and b["dataset_version"] == v
+    assert items.for_officer("RJ-CYB-2231", kind="refresh.changed")
+    # the same file again is a duplicate, held, not a second version
+    r2 = c.post(url + hashlib.sha256(body).hexdigest(), content=body, headers={**auth("RJ-CYB-2231"), "content-type": "application/octet-stream"})
+    _drain(d)
+    assert r2.status_code == 202 and cs.latest_version(CASE)["version"] == v
+    assert auditlog.verify_chain()

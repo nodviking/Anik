@@ -16,7 +16,7 @@ Sign in as `RJ-CYB-2231` (password `Anik@2026`, training code on screen). Open a
 | Time | Do | Say |
 |---|---|---|
 | 0:00 | Case CR-2026-0214, **Evidence**, tab **Intake folder**. | "Operators send exports; we drop them into this folder. No mapping, no clicks." |
-| 0:15 | Copy the IMEI-wise CDR into the intake folder. Within about 10 seconds it appears as **Imported automatically**. Open its row: chain of custody, both hashes. | "Same pipeline as Add evidence: hash, write-once copy, saved format, every date checked. Anything unknown would wait here instead." |
+| 0:15 | Copy the IMEI-wise CDR into the intake folder (or add it through **Add evidence**: the same job runs). Within about 10 seconds it appears as **Imported automatically**. Open its row: chain of custody, both hashes. | "Same pipeline as Add evidence: hash, write-once copy, saved format, every date checked. Anything unknown would wait here instead." |
 | 0:45 | **Overview**, card **What changed**: "New SIM 7023849156 in the handset of S6 ..." with its citation. | "Every new dataset version is analysed again. Each line names its query, its version and its rows." |
 | 1:05 | Bell: the refresh and the **Case briefing**. Open **Ask**: the briefing is the first item, marked Prepared automatically. Press **Ask about this** on one line. | "The briefing is written from query results only, through the same validator as Ask. The model only chooses the order." |
 | 1:30 | Subject **S1**: press **Watch** and give the reason "Followed the hand over route". Then copy the tower dump file into the intake folder. | "Watchlists check every new version, in every case." |

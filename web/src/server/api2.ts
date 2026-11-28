@@ -3,7 +3,7 @@ import { db, getCase, nextId, officerName, touchData } from './store';
 import { audit } from './audit';
 import { ApiError, caseAccess, ctx, hasRole, memberOf, requireEdit } from './session';
 import { addRecent, notify, now, ready, rt } from './core';
-import { unitHealth, unitHasCase, unitRoute, unitWarm, type RouteChoice } from './unit';
+import { unitAddEvidence, unitHealth, unitHasCase, unitRoute, unitWarm, type RouteChoice } from './unit';
 import * as A from './analytics';
 import * as X3 from './analytics3';
 import * as I from './ingest';
@@ -31,36 +31,15 @@ export const evidence = {
     return { ...a, files, auth, jobs: db.jobs.filter((j) => j.caseId === caseId && j.status !== 'Done'), hasAuthority: auth.length > 0 };
   }),
   upload: async (caseId: string, name: string, bytes: Uint8Array, clientHash: string, prov: Provenance, typeOverride?: FileType, duplicateReason?: string) => {
-    await I.loadXlsx();
-    return rt(() => {
-      const c = ctx(); requireEdit(c, caseId);
-      if (!hasRole(c, 'IO', 'AN')) throw new ApiError(403, 'Only investigating officers and analysts can add files.');
-      let f: EvidenceFile;
-      try { f = I.receive({ caseId, name, bytes, clientHash, provenance: prov, officer: c.officer.id, typeOverride, duplicateReason }); }
-      catch (e) { if (e instanceof I.IngestError) throw new ApiError(e.code === 'duplicate' ? 409 : 400, e.message); throw e; }
-      const job = { id: nextId('J', 3), kind: 'Import', caseId, label: `Processing ${f.name}`, progress: 5, status: 'Running' as const, startedAt: now(), minutesLeft: Math.max(1, Math.round(f.rowsTotal / 4000)) };
-      db.jobs.push(job);
-      if (f.formatId) {
-        f.status = 'Processing';
-        const stepJob = (p: number) => setTimeout(() => {
-          job.progress = p;
-          if (p >= 100) {
-            try { I.applyMapping({ fileId: f.id, mapping: f.mapping!, dateOrder: (f.dateFormat as I.DateOrder) || 'DMY', officer: c.officer.id, route: 'D2' }); }
-            catch { f.status = 'Needs mapping'; }
-            (job as { status: string }).status = 'Done';
-            const issues = Object.values(f.issues).reduce((x, y) => x + y, 0);
-            notify({ to: c.officer.id, category: 'Data', caseId, text: `${f.name} is ready. ${f.rowsClean} rows, ${issues} issues to review.`, href: `/cases/${caseId}/evidence/${f.id}/quality`, action: 'Open quality report', detail: `Format ${f.formatMatch?.name}. SHA-256 ${f.sha256.slice(0, 10)}.` });
-          } else stepJob(p + 30);
-        }, 500);
-        stepJob(35);
-      } else {
-        job.status = 'Done' as never;
-        notify({ to: c.officer.id, category: 'Data', caseId, text: `${f.name} needs column mapping.`, href: `/cases/${caseId}/evidence/${f.id}/mapping`, action: 'Map columns', detail: 'No saved operator format matched the header.' });
-      }
-      return strip(f);
-    }, 200);
-  },
-  detail: (caseId: string, fileId: string) => rt(() => {
+    const out = await uploadInPage(caseId, name, bytes, clientHash, prov, typeOverride, duplicateReason);
+    // the same automation as the intake folder: the unit server imports it as a new dataset version, then refreshes
+    // the analyses, writes What changed and the briefing. Without the unit server the file stays a manual import here.
+    const u = await unitAddEvidence(caseId, name, bytes, clientHash);
+    const f = db.files.find((x) => x.id === out.id);
+    if (f) f.custody.push({ at: now(), by: 'System', what: !u ? 'Automation is paused because the unit server is not running. Imported on this page only.'
+      : 'job_id' in u ? `Sent to the unit server for the automatic analysis (job ${u.job_id}): new dataset version, What changed and briefing` : `Not analysed automatically: ${u.error}`, hashOk: true });
+    return f ? strip(f) : out;
+  },  detail: (caseId: string, fileId: string) => rt(() => {
     const c = ctx(); const a = caseAccess(c, caseId);
     const f = db.files.find((x) => x.id === fileId && x.caseId === caseId);
     if (!f) throw new ApiError(404, 'File not found.');
@@ -818,4 +797,37 @@ export function stagesOf(f: EvidenceFile): Stage[] {
     { key: 'checked', label: 'Checked', state: mapped ? 'done' : 'wait', detail: mapped ? (issues.length ? issues.map(([k, n]) => `${n} ${k.replace(/_/g, ' ')}`).join(', ') + '.' : 'No problems found.') : 'Waiting for mapping.', ms: mapped ? 15 + Math.round(rows / 90) : 0, rowsIn: mapped ? rows : undefined, rowsOut: mapped ? f.rowsClean : undefined, href: mapped ? `${base}/quality` : undefined },
     { key: 'published', label: 'Published', state: mapped && f.status !== 'Excluded' ? 'done' : 'wait', detail: f.status === 'Excluded' ? 'Excluded from analysis by an officer.' : v ? `Dataset version ${v.n}, ${v.records} records in the case. Analyses rerun.` : mapped ? 'In the current dataset version.' : 'Waiting for mapping.', ms: mapped ? 30 : 0, rowsOut: mapped && f.status !== 'Excluded' ? f.rowsClean : undefined },
   ];
+}
+
+async function uploadInPage(caseId: string, name: string, bytes: Uint8Array, clientHash: string, prov: Provenance, typeOverride?: FileType, duplicateReason?: string): Promise<ReturnType<typeof strip>> {
+  await I.loadXlsx();
+  return rt(() => {
+
+
+      const c = ctx(); requireEdit(c, caseId);
+      if (!hasRole(c, 'IO', 'AN')) throw new ApiError(403, 'Only investigating officers and analysts can add files.');
+      let f: EvidenceFile;
+      try { f = I.receive({ caseId, name, bytes, clientHash, provenance: prov, officer: c.officer.id, typeOverride, duplicateReason }); }
+      catch (e) { if (e instanceof I.IngestError) throw new ApiError(e.code === 'duplicate' ? 409 : 400, e.message); throw e; }
+      const job = { id: nextId('J', 3), kind: 'Import', caseId, label: `Processing ${f.name}`, progress: 5, status: 'Running' as const, startedAt: now(), minutesLeft: Math.max(1, Math.round(f.rowsTotal / 4000)) };
+      db.jobs.push(job);
+      if (f.formatId) {
+        f.status = 'Processing';
+        const stepJob = (p: number) => setTimeout(() => {
+          job.progress = p;
+          if (p >= 100) {
+            try { I.applyMapping({ fileId: f.id, mapping: f.mapping!, dateOrder: (f.dateFormat as I.DateOrder) || 'DMY', officer: c.officer.id, route: 'D2' }); }
+            catch { f.status = 'Needs mapping'; }
+            (job as { status: string }).status = 'Done';
+            const issues = Object.values(f.issues).reduce((x, y) => x + y, 0);
+            notify({ to: c.officer.id, category: 'Data', caseId, text: `${f.name} is ready. ${f.rowsClean} rows, ${issues} issues to review.`, href: `/cases/${caseId}/evidence/${f.id}/quality`, action: 'Open quality report', detail: `Format ${f.formatMatch?.name}. SHA-256 ${f.sha256.slice(0, 10)}.` });
+          } else stepJob(p + 30);
+        }, 500);
+        stepJob(35);
+      } else {
+        job.status = 'Done' as never;
+        notify({ to: c.officer.id, category: 'Data', caseId, text: `${f.name} needs column mapping.`, href: `/cases/${caseId}/evidence/${f.id}/mapping`, action: 'Map columns', detail: 'No saved operator format matched the header.' });
+      }
+      return strip(f);
+    }, 200);
 }

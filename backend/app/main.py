@@ -335,3 +335,7 @@ api_automation.mount(app, officer)
 from . import auth_api  # noqa: E402
 
 auth_api.mount(app, officer)
+
+from . import evidence_api  # noqa: E402
+
+evidence_api.mount(app, officer)

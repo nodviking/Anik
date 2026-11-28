@@ -64,11 +64,13 @@ def _move_done(p: Path) -> None:
 @runner.register("intake.file", "Import a file from the intake folder", timeout_s=120, max_attempts=2)
 def intake_file(ctx: runner.JobCtx) -> dict[str, Any]:
     case_id, i = ctx.case_id or "", ctx.inputs
-    if not settings.enabled(case_id, "intake"):
+    manual = bool(i.get("manual"))  # added by an officer in Evidence, Add evidence: the officer chose to import it
+    if not manual and not settings.enabled(case_id, "intake"):
         raise runner.Skip("Automatic intake is off or paused for this case.")
     src = Path(i["path"])
     if not src.exists():
         raise runner.Skip("The file is no longer in the intake folder.")
+    where = "Added through Add evidence" if manual else "Placed in the intake folder"
     sha_now = cs.sha256_file(src)
     if sha_now != i["sha256"]:
         raise RuntimeError("The file changed after it was seen; it will be taken again when it settles.")
@@ -76,7 +78,7 @@ def intake_file(ctx: runner.JobCtx) -> dict[str, Any]:
     stored_sha = cs.sha256_file(stored)
     seen = float(i["seen_at"])
     custody = [
-        {"at": seen, "by": i["placed_by"], "what": f"Placed in the intake folder on station {i['station']}", "hashOk": True},
+        {"at": seen, "by": i["placed_by"], "what": f"{where} on station {i['station']}", "hashOk": True},
         {"at": seen, "by": ctx.actor(), "what": f"SHA-256 at intake {sha_now}", "hashOk": True},
         {"at": time.time(), "by": ctx.actor(), "what": f"Write-once copy kept; SHA-256 again {stored_sha}", "hashOk": stored_sha == sha_now},
     ]
@@ -111,8 +113,8 @@ def intake_file(ctx: runner.JobCtx) -> dict[str, Any]:
 
     rows = ps03._rows(stored)
     cs.record(case_id, **base, status=cs.IMPORTED, operator=fmt[0], req=fmt[1], rows=len(rows), damaged=int(any(r["damaged"] for r in rows)),
-              custody=[*custody, {"at": time.time(), "by": ctx.actor(), "what": f"Imported automatically: {fmt[0]} by {fmt[1]}, {len(rows)} rows, each keeping file and row", "hashOk": True}])
-    v = cs.new_version(case_id, f"intake of {i['name']}", ctx.job["id"])
+              custody=[*custody, {"at": time.time(), "by": ctx.actor(), "what": f"Imported{'' if manual else ' automatically'}: {fmt[0]} by {fmt[1]}, {len(rows)} rows, each keeping file and row", "hashOk": True}])
+    v = cs.new_version(case_id, f"{'Add evidence' if manual else 'intake'} of {i['name']}", ctx.job["id"])
     cs.update(case_id, sha_now, seen, dataset_version=v["version"])
     audit(ctx.actor(), "evidence.intake.imported", None, case=case_id, job=ctx.job["id"], file=i["name"], sha256=sha_now, rows=len(rows), dataset_version=v["version"])
     _move_done(src)

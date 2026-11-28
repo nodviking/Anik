@@ -98,3 +98,18 @@ export async function sendText(path: string): Promise<string | null> {
     return null;
   }
 }
+
+/** Add evidence on the unit server: the same intake job as the intake folder, so the refresh, What changed and the
+ * briefing follow. Returns the job ID, or null when the unit server is not reachable or refused the file. */
+export async function unitAddEvidence(caseId: string, name: string, bytes: Uint8Array, sha256: string): Promise<{ job_id: string } | { error: string } | null> {
+  if (typeof fetch === 'undefined' || typeof window === 'undefined') return null;
+  try {
+    const r = await fetch(`${apiBase()}/api/cases/${encodeURIComponent(caseId)}/evidence?name=${encodeURIComponent(name)}&sha256=${sha256}`,
+      { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...apiHeaders() }, body: bytes as BodyInit });
+    const j = await r.json().catch(() => ({}));
+    if (j && j.unit === 'down') return null;
+    return r.ok ? j : { error: j.detail || `The unit server refused the file (${r.status}).` };
+  } catch {
+    return null;
+  }
+}
