@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ARTICLES, GLOSSARY } from '../content/help';
 import { Button, Dialog, Field, PageHead } from '../components/ui';
 import { me } from '../lib/api';
+import { startWalkthrough } from '../components/Saathi';
 
 export default function HelpCentre() {
   const [sp, setSp] = useSearchParams();
@@ -14,7 +15,7 @@ export default function HelpCentre() {
   const groups = [...new Set(arts.map((a) => a.group))];
   return (
     <>
-      <PageHead title="Help centre" sub="Short task-based articles. Press F1 on any page for the article about that page." actions={<Button kind="primary" onClick={() => setContact(true)}>Contact administrator</Button>} />
+      <PageHead title="Help centre" sub="Short task-based articles. Press F1 on any page for the article about that page." actions={<><Button onClick={() => startWalkthrough()}>Take the tour with Saathi</Button><Button kind="primary" onClick={() => setContact(true)}>Contact administrator</Button></>} />
       <input className="input big" style={{ maxWidth: 560, marginBottom: 24 }} aria-label="Search help" placeholder="Search articles and the glossary" value={sp.get('q') || ''} onChange={(e) => setSp(e.target.value ? { q: e.target.value } : {})} />
       <div className="grid">
         <div className="span-8 stack">

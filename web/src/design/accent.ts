@@ -1,7 +1,7 @@
 // Accent colour derivation in OKLCH. One input colour gives every accent token, each checked for WCAG contrast.
-// Presets for the temporary accent switcher; the default is the StoreEnv orange.
+// Presets for the temporary accent switcher; the default is the ANIK green from styles/tokens.css.
 export const PRESETS: { name: string; hex: string }[] = [
-  { name: 'StoreEnv orange', hex: '#FF5A1F' }, { name: 'Blue', hex: '#2F6FEB' }, { name: 'Green', hex: '#0F9D76' }, { name: 'Violet', hex: '#7C4DFF' },
+  { name: 'ANIK green', hex: '#22B85F' }, { name: 'StoreEnv orange', hex: '#FF5A1F' }, { name: 'Blue', hex: '#2F6FEB' }, { name: 'Violet', hex: '#7C4DFF' },
   { name: 'Rose', hex: '#E0245E' }, { name: 'Rust', hex: '#C2410C' }, { name: 'Teal', hex: '#0891B2' }, { name: 'Navy', hex: '#1F3A68' },
 ];
 export const DEFAULT_ACCENT = PRESETS[0].hex;
@@ -53,8 +53,14 @@ export function storedAccent(): string | null {
   try { const v = localStorage.getItem(KEY); return v && isHex(v) ? v : null; } catch { return null; }
 }
 export function applyAccent(hex: string | null, persist = false) {
-  const t = deriveAccent(hex || DEFAULT_ACCENT);
   const r = document.documentElement.style;
+  if (!hex) {  // back to the theme in tokens.css
+    for (const k of ['--accent', '--accent-ink', '--accent-btn', '--accent-soft', '--accent-deep', '--accent-line']) r.removeProperty(k);
+    if (persist) { try { localStorage.removeItem(KEY); } catch { /* storage blocked */ } }
+    window.dispatchEvent(new CustomEvent('trn-accent', { detail: deriveAccent(DEFAULT_ACCENT) }));
+    return;
+  }
+  const t = deriveAccent(hex);
   r.setProperty('--accent', t.accent); r.setProperty('--accent-ink', t.ink); r.setProperty('--accent-btn', t.btn);
   r.setProperty('--accent-soft', t.soft); r.setProperty('--accent-deep', t.deep); r.setProperty('--accent-line', t.line);
   if (persist) { try { if (hex) localStorage.setItem(KEY, hex); else localStorage.removeItem(KEY); } catch { /* storage blocked */ } }

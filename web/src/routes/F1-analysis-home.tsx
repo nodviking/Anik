@@ -10,6 +10,7 @@ import { Load, PageHead, useApi } from '../components/ui';
 import { MiniBars, RankBars, Spark, WidgetBoard, useRestoreScroll, type Slot, type WidgetDef, type WidgetSize } from '../components/WidgetBoard';
 import { TOOLS, toolPath } from '../components/AnalyseFrame';
 import { fmtDate, fmtInt, fmtMsisdn, fmtWhen } from '../lib/format';
+import { SaathiTip } from '../components/Saathi';
 
 type D = Awaited<ReturnType<typeof analyseBoard.widgets>>;
 
@@ -151,6 +152,7 @@ export default function AnalyseHome() {
   return (
     <div>
       <PageHead title="Analyse." sub="Key leads first, then the tools to start with. Every figure opens the rows behind it." />
+      <SaathiTip id="analyse-start">Start with the three key leads below. Press any figure to see the rows behind it, or open a tool from Start here.</SaathiTip>
       <Tiers caseId={caseId} />
       <Load q={q} lines={8}>
         {(d) => {

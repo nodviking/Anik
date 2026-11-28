@@ -13,6 +13,7 @@ import { db } from '../server/store';
 import { useSession } from '../shells/session';
 import { downloadBlob } from '../lib/download';
 import { SampleFiles } from './D2-add-evidence';
+import { SaathiTip } from '../components/Saathi';
 
 export function Pipeline({ stages }: { stages: Stage[] }) {
   return (
@@ -117,6 +118,7 @@ export default function EvidenceFiles() {
               </section>
             ))}{d.jobs.length > 0 && <p className="small muted">{d.jobs.length} job{d.jobs.length === 1 ? '' : 's'} running.</p>}</div>
           )}
+          {tab === 'intake' && <SaathiTip id="intake-folder">Copy operator files into the folder below and I import them on my own when their layout is known. Anything I am not sure of waits here for you.</SaathiTip>}
           {tab === 'intake' && <IntakePanel caseId={caseId} canAct={!!s?.roles.some((r) => r === 'IO' || r === 'AN')} />}
           {tab === 'coverage' && <Coverage files={cdr.map((f) => ({ id: f.id, label: `${f.subject || ''} ${f.type} ${f.name}`, days: f.coverage!.days }))} />}
           {cur && <FileDrawer caseId={caseId} f={cur} stages={stagesFor(cur.id)} onClose={() => setOpen(null)} onExclude={() => setEx(cur.id)} canEx={canEx(cur)} />}

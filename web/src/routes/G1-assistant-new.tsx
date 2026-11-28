@@ -7,6 +7,7 @@ import { assistant } from '../lib/api';
 import { lastHealth } from '../server/unit';
 import { BriefingCard } from '../components/BriefingCard';
 import { Button, Load, PageHead, useApi, Empty, LinkButton } from '../components/ui';
+import { SaathiSays } from '../components/Saathi';
 
 export const STATEMENT = 'The assistant answers from case records only, through read-only analysis tools. Every figure has citations and is Unverified until an officer verifies it. It does not decide guilt and does not use the internet.';
 export function AskBox({ onAsk, busy, initial = '' }: { onAsk: (q: string) => void; busy: boolean; initial?: string }) {
@@ -36,6 +37,7 @@ export default function AssistantNew() {
         <PageHead eyebrow={d.aiMode === "fallback" ? "AI service in fallback mode" : lastHealth()?.model.provider === "groq" ? "Groq cloud model" : "Local model"} title="Ask" sub="Ask in English, Hindi or Hinglish. Every figure comes from an analysis tool." />
         {!d.hasData ? <Empty text="Add evidence files first. Ask answers from case records only." action={<LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`}>Add evidence files</LinkButton>} /> : <>
           <AskBox onAsk={ask} busy={busy} initial={prefill || sp.get('q') || ''} />
+          <SaathiSays pose={busy ? 'think' : 'point'} size={56} className="ask-guide">{busy ? 'Running the analysis tool. I only choose which analysis to run; every figure comes from your records.' : 'Try one of these, or ask in your own words in English, Hindi or Hinglish.'}</SaathiSays>
           <section className="asksugg" aria-label="Suggested questions">{d.suggestions.slice(0, 6).map((s, i) => <button key={s.text} type="button" className={`chip ${i === 0 ? 'lg' : ''}`} disabled={busy} onClick={() => ask(s.text)}>{s.text}</button>)}</section>
           <p className="small muted" style={{ marginTop: 16 }}>{ASK_FOOTER}</p>
           <BriefingCard caseId={caseId} onAsk={(t) => { setPrefill(t); document.getElementById('askq')?.focus(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />

@@ -20,6 +20,7 @@ import { NotesDrawer } from '../shell/NotesDrawer';
 import { initials, panelPref, setPanelPref } from '../shell/util';
 import { activeNav } from '../shell/navMap';
 import type { Role } from '../server/types';
+import { Walkthrough } from '../components/Saathi';
 
 const HELP: [RegExp, string][] = [[/\/mapping/, 'map-operator-columns'], [/\/quality/, 'read-quality-report'], [/\/assistant/, 'ask-the-assistant'], [/\/boards/, 'build-a-board'], [/\/findings/, 'verify-a-finding'], [/\/location/, 'how-location-works'], [/\/upload/, 'add-evidence-files'], [/\/reports/, 'write-a-report'], [/\/common/, 'find-common-numbers'], [/\/cgnat/, 'resolve-a-login']];
 export function helpFor(path: string) { const m = HELP.find(([re]) => re.test(path)); return m ? `/help/${m[1]}` : '/help'; }
@@ -151,8 +152,9 @@ function MainSidebar() {
 
 export function SevChip({ s }: { s?: string }) {
   if (!s) return null;
-  const name: Record<string, string> = { S1: 'S1 Critical', S2: 'S2 High', S3: 'S3 Medium', S4: 'S4 Low' };
-  return <span className={`sev ${s}`} title="Case severity">{name[s] || s}</span>;
+  // plain words first; the code stays in the tooltip (UI review: "S2" reads as Subject 2)
+  const name: Record<string, string> = { S1: 'Critical priority', S2: 'High priority', S3: 'Medium priority', S4: 'Low priority' };
+  return <span className={`sev ${s}`} title={`Case severity ${s}`}>{name[s] || s}</span>;
 }
 
 function CasePanel({ caseId }: { caseId: string }) {
@@ -328,6 +330,7 @@ export function Frame({ children }: { children: ReactNode }) {
         </div>
       </div>
       <CommandPalette />
+      <Walkthrough />
       <AccentLab />
       {caseId && <NotesDrawer caseId={caseId} />}
     </>

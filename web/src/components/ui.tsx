@@ -5,6 +5,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { AlertCircle, ArrowDown, ArrowUp, X, Copy, Check, MoreHorizontal, ArrowLeft } from 'lucide-react';
 import { ApiError, me } from '../lib/api';
 import { fmtInt } from '../lib/format';
+import { Saathi } from './Saathi';
 import { t } from '../i18n';
 
 // ---------- Buttons ----------
@@ -119,8 +120,8 @@ export function Stats({ items }: { items: { v: ReactNode; l: ReactNode; to?: str
 }
 
 // ---------- Empty, loading, error ----------
-export function Empty({ text, action }: { text: ReactNode; action?: ReactNode }) {
-  return <div className="empty enter"><p>{text}</p>{action}</div>;
+export function Empty({ text, action, guide = true }: { text: ReactNode; action?: ReactNode; guide?: boolean }) {
+  return <div className="empty enter">{guide && <Saathi pose="calm" size={44} />}<p>{text}</p>{action}</div>;
 }
 export function Skeleton({ lines = 6 }: { lines?: number }) {
   const [long, setLong] = useState(false);

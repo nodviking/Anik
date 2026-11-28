@@ -1,26 +1,32 @@
-/* Design tokens, StoreEnv language. The only file allowed to hold colour literals (enforced by tools/lint-copy.mjs). */
+/* Design tokens, ANIK green (v5: forest, lime and cream; layout from StoreEnv). The only file allowed to hold colour literals (enforced by tools/lint-copy.mjs). */
 :root {
   /* surfaces */
-  --bg: #efefed;
+  --bg: #edf1ea;
   --surface: #ffffff;
-  --surface-2: #f4f4f3;
-  --surface-3: #ecece9;
-  --border: #e6e5e2;
-  --border-strong: #d6d6d2;
+  --surface-2: #f3f6f0;
+  --surface-3: #e6ebe2;
+  --border: #dde4d9;
+  --border-strong: #c9d3c4;
 
   /* ink */
-  --ink: #0a0a0a;
-  --ink-2: #3a3a3a;
-  --ink-3: #66665f;
+  --ink: #0e2924;
+  --ink-2: #2b433d;
+  --ink-3: #536660;
   --ink-inv: #ffffff;
 
-  /* accent: StoreEnv orange */
-  --accent: #ff5a1f;   /* StoreEnv --accent, copied from storeenv.app */
-  --accent-ink: #db3500;
-  --accent-soft: #ffe8e0;
-  --accent-deep: #cc2300;
-  --accent-btn: #db3500;   /* primary button fill: a white label passes 4.5:1 */
-  --accent-line: #fe591e;  /* board strings and chart marks */  /* accent text on accent-soft, passes AA */
+  /* accent: ANIK green. --accent marks and dots, --accent-btn the primary button (forest), --lime glows and the button dot */
+  --accent: #22b85f;
+  --accent-ink: #12703c;
+  --accent-soft: #e3f5d6;
+  --accent-deep: #0d5530;
+  --accent-btn: #0f3e41;
+  --accent-line: #22b85f;
+  --lime: #c6f06e;
+  --lime-soft: #eef9d9;
+  --forest: #0f3e41;
+  --forest-2: #0b2e30;
+  --mint: #5cad98;
+  --cream: #f6f4ea;
 
   /* status, used sparingly, always with a text label */
   --ok: #2e8b57;
@@ -125,12 +131,24 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-mo
   html:not([data-motion='full']) *, html:not([data-motion='full']) *::before, html:not([data-motion='full']) *::after { animation: none !important; transition: none !important; }
 }
 
-/* StoreEnv home hero: black card with a warm orange glow from the upper right */
+/* Home hero: forest card with a lime glow from the top, as the v5 reference */
 :root {
   --hero-bg:
-    radial-gradient(60% 90% at 62% 18%, rgba(214, 140, 96, 0.85) 0%, rgba(160, 82, 40, 0.55) 35%, rgba(0, 0, 0, 0) 70%),
-    radial-gradient(50% 80% at 98% 30%, rgba(196, 92, 34, 0.9) 0%, rgba(0, 0, 0, 0) 70%),
-    #050505;
+    radial-gradient(65% 95% at 72% 0%, rgba(198, 240, 110, 0.62) 0%, rgba(92, 173, 152, 0.32) 38%, rgba(15, 62, 65, 0) 72%),
+    radial-gradient(45% 70% at 0% 100%, rgba(34, 184, 95, 0.28) 0%, rgba(15, 62, 65, 0) 70%),
+    linear-gradient(160deg, #0f3e41 0%, #0b2e30 100%);
   --hero-ink: #ffffff;
   --hero-ink-2: rgba(255, 255, 255, 0.78);
+}
+
+/* v5 guide character (Saathi) and its speech bubble */
+:root {
+  --mascot-a: #19e67a;
+  --mascot-b: #b8f23a;
+  --mascot-ink: #0b1f17;
+  --mascot-glow: rgba(184, 242, 58, 0.35);
+  --bubble: #f6f4ea;
+  --bubble-ink: #0e2924;
+  --glow-tile: radial-gradient(80% 120% at 100% 0%, rgba(198, 240, 110, 0.35), rgba(15, 62, 65, 0) 60%);
+  --glow-block: radial-gradient(60% 50% at 50% 0%, #eef9d9, rgba(255, 255, 255, 0) 70%);
 }

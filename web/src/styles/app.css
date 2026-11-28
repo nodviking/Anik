@@ -1185,3 +1185,49 @@ a.auto-tag:hover { border-color: var(--border-strong); color: var(--ink); }
 /* Sign-in and unit choice appear at once: no entrance animation on the access pages (UI review, bug 9). */
 .access-form, .access-split, .access-split.enter { animation: none; }
 .hashtab th:first-child { width: 60%; } .hashtab th:nth-child(2), .hashtab th:nth-child(3) { width: 20%; }
+
+/* ---------- v5: forest, lime and cream (reference: AI product site with lime glow and forest sections) ---------- */
+.pagehead h1, .hm-hero-n, .hm-block-t, .sechead, .ms-logo, .tierhead { font-weight: 600; letter-spacing: -0.035em; }
+.hm-hero-n { letter-spacing: -0.045em; }
+.navrow.active, .railbtn.active { background: var(--forest); color: var(--ink-inv); }
+.navrow.active svg, .railbtn.active svg { color: var(--lime); }
+.railbtn.railcta { background: var(--forest); }
+.railbtn.railcta:hover { background: var(--forest-2); }
+.btn.primary { background: var(--accent-btn); border-color: var(--accent-btn); }
+.btn.primary:hover { background: var(--forest-2); filter: none; }
+/* the reference's signature: a lime dot at the end of the main call to action */
+.btn.primary.main::after, .ms-cta::after, .hm-act-cta::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--lime); margin-left: 4px; flex: none; }
+.hm-act-cta svg { display: none; }
+.stop { color: var(--accent); }
+.hm-tile.accent { background: var(--forest); border-color: var(--forest); background-image: var(--glow-tile); }
+.hm-block { background-image: var(--glow-block); }
+.statcard.on { border-color: var(--accent); color: var(--accent-ink); }
+.eyebrow::before, .hm-meta::before, .hm-hero-eb::before, .secpanel .sp-group::before { background: var(--accent); }
+.hm-hero-eb::before { background: var(--lime); }
+.tag.acc, .chip.on { background: var(--forest); color: var(--ink-inv); border-color: var(--forest); }
+
+/* ---------- Saathi, the guide ---------- */
+.saathi { flex: none; overflow: visible; }
+.saathi-wave .saathi-hand { transform-origin: 112px 88px; animation: saathi-wave 1.6s ease-in-out 2; }
+.saathi-think .saathi-eyes { animation: saathi-look 2.4s ease-in-out infinite; }
+@keyframes saathi-wave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg); } 75% { transform: rotate(8deg); } }
+@keyframes saathi-look { 0%, 100% { transform: translate(0, -4px); } 50% { transform: translate(3px, -5px); } }
+.saathi-says { display: flex; align-items: flex-end; gap: 10px; }
+.saathi-says .bubble { position: relative; flex: 1; min-width: 0; background: var(--bubble); color: var(--bubble-ink); border-radius: 22px; padding: 14px 16px; box-shadow: 0 1px 0 var(--border); }
+.saathi-says .bubble::before { content: ''; position: absolute; left: -8px; bottom: 18px; border-width: 8px 10px 8px 0; border-style: solid; border-color: transparent var(--bubble) transparent transparent; }
+.saathi-says .bubble-t { font-size: 15px; line-height: 1.5; padding-right: 18px; }
+.saathi-says .bubble-a { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.saathi-says .bubble-x { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; }
+.saathi-says.tip { margin: 0 0 16px; max-width: 760px; }
+.walk { position: fixed; inset: 0; z-index: 90; }
+.walk-scrim { position: absolute; inset: 0; background: var(--scrim); }
+.walk-ring { position: fixed; border-radius: 18px; box-shadow: 0 0 0 3px var(--lime), 0 0 0 9999px var(--scrim); pointer-events: none; transition: all var(--t-mid) ease-out; }
+.walk-card { position: fixed; transition: left var(--t-mid) ease-out, top var(--t-mid) ease-out; }
+.walk-card .bubble { box-shadow: var(--shadow-pop); }
+.empty .saathi { margin: 0 auto 8px; display: block; }
+.ask-guide { margin-top: 16px; }
+/* Severity keeps warning colours whatever the accent (a green "High" would read as safe) */
+.sev { font-family: var(--font); }
+.sev.S1 { background: var(--danger); color: var(--ink-inv); border: 0; }
+.sev.S2 { border: 1px solid var(--danger-ink); color: var(--danger-ink); background: var(--danger-soft); }
+.sev.S3 { border: 1px solid var(--warn-ink); color: var(--warn-ink); background: var(--warn-soft); }

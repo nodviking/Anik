@@ -18,6 +18,7 @@ import './styles/print.css';
 import App from './App';
 import { applyAccent, storedAccent } from './design/accent';
 
-applyAccent(storedAccent());
+// The theme comes from styles/tokens.css; only an accent saved from the accent lab overrides it.
+{ const a = storedAccent(); if (a) applyAccent(a); }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
