@@ -1,6 +1,6 @@
 // Analytics engine, PDF Chapter 37. Each query is named and versioned; the same functions serve
 // analysis pages (F2 to F11), assistant tools (G), board drafting (H) and report inserts (I5).
-import { db, getCase } from './store';
+import { db, DEFAULT_THRESHOLDS, getCase } from './store';
 import { usable } from './ingest';
 import type { CallRecord, Citation, IpdrSession, Thresholds } from './types';
 import { fmtMsisdn, fmtDateTime, fmtShortDM, fmtTime, fmtInt } from '../lib/format';
@@ -32,7 +32,7 @@ export function caseSessions(caseId: string): IpdrSession[] {
   return db.sessions.filter((s) => files.has(s.file_id) && !s.flags.includes('invalid_date'));
 }
 
-export const thresholdsOf = (caseId: string): Thresholds => getCase(caseId)!.thresholds;
+export const thresholdsOf = (caseId: string): Thresholds => getCase(caseId)?.thresholds || DEFAULT_THRESHOLDS;  // a case still loading reads the unit defaults
 export function nightOf(caseId: string) { const t = thresholdsOf(caseId); return (ts: number) => { const h = new Date(ts).getUTCHours(); return t.nightStart > t.nightEnd ? h >= t.nightStart || h < t.nightEnd : h >= t.nightStart && h < t.nightEnd; }; }
 export const nightLabel = (caseId: string) => { const t = thresholdsOf(caseId); return `${String(t.nightStart).padStart(2, '0')}:00 to ${String(t.nightEnd).padStart(2, '0')}:00`; };
 

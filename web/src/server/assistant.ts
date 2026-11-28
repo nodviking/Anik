@@ -1,3 +1,4 @@
+import { ApiError } from './session';
 // Assistant orchestrator, PDF Chapters 15 and 38.
 // Intent and slot extraction (rule-based parser for English, Hindi and Hinglish, used as the model fallback),
 // a whitelisted read-only tool catalogue, a template composer that fills every figure from tool output,
@@ -309,7 +310,8 @@ function runCore(caseId: string, question: string, forced?: Partial<Parsed>): Ru
   // "Where was S1 ..." names one subject: that subject's tower sequence, not every subject's whereabouts.
   if (p.tool === 'whereabouts' && p.subjects?.length === 1) p.tool = 'tower_sequence';
   const q0 = question;
-  const c = getCase(caseId)!;
+  const c = getCase(caseId);
+  if (!c) throw new ApiError(404, 'This case is not open for you on this page.');  // an administrator is not a case member
   const context = [
     c.instructions ? `Case instructions: ${c.instructions}` : 'No case instructions',
     `Scope: ${db.authorities.filter((x) => x.caseId === caseId).map((x) => `${x.ref}, ${fmtDate(x.scope.from)} to ${fmtDate(x.scope.to)}, ${x.scope.types.join(', ')}`).join('; ')}`,
