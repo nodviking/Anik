@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { outcome } from '../lib/api';
-import { Button, Field, Load, PageHead, useApi, useToast } from '../components/ui';
+import { Banner, Button, Field, Load, PageHead, useApi, useToast } from '../components/ui';
+import { AutoTag } from '../components/automation';
+import { s63Auto } from '../server/autoApply';
 import { OutcomeTabs } from '../components/OutcomeTabs';
 import { fmtBytes, fmtDate, fmtDateTime, nowIst } from '../lib/format';
 import { buildDocx, DOCX_MIME, type Block } from '../lib/docx';
@@ -65,6 +67,7 @@ function Pack({ caseId, d }: { caseId: string; d: D }) {
   return (
     <>
       <PageHead title="Findings and reports" sub={d.draftLine} />
+      {s63Auto[caseId] && <Banner><AutoTag job={s63Auto[caseId].job} /> Hash recheck attached automatically on {fmtDateTime(s63Auto[caseId].at)} after finding {s63Auto[caseId].finding} was verified: {s63Auto[caseId].files.filter((f) => f.ok).length} of {s63Auto[caseId].files.length} originals match{s63Auto[caseId].allOk ? '' : '; a mismatch was found and the supervisor alerted'}. The certifying officer and signature stay yours.</Banner>}
       <OutcomeTabs />
       <div className="row" style={{ alignItems: 'center', gap: 16, margin: '8px 0 40px' }} aria-live="polite">
         <span className="l1" data-level="1" style={{ margin: 0 }}>{!st.data ? 'Checking the originals' : !sel.length ? 'Choose the files for the pack' : st.data.ok ? 'Ready to download' : `Blocked: ${st.data.changed.length} file${st.data.changed.length === 1 ? '' : 's'} changed since receipt`}</span>

@@ -125,6 +125,8 @@ export interface Report {
   author: string; createdAt: number; updatedAt: number; blocks: ReportBlock[]; reviewer?: string; submittedVersion?: number;
   comments: { id: string; by: string; at: number; quote: string; text: string; replies: { by: string; at: number; text: string }[] }[];
   approvedBy?: string; approvedAt?: number; issueNo?: string; issuedAt?: number; hash?: string; versions: { at: number; by: string }[]; appendixUnverified: boolean;
+  /** v4: set only from a unit server job after a person verified a cited finding; cleared when a person reviews it. */
+  autoUpdate?: { at: number; job: string; finding: string; allOk: boolean; files: { name: string; ok: boolean | null }[]; reviewedBy?: string; reviewedAt?: number };
 }
 
 export interface Note { id: string; caseId: string; author: string; createdAt: number; body: string; versions: { at: number; body: string }[]; struck?: { by: string; at: number; reason: string }; citations: Citation[] }

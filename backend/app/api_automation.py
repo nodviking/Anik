@@ -4,6 +4,7 @@ table; auditors and administrators see job metadata only, never case data."""
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -39,6 +40,12 @@ class WatchIn(BaseModel):
 class ListIn(BaseModel):
     rows: list[dict[str, str]]
     source_note: str
+
+
+class VerifiedIn(BaseModel):
+    finding_id: str
+    files: list[dict[str, str]]
+    reports: list[str]
 
 
 class Resolve(BaseModel):
@@ -275,6 +282,16 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(404, str(e)) from e
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
+
+    # ---------------------------------------------------------------- reports after a person verifies a finding
+    @router.post("/api/cases/{case_id}/automation/finding-verified")
+    def finding_verified(case_id: str, body: VerifiedIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not allowed(o, "finding.verify", case_id):
+            raise HTTPException(403, "Only an IO or supervisor of the case verifies findings.")
+        audit(o.id, "finding.verified.reported", o.device, case=case_id, finding=body.finding_id, reports=body.reports)
+        j = runner.enqueue("report.recheck", on_behalf=o.id, trigger=f"finding {body.finding_id} verified by {o.id}", case_id=case_id,
+                           inputs={"finding_id": body.finding_id, "files": body.files, "reports": body.reports}, key=f"recheck:{case_id}:{body.finding_id}:{int(time.time())}")
+        return job_view(o, j) or {}
 
     # ---------------------------------------------------------------- Inbox items
     @router.get("/api/automation/items")

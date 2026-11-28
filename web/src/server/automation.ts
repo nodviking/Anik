@@ -98,3 +98,27 @@ export interface AutoItem {
   id: string; to_officer: string; case_id: string | null; kind: string; category: string; title: string; body: Record<string, unknown>; href: string | null; action: string | null;
   job_id: string | null; created_at: number; read: boolean; state: 'open' | 'accepted' | 'dismissed';
 }
+
+/** After a person verified a finding: ask the unit server to recheck the originals behind it, wait for the job and
+ *  apply its result to the citing draft reports and the Section 63 draft. Returns null when automation is paused. */
+export async function afterVerify(caseId: string, findingId: string): Promise<{ job: string; reports: string[]; allOk: boolean } | null> {
+  const { applyRecheck } = await import('./autoApply');
+  const f = db.findings.find((x) => x.id === findingId && x.caseId === caseId);
+  if (!f) return null;
+  const fileIds = [...new Set(f.citations.map((c) => c.fileId))];
+  const files = fileIds.map((id) => db.files.find((x) => x.id === id)).filter(Boolean).map((x) => ({ name: x!.name, sha256: x!.sha256 }));
+  const reports = db.reports.filter((r) => r.caseId === caseId && r.blocks.some((b) => b.kind === 'finding' && b.ref === findingId)).map((r) => r.id);
+  const j = await send<Job>(`/api/cases/${encodeURIComponent(caseId)}/automation/finding-verified`, { finding_id: findingId, files, reports });
+  if (!j.ok) return null;
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 750));
+    const r = await auto.job(j.data.id);
+    if (!r.ok) return null;
+    if (r.data.status === 'done' && r.data.output) {
+      const out = r.data.output as unknown as import('./autoApply').RecheckOut;
+      return { job: j.data.id, reports: applyRecheck(caseId, j.data.id, out), allOk: out.all_ok };
+    }
+    if (r.data.status === 'failed' || r.data.status === 'skipped' || r.data.status === 'cancelled') return null;
+  }
+  return null;
+}

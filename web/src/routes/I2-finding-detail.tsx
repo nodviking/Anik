@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { afterVerify } from '../server/automation';
 import { findings, officerName, WORD_WARN } from '../lib/api';
-import { Banner, Button, Confirm, Dialog, Field, KV, Load, PageHead, Status, Table, useApi } from '../components/ui';
+import { Banner, Button, Confirm, Dialog, Field, KV, Load, PageHead, Status, Table, useApi, useToast } from '../components/ui';
 import { fmtDateTime, fmtDuration, fmtMsisdn } from '../lib/format';
 import { citeName } from '../lib/api';
 import { useSession } from '../shells/session';
@@ -18,6 +19,7 @@ export default function FindingDetail() {
 }
 function Detail({ caseId, findingId }: { caseId: string; findingId: string }) {
   const [sp] = useSearchParams();
+  const toast = useToast();
   const q = useApi([caseId, 'finding', findingId], () => findings.get(caseId, findingId));
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -39,7 +41,7 @@ function Detail({ caseId, findingId }: { caseId: string; findingId: string }) {
             {d.isAuthor && f.status === 'Unverified' && <Button onClick={() => setReqV(true)}>Request verification</Button>}
             {(d.isAuthor || s?.roles.includes('IO')) && f.status === 'Verified' && <Button onClick={() => setSup(true)}>Supersede with a new finding</Button>}
             {f.status === 'Unverified' && d.canVerify && <Button onClick={() => setRej(true)}>Reject finding</Button>}
-            {f.status === 'Unverified' && (d.canVerify ? <Button kind="primary" disabled={checks.length < 3} why="Tick the three checks first." onClick={async () => { try { await findings.verify(caseId, f.id, checks); refresh(); } catch (e) { setErr((e as Error).message); } }}>Verify finding</Button> : d.isAuthor ? <span className="why" style={{ alignSelf: 'center' }}>You cannot verify a finding you wrote. Ask another officer.</span> : null)}
+            {f.status === 'Unverified' && (d.canVerify ? <Button kind="primary" disabled={checks.length < 3} why="Tick the three checks first." onClick={async () => { try { await findings.verify(caseId, f.id, checks); refresh(); void afterVerify(caseId, f.id).then((r) => { if (r) toast(r.reports.length ? `Draft reports ${r.reports.join(', ')} updated automatically; originals ${r.allOk ? 'match their hashes' : 'do not all match, the supervisor was alerted'}.` : `Originals rechecked automatically: ${r.allOk ? 'all match' : 'mismatch, the supervisor was alerted'}.`); }); } catch (e) { setErr((e as Error).message); } }}>Verify finding</Button> : d.isAuthor ? <span className="why" style={{ alignSelf: 'center' }}>You cannot verify a finding you wrote. Ask another officer.</span> : null)}
           </>} />
           {f.needsReverify && <Banner>A cited row was excluded or its file superseded after verification. The finding returned to Unverified and needs re-verification.</Banner>}
           {err && <p><strong>{err}</strong></p>}

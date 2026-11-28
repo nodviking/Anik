@@ -4,6 +4,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, ArrowDown, Eye, Send, Wand2, Trash2 } from 'lucide-react';
 import { reports, officerName } from '../lib/api';
+import { AutoTag } from '../components/automation';
+import { markReviewed } from '../server/autoApply';
 import { Banner, Button, Dialog, Field, Load, PageHead, Saved, Status, useApi, useSaved } from '../components/ui';
 import { BlockView } from '../components/ReportDoc';
 import { fmtDateTime } from '../lib/format';
@@ -36,6 +38,7 @@ function Editor({ d, caseId }: { d: D; caseId: string }) {
   const live = d.r.status !== 'Issued';
   return (
     <>
+      {d.r.autoUpdate && !d.r.autoUpdate.reviewedBy && <Banner link={{ label: 'Mark as reviewed', onClick: () => { markReviewed(caseId, d.r.id); qc.invalidateQueries({ queryKey: [caseId] }); } }}><AutoTag job={d.r.autoUpdate.job} /> Draft updated automatically on {fmtDateTime(d.r.autoUpdate.at)} after finding {d.r.autoUpdate.finding} was verified. Originals {d.r.autoUpdate.allOk ? 'match their hashes' : 'do not all match their hashes; the supervisor was alerted'}. Review it before submitting.</Banner>}
       <PageHead back={{ to: `/cases/${caseId}/reports`, label: 'Reports' }} title={d.r.title} sub={<><span className="mono">{d.r.id}</span> · <Status s={d.r.status} quiet={d.r.status === 'Draft'} /> · by {officerName(d.r.author)} · last saved {fmtDateTime(d.r.updatedAt)} <Saved show={saved} /></>} actions={<>
         <Link className="btn plain" to={`/cases/${caseId}/reports/${d.r.id}/export`}><Eye size={16} />Preview</Link>
         {d.r.status === 'In review' && (d.canComment || d.me === d.r.reviewer) && <Link className="btn plain" to={`/cases/${caseId}/reports/${d.r.id}/review`}>Open review</Link>}
