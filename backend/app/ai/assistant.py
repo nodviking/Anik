@@ -20,12 +20,12 @@ from urllib.parse import urlparse
 import httpx
 
 from ..auth.permissions import Officer
-from . import registry
+from . import provider, registry
 
 OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
-MODEL = os.environ.get("TRINETRA_MODEL", "qwen3:8b")
-KEEP_ALIVE = os.environ.get("TRINETRA_KEEP_ALIVE", "30m")
-ROUTE_TIMEOUT_S = float(os.environ.get("TRINETRA_ROUTE_TIMEOUT_S", "45"))
+MODEL = os.environ.get("ANIK_MODEL", "qwen3:8b")
+KEEP_ALIVE = os.environ.get("ANIK_KEEP_ALIVE", "30m")
+ROUTE_TIMEOUT_S = float(os.environ.get("ANIK_ROUTE_TIMEOUT_S", "45"))
 BANNED = ["culprit", "guilty", "criminal", "accused", "prime suspect", "mastermind", "kingpin", "proves", "दोषी", "अपराधी", "mujrim", "doshi"]
 CONTENT = re.compile(r"\b(said|told|talked about|discussed|threatened|the conversation|call content)\b", re.I)
 REFUSALS = ("refuse", "cannot", "clarify")
@@ -44,6 +44,8 @@ _status_cache: tuple[float, dict[str, Any]] | None = None
 def model_status(max_age_s: float = 5.0) -> dict[str, Any]:
     """What System health shows: is Ollama up, is the model installed and loaded, until when it stays loaded."""
     global _status_cache
+    if provider.load()["provider"] == "groq":
+        return provider.groq_status()
     if _status_cache and time.monotonic() - _status_cache[0] < max_age_s:
         return _status_cache[1]
     st: dict[str, Any] = {"endpoint": OLLAMA, "model": MODEL, "keep_alive": KEEP_ALIVE, "think": False, "up": False, "installed": False, "loaded": False}
@@ -69,6 +71,8 @@ def warm() -> dict[str, Any]:
     """Loads the model into memory ahead of the first question (an empty generate call), so the first answer
     does not wait for the model to load. Returns quickly when it is already loaded."""
     st = model_status(max_age_s=0)
+    if st.get("provider") == "groq":
+        return {"warmed": st["mode"] == "model", "already": True, "mode": st["mode"]}
     if st["mode"] != "model":
         return {"warmed": False, "reason": "model not available", "mode": st["mode"]}
     if st["loaded"]:
@@ -204,6 +208,12 @@ def _params_for(case_id: str, tool: str, m: dict[str, Any], question: str) -> di
 def select_tool(case_id: str, question: str) -> dict[str, Any]:
     """One model call: thinking off, temperature 0, JSON constrained to this case's tool names. Raises on any failure."""
     t0 = time.perf_counter()
+    if provider.load()["provider"] == "groq":
+        m, ms = provider.groq_choose(_system(case_id), _schema(case_id), question, ROUTE_TIMEOUT_S)
+        choice = m.get("choice")
+        if choice not in registry.tools_for(case_id) and choice not in REFUSALS:
+            raise ValueError(f"model chose {choice!r}")
+        return {"choice": choice, "params": _params_for(case_id, choice, m, question) if choice not in REFUSALS else {}, "slots": m, "ms": round(ms), "load_ms": 0, "provider": "groq"}
     r = httpx.post(_local_only(OLLAMA) + "/api/chat", timeout=ROUTE_TIMEOUT_S, json={
         "model": MODEL, "think": False, "stream": False, "keep_alive": KEEP_ALIVE, "format": _schema(case_id),
         "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 400},

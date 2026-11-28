@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fmtWhen } from '../lib/format';
 import { ArrowUp } from 'lucide-react';
 import { assistant } from '../lib/api';
+import { lastHealth } from '../server/unit';
 import { Button, Load, PageHead, useApi, Empty, LinkButton } from '../components/ui';
 
 export const STATEMENT = 'The assistant answers from case records only, through read-only analysis tools. Every figure has citations and is Unverified until an officer verifies it. It does not decide guilt and does not use the internet.';
@@ -30,7 +31,7 @@ export default function AssistantNew() {
   return (
     <Load q={q}>{(d) => (
       <div style={{ maxWidth: 860 }}>
-        <PageHead eyebrow={<><span className="mono">{caseId}</span>&nbsp;· {d.aiMode === 'fallback' ? 'AI service in fallback mode' : 'Local model'}</>} title="Ask" sub="Ask in English, Hindi or Hinglish. Every figure comes from an analysis tool." />
+        <PageHead eyebrow={d.aiMode === "fallback" ? "AI service in fallback mode" : lastHealth()?.model.provider === "groq" ? "Groq cloud model" : "Local model"} title="Ask" sub="Ask in English, Hindi or Hinglish. Every figure comes from an analysis tool." />
         {!d.hasData ? <Empty text="Add evidence files first. Ask answers from case records only." action={<LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`}>Add evidence files</LinkButton>} /> : <>
           <AskBox onAsk={ask} busy={busy} initial={sp.get('q') || ''} />
           <section className="asksugg" aria-label="Suggested questions">{d.suggestions.slice(0, 6).map((s, i) => <button key={s.text} type="button" className={`chip ${i === 0 ? 'lg' : ''}`} disabled={busy} onClick={() => ask(s.text)}>{s.text}</button>)}</section>

@@ -12,8 +12,10 @@ import { lastHealth, unitHasCase, type RouteChoice, type UnitHealth } from './un
 
 /** Local model status, from the last unit server health check: the model when Ollama answers there, else the rule-based parser. */
 export function aiMode(caseId?: string): 'model' | 'fallback' { const h = lastHealth(); return h?.ai === 'model' && (!caseId || unitHasCase(h, caseId)) ? 'model' : 'fallback'; }
-export const MODEL_VERSION = 'trinetra-tools-parser 1.4 (rule-based fallback; used when the unit server model is not reachable)';
-export const modelLabel = (h: UnitHealth | null = lastHealth()) => (h?.ai === 'model' ? `${h.model.model} on Ollama ${h.model.version || ''} (unit server; tool choice only, thinking off)`.replace('  ', ' ') : MODEL_VERSION);
+export const MODEL_VERSION = 'anik-tools-parser 1.4 (rule-based fallback; used when the unit server model is not reachable)';
+export const modelLabel = (h: UnitHealth | null = lastHealth()) => (h?.ai !== 'model' ? MODEL_VERSION
+  : h.model.provider === 'groq' ? `${h.model.model} on Groq (tool choice only; the question leaves this machine, records do not)`
+  : `${h.model.model} on Ollama ${h.model.version || ''} (unit server; tool choice only, thinking off)`.replace('  ', ' '));
 
 export const TOOLS = [
   'top_contacts', 'top_numbers_case', 'common_contacts', 'direct_links', 'calls_in_window', 'calls_with_number', 'tower_sequence', 'usual_towers', 'colocation',

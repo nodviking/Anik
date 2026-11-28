@@ -459,6 +459,7 @@ export const admin = {
     const m = h?.model;
     const until = m?.loaded_until ? fmtDateTime(Date.parse(m.loaded_until) + 5.5 * 3600000) : '';
     const aiRow = !h ? { name: 'AI service', status: 'Running in fallback mode', note: 'Unit server not reachable; the in-page rule-based parser selects tools. Answers still come from tool output only.' }
+      : m?.provider === 'groq' ? { name: 'AI service', status: m.up ? 'Running' : 'Running in fallback mode', note: m.up ? `${m.model} on Groq, chosen in Preferences. Questions leave this machine; records do not.` : 'Groq chosen in Preferences but no API key stored; the rule-based router selects tools.' }
       : !m?.up ? { name: 'AI service', status: 'Running in fallback mode', note: `Ollama not reachable at ${m?.endpoint}; the rule-based router selects tools.` }
       : !m.installed ? { name: 'AI service', status: 'Running in fallback mode', note: `Ollama ${m.version} is up but ${m.model} is not installed.` }
       : { name: 'AI service', status: 'Running', note: `${m.model} on Ollama ${m.version}, ${m.loaded ? `loaded, stays loaded until ${until}` : 'installed, not loaded: the first question loads it (about 10 seconds)'}. Thinking off; keep alive ${m.keep_alive}.` };

@@ -13,6 +13,17 @@ _last: dict[str, Any] = {}
 
 
 def egress(run: bool = False) -> dict[str, Any]:
+    """The last result of scripts/no_egress_check.py, with a note when the officer has switched Ask to Groq."""
+    from .ai import provider
+
+    out = dict(_egress(run))
+    if provider.load()["provider"] == "groq":
+        out["groq"] = True
+        out["detail"] = (out.get("detail") or "") + " Ask is set to Groq in Preferences: questions (not case records) go to api.groq.com."
+    return out
+
+
+def _egress(run: bool = False) -> dict[str, Any]:
     """The last result of scripts/no_egress_check.py: a static scan of the backend for outside URLs, then every
     endpoint served with outbound sockets blocked. Runs it when asked (or when it has never run)."""
     global _last
@@ -53,7 +64,7 @@ def runtime_check() -> dict[str, Any]:
     socket.socket.connect = guard  # type: ignore[method-assign,assignment]
     try:
         c = TestClient(app)
-        h = {"X-Officer-Id": "RJ-CYB-2231", "X-Trinetra-Token": SESSION_TOKEN}
+        h = {"X-Officer-Id": "RJ-CYB-2231", "X-Anik-Token": SESSION_TOKEN}
         c.get("/health", headers=h)
         for t in ("common_contacts", "device_changes", "numbers_outside", "co_travel", "dark_calls"):
             c.post(f"/api/cases/CR-2026-0214/tools/{t}", json={}, headers=h)

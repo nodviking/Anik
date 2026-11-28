@@ -7,14 +7,19 @@ Run from the repository root: backend/.venv/bin/python scripts/no_egress_check.p
 
 from __future__ import annotations
 
+import os
 import re
 import socket
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
-ALLOWED = re.compile(r"https?://(127\.0\.0\.1|localhost|\[::1\]|ollama|[\w.-]+\.unit\.local|schemas\.openxmlformats\.org|www\.w3\.org)")
+# The check runs with the default provider (local Ollama), whatever the officer chose in Preferences.
+os.environ["ANIK_SETTINGS_FILE"] = str(Path(tempfile.mkdtemp()) / "ai-settings.json")
+ALLOWED = re.compile(r"https?://(127\.0\.0\.1|localhost|\[::1\]|tauri\.localhost|ollama|[\w.-]+\.unit\.local|schemas\.openxmlformats\.org|www\.w3\.org"
+                     r"|api\.groq\.com)")  # Groq: opt in from Preferences, off by default; questions only, never records
 
 bad = []
 for f in (ROOT / "backend" / "app").rglob("*.py"):
