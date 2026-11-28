@@ -45,6 +45,10 @@ CREATE OR REPLACE MACRO num(c) AS CASE WHEN c IS NULL THEN NULL WHEN regexp_full
   WHEN regexp_full_match(c, '[0-9 +]+') THEN nrm(replace(replace(c, ' ', ''), '+', '')) ELSE c END;
 CREATE OR REPLACE MACRO digits(c) AS CASE WHEN c IS NULL THEN NULL WHEN regexp_full_match(c, '[0-9]+') THEN c WHEN contains(upper(c), 'E+') THEN NULL
   ELSE nullif(regexp_replace(c, '[^0-9]', '', 'g'), '') END;
+-- a 15 digit string whose last digit is the Luhn check digit of the first 14 (an IMEI)
+CREATE OR REPLACE MACRO luhn15(s) AS length(s) = 15 AND list_sum(list_transform(range(1, 16), i -> CASE WHEN i % 2 = 0
+  THEN (2 * ascii(s[i]) - 96) // 10 + (2 * ascii(s[i]) - 96) % 10 ELSE ascii(s[i]) - 48 END)) % 10 = 0;
+CREATE OR REPLACE MACRO eplus(c) AS c IS NOT NULL AND regexp_full_match(trim(c), '[0-9]+([.][0-9]+)?[Ee][+][0-9]+');
 CREATE OR REPLACE MACRO int_(c) AS coalesce(try_cast(c AS BIGINT), try_cast(try_cast(replace(c, ',', '') AS DOUBLE) AS BIGINT));
 CREATE OR REPLACE MACRO dirx(c) AS CASE WHEN c IS NULL THEN NULL
   WHEN c IN ('IN', 'in', 'Incoming', 'INCOMING', 'SMT', 'a_in', 'MTC', 'MT', 'A2P_SMSIN', 'P2P_SMSIN', 'VDO-IN', 'IN-CC', 'v_in') THEN 'IN'
@@ -214,6 +218,8 @@ def run(src: Path, d: Detected, file_id: str, out: Path, progress: Callable[[dic
         n_parts = max(1, -(-src_utf8.stat().st_size // PART_BYTES))
         offset = data_lines = unreadable = no_party = rows = 0
         skipped: dict[str, int] = {}
+        damage: dict[str, int] = {}
+        zero_lost: bool | None = None
         bad: str | None = None
         for i, p in enumerate(_parts(src_utf8, work)):
             raw = f"read_csv('{p}', columns={{'line': 'VARCHAR'}}, delim=e'\\x01', quote='', escape='', header=false, auto_detect=false)"
@@ -243,13 +249,14 @@ def run(src: Path, d: Detected, file_id: str, out: Path, progress: Callable[[dic
                 sel, _, _ = select_sql(lay, d.header, fmts)
             x("normalise", f"CREATE OR REPLACE TEMP TABLE n AS SELECT '{file_id}' AS file_id, line_no, {sel}, line AS raw, contains(line, 'E+') AND regexp_matches(line, '[0-9]\\.[0-9]+E\\+[0-9]+') AS damaged FROM c1 WHERE cls = 'data' ORDER BY line_no")
             con.execute("DROP TABLE c1")
-            dl, un, npy = con.execute("SELECT count(*), count(*) FILTER (WHERE start IS NULL), count(*) FILTER (WHERE start IS NOT NULL AND target IS NULL AND other IS NULL AND public_ip IS NULL) FROM n").fetchone()  # type: ignore[misc]
+            zero_lost = _spreadsheet_damage(con, damage, zero_lost)
+            dl, un, npy = con.execute("SELECT count(*), count(*) FILTER (WHERE start IS NULL), count(*) FILTER (WHERE start IS NOT NULL AND NOT damaged AND target IS NULL AND other IS NULL AND public_ip IS NULL) FROM n").fetchone()  # type: ignore[misc]
             data_lines, unreadable, no_party = data_lines + dl, unreadable + un, no_party + npy
             if un and bad is None:
                 bad = con.execute("SELECT raw FROM n WHERE start IS NULL LIMIT 1").fetchone()[0]  # type: ignore[index]
             good = dl - un - npy
             if good:
-                x("write", f"COPY (SELECT * FROM n WHERE start IS NOT NULL AND NOT (target IS NULL AND other IS NULL AND public_ip IS NULL)) TO '{out / f'part-{i:04d}.parquet'}' (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 262144)")
+                x("write", f"COPY (SELECT * FROM n WHERE start IS NOT NULL AND (damaged OR NOT (target IS NULL AND other IS NULL AND public_ip IS NULL))) TO '{out / f'part-{i:04d}.parquet'}' (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 262144)")
             rows += good
             con.execute("DROP TABLE n")
             offset += n_lines
@@ -261,10 +268,39 @@ def run(src: Path, d: Detected, file_id: str, out: Path, progress: Callable[[dic
             skipped["no number or IP in the row"] = no_party
         q = _finish(con, d, lay, ix, out, offset, t0, data_lines, rows, skipped, bad)
         q["timings"] = timings
+        q["damage"] = damage
         return q
     finally:
         con.close()
         shutil.rmtree(work, ignore_errors=True)
+
+
+def _spreadsheet_damage(con: duckdb.DuckDBPyConnection, damage: dict[str, int], zero_lost: bool | None) -> bool | None:
+    """Damage from opening the file in a spreadsheet and saving it again. Such values are never used as identifiers:
+    they are blanked in the normalised row, the row is kept and marked damaged, and the reason is counted.
+
+    - Numbers shown in E+ form (7.0011E+09): the last digits are gone. Any such number in the row's numbers, IMEI,
+      IMSI or cell IDs.
+    - IMEIs that lost their leading zero: 14 digits where a zero in front gives a valid IMEI check digit. Decided once
+      per file on the first part: at least 20 such values, 90 percent of all 14 digit IMEIs pass that test (a real
+      14 digit IMEI passes it one time in ten) and no IMEI of the file starts with a zero (a spreadsheet drops them all).
+    """
+    e = con.execute("SELECT count(*) FROM n WHERE eplus(target) OR eplus(other) OR damaged AND (regexp_matches(raw, '(^|,)\\s*\"?[0-9]+[.][0-9]+[Ee][+][0-9]+'))").fetchone()[0]  # type: ignore[index]
+    if e:
+        con.execute("UPDATE n SET damaged = true, target = CASE WHEN eplus(target) THEN NULL ELSE target END, other = CASE WHEN eplus(other) THEN NULL ELSE other END, "
+                    "cell_first = CASE WHEN eplus(cell_first) THEN NULL ELSE cell_first END, cell_last = CASE WHEN eplus(cell_last) THEN NULL ELSE cell_last END "
+                    "WHERE eplus(target) OR eplus(other) OR damaged")
+        damage["number in E+ form"] = damage.get("number in E+ form", 0) + int(e)
+    if zero_lost is None:
+        n14, ok14, z15 = con.execute("SELECT count(*) FILTER (WHERE length(imei) = 14), count(*) FILTER (WHERE length(imei) = 14 AND luhn15('0' || imei)), "
+                                     "count(*) FILTER (WHERE length(imei) >= 15 AND starts_with(imei, '0')) FROM n").fetchone()  # type: ignore[misc]
+        zero_lost = bool(ok14 >= 20 and ok14 >= 0.9 * n14 and z15 == 0)
+    if zero_lost:
+        z = con.execute("SELECT count(*) FROM n WHERE length(imei) = 14 AND luhn15('0' || imei)").fetchone()[0]  # type: ignore[index]
+        if z:
+            con.execute("UPDATE n SET damaged = true, imei = NULL WHERE length(imei) = 14 AND luhn15('0' || imei)")
+            damage["IMEI lost its leading zero"] = damage.get("IMEI lost its leading zero", 0) + int(z)
+    return zero_lost
 
 
 def _finish(con: duckdb.DuckDBPyConnection, d: Detected, lay: Layout, ix: dict[str, int | None], folder: Path, lines: int, t0: float,

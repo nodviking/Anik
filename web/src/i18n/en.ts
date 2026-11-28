@@ -940,4 +940,8 @@ export const en = {
   'bk.test': 'Test restore',
   'bk.notTested': 'Not tested yet',
   'nc.dateFuture': 'The requisition date cannot be in the future.',
+  'q.dmg.title': 'Damaged by a spreadsheet',
+  'q.dmg.eplus': '{n} numbers are shown in E+ form, for example 7.0011E+09. Their last digits are lost.',
+  'q.dmg.zero': '{n} IMEIs lost their leading zero.',
+  'q.dmg.what': 'The file was opened in a spreadsheet and saved again. These values are left out of every search and analysis. Ask the operator for the file again, as sent.',
 };

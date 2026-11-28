@@ -71,6 +71,10 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
           <section className="section"><h2>{t('q.skipped')}</h2>
             {Object.keys(d.skipped).length ? <ul>{Object.entries(d.skipped).map(([k, n]) => <li key={k}>{SKIP[k] ? t(SKIP[k]) : k}: {n}</li>)}</ul> : <p className="muted">{t('q.none')}</p>}
           </section>
+          {d.damage && Object.keys(d.damage).length > 0 && <section className="section"><h2>{t('q.dmg.title')}</h2>
+            <ul>{Object.entries(d.damage).map(([k, n]) => <li key={k}>{t(k === 'number in E+ form' ? 'q.dmg.eplus' : 'q.dmg.zero', { n })}</li>)}</ul>
+            <p className="small muted">{t('q.dmg.what')}</p>
+          </section>}
           <section className="section"><h2>{t('q.missing')}</h2>
             {Object.keys(d.missing).length ? <ul>{Object.entries(d.missing).map(([k, n]) => <li key={k}>{t(`col.${k}` as Key)}: {n}</li>)}</ul> : <p className="muted">{t('q.none')}</p>}
           </section>

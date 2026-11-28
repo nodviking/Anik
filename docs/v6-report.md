@@ -170,3 +170,19 @@ $ git grep -nE "CR-2026-0214|CR-2026-0142|CR-2026-0131|CR-2026-0160|CR-2025-0877
 Done in the previous round and part of the pass criteria of `scripts/v5_parser_coverage.py` since then. Run again on
 29-11-2026 (counts only, file names never printed): 110 files, 110 recognised, 0 sent to mapping, 0 silent zeros,
 0 crashes, none below 98 percent read; field check: 0 files flagged.
+
+## 2.2 Excel and spreadsheet damage
+
+- Excel versions of one layout per operator (Airtel CDR, Jio CDR, Vodafone Idea CDR, BSNL CDR) are made from the
+  synthetic CSVs in the test, the way a spreadsheet stores them (numbers as numbers, dates as dates, `="..."` cells as
+  their values). Each reads to the same layout, row count and values as its CSV (`backend/tests/test_v5_sheets.py`),
+  and the older .xls format too.
+- A file opened in a spreadsheet and saved again is found. Numbers in E+ form (7.0011E+09) in any number, IMEI, IMSI
+  or cell ID cell, and IMEIs that lost their leading zero (14 digits where a zero in front gives a valid check digit;
+  decided per file, because a real 14 digit IMEI passes that test only one time in ten) are blanked in the normalised
+  row, so no search, analysis or answer ever uses them. The row is kept and marked damaged, and File detail says why
+  in plain words and asks for the file again as sent. A test with 14 digit IMEIs that are not damaged checks that
+  nothing is flagged by mistake.
+- On the organisers' sample (counts only): 4 IPDR files carry numbers in E+ form (17,576 rows; IMSI, device ID and
+  cell ID columns, and in one file the mobile number). They are now marked damaged with the reason. No IMEI was found
+  without its leading zero. 110 of 110 files still recognised, field check 0 flagged.

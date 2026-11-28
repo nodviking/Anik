@@ -10,7 +10,7 @@ import { downloadBlob } from './download';
 export interface Quality {
   status: string; reason: string | null; lines: number; data_lines: number; rows: number; skipped: Record<string, number>; missing: Record<string, number>;
   duplicates: number; damaged: number; outside_period: number | null; declared_total: number | null; period: [string, string] | null; first: string | null; last: string | null;
-  coverage: number; seconds: number; timings?: Record<string, number>;
+  coverage: number; seconds: number; timings?: Record<string, number>; damage?: Record<string, number>;
 }
 export interface V5File {
   id: string; case_id: string; name: string; size: number; operator: string | null; layout: string | null; label: string | null; family: string | null;

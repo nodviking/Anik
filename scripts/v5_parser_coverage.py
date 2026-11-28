@@ -40,7 +40,7 @@ def main() -> int:
                 row.update(status="needs mapping" if det.header else "failed", reason="sent to column mapping" if det.header else "no header row found")
             else:
                 q = engine.run(p, det, f"F{k}", tmp / f"{k}")
-                row.update({x: q[x] for x in ("status", "reason", "data_lines", "rows", "skipped", "missing", "coverage", "declared_total", "duplicates", "damaged", "outside_period", "first", "last")})
+                row.update({x: q[x] for x in ("status", "reason", "data_lines", "rows", "skipped", "missing", "coverage", "declared_total", "duplicates", "damaged", "damage", "outside_period", "first", "last")})
         except Exception as e:  # noqa: BLE001  a crash is a result here
             row.update(status="crash", reason=f"{type(e).__name__}: {str(e)[:160]}")
         row["seconds"] = round(time.time() - t, 2)
@@ -54,6 +54,11 @@ def main() -> int:
     crash = sum(r["status"] == "crash" for r in res)
     low = [r["index_row"] for r in res if r.get("layout") and (r.get("coverage") or 0) < 0.98]
     print(f"\n{tot} files: {recog} recognised, {mapping} sent to mapping, {silent} silent zeros, {crash} crashes, below 98% read: {low}")
+    dmg: dict[str, int] = {}
+    for r in res:
+        for k, n in (r.get("damage") or {}).items():
+            dmg[k] = dmg.get(k, 0) + n
+    print(f"spreadsheet damage: {sum(1 for r in res if r.get('damage'))} file(s), {dmg or 'none'}")
     if out_json:
         Path(out_json).write_text(json.dumps(res, indent=1, default=str))
     # values, not just rows: no key field more than 2% empty and no row outside the file's stated period

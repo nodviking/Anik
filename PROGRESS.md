@@ -2,7 +2,8 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-29 05:20 (this commit) docs(v6): 2.1 field check result on the sample, counts only
+- 2026-11-29 05:25 (this commit) feat(import): Excel tests for one layout per operator; damage from re-saving in a spreadsheet found and never used
+- 2026-11-29 05:20 ae8f066 docs(v6): 2.1 field check result on the sample, counts only
 - 2026-11-29 05:19 5c82f4f refactor(v6): one product on the v5 engine; the old demo, its pages, seed and fixtures removed
 - 2026-11-29 01:25 797d486 docs(v6): route inventory with a keep, merge or delete decision for every page
 - 2026-11-29 01:24 3a96d5c feat(seed): the demo case built through the real importer, with planted facts that are tested
