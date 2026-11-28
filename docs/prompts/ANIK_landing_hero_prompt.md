@@ -31,7 +31,7 @@ Build the ANIK front door (the sign-in route `/login`, `web/src/routes/A1-sign-i
 
 - Tokens only (colours, radii, fonts) from `web/src/styles/tokens.css`. Fonts: Inter, Inter Tight for display, JetBrains Mono for command rows.
 - Never show the same thing twice on one screen. One logo, one "Sign in" entry once the form is open (hide the top bar button then), one wordmark.
-- Copy gate (`npm run check:copy`): no dashes as punctuation, no exclamation marks, no emoji, no marketing words ("free", "powerful", "seamless"), no if-then sentences.
+- Copy gate (`npm run check:copy`): no dashes as punctuation, no exclamation marks, no emoji, no marketing voice, no if-then sentences.
 - Accessibility: one h1 (the wordmark, with `aria-label="ANIK"`), visible focus rings, white text at least 4.5:1 on the darkest part of the glow, the whole hero usable by keyboard.
 - Phone width: the card stacks under the wordmark, 16 px gutter, no horizontal scroll, and the wordmark scales down with clamp.
 - Offline: no remote images or fonts. The glow is pure CSS gradients.
