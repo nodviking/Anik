@@ -6,6 +6,8 @@ import tempfile
 
 os.environ.setdefault("ANIK_STATE_DIR", tempfile.mkdtemp(prefix="anik-state-"))
 os.environ["ANIK_AUTOMATION"] = "0"
+# Never read the officer's real model choice (~/.anik/ai-settings.json): tests start on the default, local Ollama.
+os.environ["ANIK_SETTINGS_FILE"] = os.path.join(tempfile.mkdtemp(prefix="anik-ai-"), "ai-settings.json")
 
 
 import pytest  # noqa: E402
