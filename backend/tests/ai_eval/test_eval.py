@@ -25,7 +25,7 @@ def test_router_meets_release_rule() -> None:
     ok_tools = sum(choice(x["q"]) == x["expect"] for x in tools)
     ok_ref = sum(choice(x["q"]) == x["expect"] for x in refusals)
     wrong = [(x["q"], choice(x["q"])) for x in QS if choice(x["q"]) != x["expect"]]
-    assert len(QS) == 67
+    assert len(QS) == 74  # 67 plus 7 briefing questions (v4)
     assert ok_tools / len(tools) >= 0.95, wrong
     assert ok_ref == len(refusals), wrong
 

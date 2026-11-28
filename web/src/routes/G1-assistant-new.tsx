@@ -5,6 +5,7 @@ import { fmtWhen } from '../lib/format';
 import { ArrowUp } from 'lucide-react';
 import { assistant } from '../lib/api';
 import { lastHealth } from '../server/unit';
+import { BriefingCard } from '../components/BriefingCard';
 import { Button, Load, PageHead, useApi, Empty, LinkButton } from '../components/ui';
 
 export const STATEMENT = 'The assistant answers from case records only, through read-only analysis tools. Every figure has citations and is Unverified until an officer verifies it. It does not decide guilt and does not use the internet.';
@@ -27,15 +28,17 @@ export default function AssistantNew() {
   const q = useApi([caseId, 'assistant-home'], () => assistant.home(caseId));
   const nav = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [prefill, setPrefill] = useState('');
   const ask = async (text: string) => { setBusy(true); try { const r = await assistant.ask(caseId, null, text); nav(`/cases/${caseId}/assistant/${r.thread.id}`); } finally { setBusy(false); } };
   return (
     <Load q={q}>{(d) => (
       <div style={{ maxWidth: 860 }}>
         <PageHead eyebrow={d.aiMode === "fallback" ? "AI service in fallback mode" : lastHealth()?.model.provider === "groq" ? "Groq cloud model" : "Local model"} title="Ask" sub="Ask in English, Hindi or Hinglish. Every figure comes from an analysis tool." />
         {!d.hasData ? <Empty text="Add evidence files first. Ask answers from case records only." action={<LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`}>Add evidence files</LinkButton>} /> : <>
-          <AskBox onAsk={ask} busy={busy} initial={sp.get('q') || ''} />
+          <AskBox onAsk={ask} busy={busy} initial={prefill || sp.get('q') || ''} />
           <section className="asksugg" aria-label="Suggested questions">{d.suggestions.slice(0, 6).map((s, i) => <button key={s.text} type="button" className={`chip ${i === 0 ? 'lg' : ''}`} disabled={busy} onClick={() => ask(s.text)}>{s.text}</button>)}</section>
           <p className="small muted" style={{ marginTop: 16 }}>{ASK_FOOTER}</p>
+          <BriefingCard caseId={caseId} onAsk={(t) => { setPrefill(t); document.getElementById('askq')?.focus(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
           {d.threads.length > 0 && <section className="askrecent" aria-labelledby="rq">
             <h2 id="rq" className="l2">Recent questions</h2>
             <ul className="list-ruled">{d.threads.slice(0, 8).map((t) => <li key={t.id} className="item"><Link to={`/cases/${caseId}/assistant/${t.id}`} className="plain grow"><span className="trunc" style={{ display: 'block' }}>{t.title}</span><span className="small muted">{t.answers.length} answer{t.answers.length === 1 ? '' : 's'} · {fmtWhen(t.createdAt)}</span></Link></li>)}</ul>

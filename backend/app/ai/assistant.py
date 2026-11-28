@@ -105,6 +105,8 @@ def route(question: str) -> tuple[str, dict[str, Any]] | tuple[None, str]:
         return None, "guilt"
     if re.search(r"\b(name|address|owner|naam|pata)\b|नाम|पता", q, re.I):
         return None, "missing"
+    if re.search(r"\bbrief|briefing|what changed|kya badla|क्या बदला|ब्रीफ", q, re.I):
+        return "case_briefing", {}
     if re.search(r"unreliable|duplicat|incomplete|damaged|data quality", q, re.I):
         return "data_quality", {}
     if re.search(r"outside the list|not in the list|numbers outside", q, re.I):

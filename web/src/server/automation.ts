@@ -36,6 +36,13 @@ export function pageCites(caseId: string, sources: string[]): Citation[] {
   return out;
 }
 
+export interface Briefing {
+  dataset_version: number | null; title?: string; headings?: Record<'title' | 'key' | 'evidence' | 'why' | 'method' | 'limits', string>; mark?: string; lang?: string;
+  key_findings?: { text: string; sources: string[]; query: string }[]; evidence?: { query: string; rows: number; sources: string[] }[]; why_this_data?: string; method?: string;
+  limits?: string; chosen_by?: string; created_at?: number; job_id?: string; status?: string;
+}
+export interface AutoPrefs { language: 'en' | 'hi'; digest: boolean }
+
 export const auto = {
   jobs: (caseId?: string, status?: string, limit = 50) => send<Job[]>(`/api/jobs${q({ case: caseId, status, limit })}`),
   job: (id: string) => send<Job>(`/api/jobs/${encodeURIComponent(id)}`),
@@ -45,6 +52,9 @@ export const auto = {
   intake: (caseId: string) => send<Intake>(`/api/cases/${encodeURIComponent(caseId)}/intake`),
   resolve: (caseId: string, f: IntakeFile, action: 'import_day_first' | 'dismiss') => send<{ status: string }>(`/api/cases/${encodeURIComponent(caseId)}/intake/resolve`, { sha256: f.sha256, seen_at: f.seen_at, action }),
   refresh: (caseId: string) => send<Refresh>(`/api/cases/${encodeURIComponent(caseId)}/refresh/latest`),
+  briefing: (caseId: string) => send<Briefing>(`/api/cases/${encodeURIComponent(caseId)}/briefing/latest`),
+  prefs: () => send<AutoPrefs>('/api/automation/prefs'),
+  setPrefs: (p: Partial<AutoPrefs>) => send<AutoPrefs>('/api/automation/prefs', p),
   items: (caseId?: string, kind?: string) => send<AutoItem[]>(`/api/automation/items${q({ case: caseId, kind })}`),
   decide: (id: string, what: 'read' | 'accept' | 'dismiss') => send<AutoItem>(`/api/automation/items/${encodeURIComponent(id)}/${what}`, {}),
 };

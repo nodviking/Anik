@@ -1163,3 +1163,5 @@ table.t td .trunc, table.t td a.trunc { display: inline-block; max-width: 100%; 
 a.auto-tag:hover { border-color: var(--border-strong); color: var(--ink); }
 .auto-paused { display: flex; align-items: center; gap: 6px; }
 .codebox { background: var(--surface-2); border-radius: var(--r-input); padding: 12px; overflow: auto; max-height: 360px; margin-top: 8px; white-space: pre-wrap; word-break: break-word; }
+.briefing { margin-top: 24px; }
+.brief-sub { font-size: 15px; font-weight: 600; margin: 4px 0 4px; }

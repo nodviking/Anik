@@ -6,6 +6,7 @@ import { useSession, bumpSession, applyPrefs } from '../shells/session';
 import { AccentControl, accentLabAllowed } from '../shell/AccentLab';
 import { defaultPrefs } from '../server/store';
 import type { Preferences } from '../server/types';
+import { auto } from '../server/automation';
 import { unitProvider, unitSetProvider, unitTestProvider, type AiProvider } from '../server/unit';
 
 /** Ask's model: local Ollama (default) or gpt-oss-120b on Groq. Switching on Groq needs a key the first time. */
@@ -78,7 +79,7 @@ export default function PreferencesPage() {
           <Opt k="density" label="Row density" value={p.density} opts={[['Comfortable', 'Comfortable, rows 40 px'], ['Compact', 'Compact, more rows on screen']]} onSel={(v) => save('density', { density: v as Preferences['density'] })} />
           <Opt k="motion" label="Motion" value={p.reduceMotion ? 'reduce' : 'full'} opts={[['full', 'Quiet transitions on'], ['reduce', 'Reduce motion: no transitions']]} onSel={(v) => save('motion', { reduceMotion: v === 'reduce' })} />
           <h2 style={{ margin: '16px 0 12px' }}><span className="secno">03</span>Language and formats</h2>
-          <Opt k="language" label="Interface language" value={p.language} opts={[['en', 'English'], ['hi', 'हिन्दी (Hindi)']]} onSel={(v) => save('language', { language: v as 'en' | 'hi' })} />
+          <Opt k="language" label="Interface language" value={p.language} opts={[['en', 'English'], ['hi', 'हिन्दी (Hindi)']]} onSel={(v) => { save('language', { language: v as 'en' | 'hi' }); void auto.setPrefs({ language: v as 'en' | 'hi' }); }} />
           <p className="small muted">Record data is never translated; only labels change.</p>
           <Opt k="dateFormat" label="Date format" value={p.dateFormat} opts={[['DD-MM-YYYY', 'DD-MM-YYYY (26-11-2026)']]} onSel={() => {}} />
           <Opt k="startPage" label="Start page after sign-in" value={p.startPage} opts={[['/home', 'Home'], ['/cases', 'Case list'], ['/inbox', 'Inbox']]} onSel={(v) => save('startPage', { startPage: v as Preferences['startPage'] })} />

@@ -19,6 +19,15 @@ router = APIRouter()
 META = ("id", "type", "label", "case_id", "status", "attempts", "max_attempts", "trigger", "on_behalf", "created_at", "started_at", "finished_at", "duration_ms", "inputs_hash", "outputs_hash")
 
 
+class AskIn(BaseModel):
+    question: str
+
+
+class PrefsIn(BaseModel):
+    language: str | None = None
+    digest: bool | None = None
+
+
 class Resolve(BaseModel):
     sha256: str
     seen_at: float
@@ -134,6 +143,37 @@ def mount(app: Any, officer: Any) -> None:
         if any(r in ("AU", "AD") for r in o.roles):
             return {**base, "lines": len(s["lines"]), "metadata_only": True}
         return {**base, "lines": s["lines"], "rejected": len(s["rejected"]), "metadata_only": False}
+
+    # ---------------------------------------------------------------- briefing and preferences
+    from .automation import briefing, settings
+
+    @router.get("/api/cases/{case_id}/briefing/latest")
+    def briefing_latest(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not allowed(o, "ask", case_id):
+            raise HTTPException(403, "The briefing is open to case members with IO, AN or SV roles.")
+        return briefing.latest(case_id, settings.pref(o.id, "language", "en")) or {"dataset_version": None}
+
+    @router.post("/api/cases/{case_id}/briefing/ask")
+    def briefing_ask(case_id: str, body: AskIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not allowed(o, "ask", case_id):
+            raise HTTPException(403, "The briefing is open to case members with IO, AN or SV roles.")
+        out = briefing.answer(o, case_id, body.question)
+        audit(o.id, "case.briefing.asked", o.device, case=case_id, kind=out["kind"])
+        return out
+
+    @router.get("/api/automation/prefs")
+    def prefs_get(o: Officer = Depends(officer)) -> dict[str, Any]:
+        return {"language": settings.pref(o.id, "language", "en"), "digest": settings.pref(o.id, "digest", "on") == "on"}
+
+    @router.post("/api/automation/prefs")
+    def prefs_set(body: PrefsIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if body.language is not None:
+            if body.language not in ("en", "hi"):
+                raise HTTPException(422, "Language must be en or hi.")
+            settings.set_pref(o.id, "language", body.language)
+        if body.digest is not None:
+            settings.set_pref(o.id, "digest", "on" if body.digest else "off")
+        return prefs_get(o)
 
     # ---------------------------------------------------------------- Inbox items
     @router.get("/api/automation/items")

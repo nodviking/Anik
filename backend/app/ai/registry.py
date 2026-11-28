@@ -133,7 +133,16 @@ PS03_TOOLS = [
     Tool("silent_handover", "A number stops and a new number starts on the same handset (phone switched, new SIM, band).", NoIn, "analysis.run", 50, lambda p: ps03.silent_handover()),
     Tool("dark_calls", "Possible internet calls in voice gaps. Needs IPDR; none was received for this case.", NoIn, "analysis.run", 10, lambda p: ps03.NEEDS_IPDR),
     Tool("resolve_cgnat", "Resolve a platform login line to a subscriber. Needs IPDR; none was received for this case.", CgnatIn, "analysis.run", 10, lambda p: ps03.NEEDS_IPDR, "raw_text: the question text"),
+    Tool("case_briefing", "The latest automatic case briefing: key findings after the last refresh, what changed, a summary to brief the officer (brief me, ब्रीफिंग, kya badla).",
+         NoIn, "analysis.run", 20, lambda p: _briefing_rows()),
 ]
+
+
+def _briefing_rows() -> list[dict[str, Any]]:
+    from ..automation import briefing  # late import: briefing uses the assistant, which uses this registry
+
+    b = briefing.latest(PS03)
+    return [{"text": k["text"], "sources": k["sources"], "query": k["query"]} for k in b["key_findings"]] if b else [{"text": "No briefing yet.", "sources": []}]
 
 REGISTRY: dict[str, dict[str, Tool]] = {FIXTURE: {t.name: t for t in FIXTURE_TOOLS}, PS03: {t.name: t for t in PS03_TOOLS}}
 TOOLS = REGISTRY[FIXTURE]  # kept for callers that predate per-case registration
