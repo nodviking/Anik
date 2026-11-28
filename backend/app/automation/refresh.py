@@ -151,7 +151,8 @@ def changes(cur: dict[str, Any], prev: dict[str, Any] | None, v: int, pv: int | 
     since = f", new since version {pv}" if pv else ""
 
     def nw(label: str) -> str:
-        return f"New {label[0].lower()}{label[1:]}" if pv else label
+        keep = len(label) > 1 and label[1].isupper()  # SIM, IMEI: acronyms keep their capitals
+        return (f"New {label}" if keep else f"New {label[0].lower()}{label[1:]}") if pv else label
 
     q = cur["common_contacts"]
     for r in new_rows("common_contacts", "number"):

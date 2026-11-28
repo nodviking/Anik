@@ -22,3 +22,6 @@ desktop/touchid/touchid
 desktop/test/winid
 backend/data/state/
 backend/data/intake/
+backend/data/demo-state/
+backend/data/demo-intake/
+.shot-tmp/

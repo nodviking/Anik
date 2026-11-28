@@ -60,6 +60,17 @@ Password for every account: `Anik@2026`. The second-factor step shows the curren
 - Evidence board redesign; storyboard; Section 63 pack with hash recheck; case severity; device certificates.
 - `backend/`: FastAPI, Polars and DuckDB analytics, tool registry, permission matrix, 60 question AI evaluation, mTLS test, no-egress check.
 
+## v4 automation (28-11-2026)
+
+Work an officer used to start by hand now starts on its own on the unit server and lands in the Inbox for review. Nothing automatic changes evidence, decides a finding or sends anything out of the case. See `docs/automation.md` (every automation, its trigger, its limits and how to turn it off), `docs/automation-plan.md` and the 3 minute demo in `docs/automation-demo.md` (`make demo-automation`).
+
+- **Job runner** (`backend/app/jobs`): SQLite state through the standard library, retries with backoff, time limits, idempotency keys, cancel, crash recovery. Jobs run as "Automation, on behalf of" an officer, with that officer's roles. The audit chain is persisted and verified across restarts.
+- **Intake** from `backend/data/intake/<case>/`: known formats import on their own; unknown layouts, contradicting dates and duplicates wait in Evidence. A parity test shows the Python and TypeScript parsers agree on all 29 PS03 files.
+- **Refresh and What changed** after every dataset version; **briefing** on the Ask page; **watchlists** with alerts across cases; **enrichment** from versioned reference lists; **drafted requisitions**, never sent; **draft report and Section 63 hash recheck** after a person verifies.
+- **Nightly checks** at 01:30 IST and a **daily digest** at 09:00; **controls** per case (Case settings, Automation) and for supervisors (Supervision, Automation).
+- **Saathi**, the guide character: first-run walkthrough (replay from Help), tips, Ask states and empty states.
+- Tests: golden automatic path against the oracle, runner, intake, refresh, briefing, watchlists, reference lists, drafts, reports, schedule, permissions by role, audit at 1,000 jobs, and end-to-end flows.
+
 ## Checks
 
 ```
@@ -88,6 +99,7 @@ npm run check:offline   # fails when any request leaves the app origin
 
 Be clear about these before a pilot:
 
+0. **Automation runs on the unit server only, beside the page's in-memory data.** Files added through Add evidence in the page do not create a unit server dataset version; drop them into the intake folder for automation. Findings, approvals and reports live in the page, so the digest does not count them and report updates are applied by the page from the job result. Patterns, co-location of two subjects, usual towers and the timeline are page-only queries and are not automated. IMSI and IP watchlist entries never hit yet (the unit server's parsed rows hold numbers and IMEIs; no IPDR in this case). See `docs/security/vapt-2026-11-28.md` before any pilot: officer identity is still a request header (F1) and most authorisation runs in the browser (F2).
 1. **Most of the unit server still runs in the page.** The FastAPI service (`backend/`, `uvicorn app.main:app --port 8000`; Vite proxies `/api` to it) serves Ask tool choice, the PS03 case files with the manifest check, records, and the PS03 analyses; Data quality, Tower dumps and Handset and SIM changes show its figures beside the page's. Everything else (cases, boards, findings, reports, audit) still runs as the in-page module. PostgreSQL, MinIO and the job queue are not exercised.
 2. **State is in memory and resets on a full page reload** to the training seed (the session survives). Navigation inside the app keeps all changes. This also satisfies "no record data in browser storage", but it is not persistence.
 3. **The local model chooses the tool; it does not write answers.** With the FastAPI unit server and Ollama running (`qwen3:8b`, thinking off, keep alive 30m), Ask sends the question to `POST /api/cases/{id}/route`; the model picks the tool and its slots, and the composer writes the answer from tool output only, with the same validators. A guilt question is refused by a guard before the model. When the unit server, Ollama or the model is not reachable, the rule-based parser chooses and the answer says so. The model evaluation runs with `cd backend && .venv/bin/python -m tests.ai_eval.run_eval` and System health shows its last result.

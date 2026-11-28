@@ -1,4 +1,4 @@
-.PHONY: certs check test e2e egress maps dev unit ai app install-app
+.PHONY: certs check test e2e egress maps dev unit ai app install-app demo-automation
 certs:
 	sh ops/pki/make-dev-certs.sh
 check:
@@ -17,6 +17,12 @@ maps:
 dev:
 	@curl -s -m 2 http://127.0.0.1:11434/api/version >/dev/null || echo "Ollama is not running: Ask uses the template router. Start the Ollama app or run: ollama serve"
 	@trap 'kill 0' INT TERM; (cd backend && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000) & (cd web && npx vite --port 5173) & wait
+# v4 demo: a separate state (backend/data/demo-state), seeded without two PS03 files that the demo drops into
+# backend/data/demo-intake/CR-2026-0214 by hand. See docs/automation-demo.md.
+DEMO_HOLD = LEA20261003094512870114_VVM_86617960298290_2119.csv,404_70_1402_164110430_05.csv
+demo-automation:
+	@echo "Demo state: backend/data/demo-state; intake folder: backend/data/demo-intake/CR-2026-0214"
+	@trap 'kill 0' INT TERM; (cd backend && ANIK_STATE_DIR=data/demo-state ANIK_INTAKE_DIR=data/demo-intake ANIK_DEMO_HOLDBACK=$(DEMO_HOLD) .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000) & (cd web && npx vite --port 5173) & wait
 unit:
 	cd backend && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 # Is the local model reachable and answering? Prints the unit health and routes one question through the model.

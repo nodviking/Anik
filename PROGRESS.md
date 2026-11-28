@@ -2,6 +2,26 @@
 
 Newest first. One line per commit: time, hash, summary.
 
+- 2026-11-28 15:00 (this commit) docs(automation): automation.md, demo script, README v4, BUGS; make demo-automation
+- 2026-11-28 14:49 253bf4a test(automation): automatic golden path and end-to-end automation flows
+- 2026-11-28 14:38 0982ce5 feat(automation): controls per case and a unit view for supervisors
+- 2026-11-28 14:32 73b41fc feat(automation): nightly checks at 01:30 IST and a daily digest at 09:00
+- 2026-11-28 14:27 4398a90 feat(ui): v5 forest, lime and cream theme; Saathi the guide
+- 2026-11-28 13:57 b42edec docs(security): VAPT of 28-11-2026, ten findings with steps, evidence and fixes
+- 2026-11-28 12:41 39365e0 fix(audit): two unit server processes on one state file never fork the chain
+- 2026-11-28 12:41 d30d1ad fix(ui): the nine demo-breaking bugs from the UI review of 28-11-2026
+- 2026-11-28 12:28 381015b feat(automation): recheck originals and update draft reports after a person verifies
+- 2026-11-28 12:23 6546019 feat(automation): drafted requisitions for identifiers with no data
+- 2026-11-28 12:20 4f560c0 fix(copy): Enrichment lists subtitle under 90 characters
+- 2026-11-28 12:19 c9f4714 feat(automation): offline enrichment from versioned reference lists
+- 2026-11-28 12:15 e7497b7 feat(automation): watchlists with reason, owner and expiry; alerts on every new version
+- 2026-11-28 12:12 1fd4750 feat(automation): case briefing after each refresh
+- 2026-11-28 12:06 4d272f2 test: backend tests never read the officer's real AI provider settings
+- 2026-11-28 12:04 884233f feat(automation): case refresh after every dataset version, What changed
+- 2026-11-28 11:53 8bcc69e feat(automation): automatic intake with write-once originals and dataset versions
+- 2026-11-28 11:42 409a6f7 fix(copy): hero prompt no longer quotes banned words
+- 2026-11-28 11:42 4292641 feat(automation): durable job runner, persisted audit chain, jobs API
+- 2026-11-28 10:46 0b607c5 docs: automation plan for v4
 - 2026-11-28 10:31 (this commit) chore(rename): TRINETRA is now ANIK everywhere; prompt for the landing hero
 - 2026-11-28 10:30 b72cc51 feat(ui): StoreEnv shell and Home; one place for each thing on a screen
 - 2026-11-28 10:30 f29003d feat(brand): ANIK mark as app logo, favicon and desktop icons

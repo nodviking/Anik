@@ -2,6 +2,17 @@
 
 ## Open
 
+v4 automation and security (28-11-2026):
+- **Security, before any pilot:** VAPT findings F1 to F6 are not fixed (docs/security/vapt-2026-11-28.md). Officer identity comes from the `X-Officer-Id` header (F1, Critical); roles and passwords live in the browser (F2); the sign-in pages show the training password and second-factor code (F3); the dev server serves repository files (F4); `/openapi.json` and `/health` details need no sign-in (F5).
+- **Manual uploads do not reach automation.** Add evidence in the page does not create a unit server dataset version; only the intake folder does.
+- **Page-only queries are not automated:** patterns, co-location of two subjects, usual towers, timeline. The refresh lists them under "Not automated yet".
+- **IMSI and IP watchlist entries never hit:** the unit server keeps numbers and IMEIs only, and this case has no IPDR.
+- **The digest does not count findings or approvals waiting** (they live in the page); it points to Home instead.
+- **Nightly AI evaluation uses the rule router.** The model evaluation stays a manual run (`python -m tests.ai_eval.run_eval`).
+- **UI review of 28-11-2026, sections 2 to 4 still open:** plain words over codes (severity done), one next action per page, teaching empty states (Saathi added, texts not yet rewritten), table readability, search answers in place, `/cases/:id/map` alias, My settings versus Unit administration, map without tiles, date pickers in DD-MM-YYYY, 1366 by 768 layouts.
+- **The lead reason text from Lead Hunter shows a raw timestamp** ("from 2026-09-23 08:00:16"); it comes from `ps03_tools.leads()`.
+
+
 0. **v3.2 items not yet done:**
    - The basemap archive is not installed on this machine, because it needs internet once (`make maps`). Until then every map shows the "Map tiles not installed" banner over a plain background. `tools/mapcheck.mjs` checks the rendered roads and labels once the archive is present.
    - The Python registry tools (CGNAT, co-travel, handover, dark calls) still read the old fixture files. `backend/app/analytics/ps03.py` reads the PS03 files, and `tests/test_ps03_facts.py` checks it against the oracle.

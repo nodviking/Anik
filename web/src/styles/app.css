@@ -1231,3 +1231,7 @@ a.auto-tag:hover { border-color: var(--border-strong); color: var(--ink); }
 .sev.S1 { background: var(--danger); color: var(--ink-inv); border: 0; }
 .sev.S2 { border: 1px solid var(--danger-ink); color: var(--danger-ink); background: var(--danger-soft); }
 .sev.S3 { border: 1px solid var(--warn-ink); color: var(--warn-ink); background: var(--warn-soft); }
+/* figure strips wrap when an answer has a figure per subject (sweep: answer page overflowed by 102 px) */
+.afigs { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); width: 100%; }
+.afigs > div:nth-child(n) { border-left: 0; }
+.afigs > div + div { border-left: 1px solid var(--border); }
