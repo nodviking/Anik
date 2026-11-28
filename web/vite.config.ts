@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 // The dev server serves web/ only (security item 4): never the state database, the session key, operator data or
 // backend source next to it, and inside web/ no .env, key, database or build output. The page gets case files from
-// the unit server after sign-in; only the unit tests read data/ps03, through Node, not through this server.
+// the unit server after sign-in.
 // /api goes to the FastAPI unit server, as the Caddy gateway does in deployment. When the unit server is not running
 // the proxy answers {"unit":"down"} with status 200, so the page falls back to the in-page server without console errors.
 const WEB = fileURLToPath(new URL('.', import.meta.url))
