@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, FilePlus } from 'lucide-react';
 import { Banner, Button, Empty, ErrorState, PageHead, Skeleton } from '../ui';
-import { v5Outcome, type AskAnswer, type V5Finding } from '../../lib/v5';
+import { v5Case, v5Outcome, type AskAnswer, type V5Finding } from '../../lib/v5';
 import { ScopeBar, UsedFiles } from './v5ui';
 import type { V5File } from '../../lib/v5';
 import { getLang, t, useLang } from '../../i18n';
@@ -41,7 +41,7 @@ export function V5Ask({ caseId, files, subjects }: { caseId: string; files: V5Fi
   };
   return (
     <div>
-      <PageHead title={t('ask.title')} sub={t('ask.sub')} />
+      <PageHead title={t('ask.title')} sub={t('ask.sub')} actions={<ModelBadge />} />
       <ScopeBar files={files} subjects={subjects} />
       {thread.length === 0 && <div className="row" style={{ flexWrap: 'wrap', gap: 8, margin: '12px 0' }}>{SAMPLES.map((k) => <button key={k} className="chip" onClick={() => send(t(k, { n: subjects[0]?.value || '' }))}>{k === 'ask.sample4' ? <span data-data>{t(k, { n: subjects[0]?.value || '' })}</span> : t(k, { n: subjects[0]?.value || '' })}</button>)}</div>}
       {thread.map((it, i) => (
@@ -49,11 +49,26 @@ export function V5Ask({ caseId, files, subjects }: { caseId: string; files: V5Fi
           <p><strong data-data>{it.q}</strong></p>
           {it.err ? <Banner>{it.err}</Banner> : !it.a ? <Skeleton lines={2} /> : (
             <>
-              <p>{it.a.answer}</p>
-              {it.a.facts.length > 0 && <ol>{it.a.facts.map((f, k) => <li key={k}>{f.text} <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(f.cite.file_id)}${f.cite.line ? `&line=${f.cite.line}` : ''}`}><span data-data>{f.cite.file}</span>{f.cite.line ? `, ${t('rec.line')} ${f.cite.line}` : ''}</Link></li>)}</ol>}
+              <p className="answer-line">{it.a.answer}</p>
+              {it.a.facts.length > 0 && <ol className="facts">{it.a.facts.map((f, k) => <li key={k}>{f.text} <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(f.cite.file_id)}${f.cite.line ? `&line=${f.cite.line}` : ''}`}><span data-data>{f.cite.file}</span>{f.cite.line ? `, ${t('rec.line')} ${f.cite.line}` : ''}</Link></li>)}</ol>}
+              {it.a.chart && <Bars items={it.a.chart} />}
+              {it.a.table && it.a.table.rows.length > 0 && (
+                <details className="details"><summary>{t('ask.rows', { n: it.a.table.rows.length })}</summary>
+                  <div className="tablewrap"><table><thead><tr>{it.a.table.cols.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
+                    <tbody>{it.a.table.rows.map((r, k) => <tr key={k}>{r.map((v, j) => <td key={j} className={typeof v === 'number' ? 'num' : 'small'} data-data>{v ?? ''}</td>)}</tr>)}</tbody></table></div>
+                </details>
+              )}
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                {it.a.records && <Link className="btn small" to={`/cases/${caseId}/records?${new URLSearchParams(it.a.records)}`}>{t('ask.openRecords')}</Link>}
+                {it.a.facts.length > 0 && (it.saved ? <span className="small">{t('ask.saved', { id: it.saved })}</span> : <Button small icon={<FilePlus size={14} />} onClick={() => keep(i)}>{t('ask.keep')}</Button>)}
+              </div>
               <UsedFiles used={it.a.files_used} />
               {it.a.routed_by && <p className="small muted">{t(it.a.routed_by.by === 'model' ? (it.a.routed_by.provider === 'groq' ? 'ask.byGroq' : 'ask.byLocal') : it.a.routed_by.by === 'guard' ? 'ask.byGuard' : it.a.routed_by.model_error ? 'ask.byRulesFallback' : 'ask.byRules')}</p>}
-              {it.a.facts.length > 0 && (it.saved ? <p className="small">{t('ask.saved', { id: it.saved })}</p> : <Button small icon={<FilePlus size={14} />} onClick={() => keep(i)}>{t('ask.keep')}</Button>)}
+              {i === thread.length - 1 && (it.a.followups || []).length > 0 && (
+                <div className="row followups" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }} aria-label={t('ask.followups')}>
+                  {it.a.followups!.map((f) => <button key={f} type="button" className="chip" disabled={busy} onClick={() => send(f)}>{f}</button>)}
+                </div>
+              )}
             </>
           )}
         </section>
@@ -65,6 +80,27 @@ export function V5Ask({ caseId, files, subjects }: { caseId: string; files: V5Fi
       </form>
       <p className="small muted">{t('ask.how')}</p>
     </div>
+  );
+}
+
+/** Where the question goes: the officer always sees whether anything leaves this computer. */
+function ModelBadge() {
+  const q = useQuery({ queryKey: ['unit-status'], queryFn: v5Case.status, refetchInterval: 30000 });
+  if (!q.data) return null;
+  const k = q.data.ai !== 'model' ? 'ask.badge.rules' : q.data.model.provider === 'groq' ? 'ask.badge.groq' : 'ask.badge.local';
+  return <span className={`badge-pill ${k === 'ask.badge.groq' ? 'warn' : ''}`} title={t(`${k}.tip` as 'ask.badge.local.tip')}>{t(k)}</span>;
+}
+
+/** The answer's numbers as bars: the same rows as the facts and the table, nothing more. */
+function Bars({ items }: { items: { label: string; value: number }[] }) {
+  const max = Math.max(...items.map((x) => x.value), 1);
+  return (
+    <figure className="bars" aria-label={t('ask.chart')}>
+      {items.map((x) => (
+        <div key={x.label} className="bar-row"><span className="bar-label mono small" data-data>{x.label}</span>
+          <span className="bar-track"><span className="bar-fill" style={{ width: `${Math.max(2, (100 * x.value) / max)}%` }} /></span><span className="num small">{x.value}</span></div>
+      ))}
+    </figure>
   );
 }
 

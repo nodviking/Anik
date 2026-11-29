@@ -7,7 +7,7 @@ import pytest
 
 from app.ingest import assist
 
-SUBJECTS = [{"value": "7001100001", "label": "Suspect 1 (caller who threatened the complainant)"}, {"value": "7001200002", "label": "Suspect 2 (money mule)"},
+SUBJECTS = [{"value": "7001100001", "label": "Suspect 1 (caller who threatened the complainant)"}, {"value": "7001200002", "label": "Suspect 2, receives the money"},
             {"value": "7001900009", "label": "Complainant"}]
 ANCHOR = date(2026, 8, 31)
 

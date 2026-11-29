@@ -115,7 +115,11 @@ export async function uploadFile(caseId: string, file: File, onProgress: (p: Upl
 export const citeLabel = (c: Cite | null | undefined, files: Record<string, string>) => (c ? `${files[c.file_id] || c.file_id}, line ${c.line}` : '');
 
 export interface AskFact { text: string; cite: { file_id: string; file: string; line: number | null; number?: string; time?: string } }
-export interface AskAnswer { lang: 'en' | 'hi'; intent: string | null; answer: string; facts: AskFact[]; files_used: FilesUsed[]; grounded: boolean; routed_by?: { by: string; provider?: string; model_error?: string } }
+export interface AskAnswer {
+  lang: 'en' | 'hi'; intent: string | null; answer: string; facts: AskFact[]; files_used: FilesUsed[]; grounded: boolean; routed_by?: { by: string; provider?: string; model_error?: string };
+  table?: { cols: { key: string; label: string }[]; rows: (string | number | null)[][] } | null; chart?: { label: string; value: number }[] | null;
+  records?: Record<string, string> | null; followups?: string[]; period?: string | null;
+}
 export interface V5Finding { id: string; case_id: string; text: string; facts: AskFact[]; source: string; status: 'observation' | 'finding' | 'rejected'; created_by: string; created_at: number; verified_by: string | null; verified_at: number | null }
 
 export const v5Outcome = {
@@ -138,7 +142,9 @@ export const v5Outcome = {
 
 export interface V5Home { cases: number; need_action: number; to_verify: number; processing: number; last: { id: string; title: string } | null }
 export interface V5Overview { id: string; title: string; body: Record<string, string>; members: [string, string][]; subjects: Subject[]; files: number; imported: number; waiting: number; rows: number; first: string | null; last: string | null; operators: string[]; observations: number; findings: number }
+export interface UnitStatus { ai: 'model' | 'fallback'; model: { provider?: string; model?: string; external?: boolean } }
 export const v5Case = {
+  status: () => call<UnitStatus>('/api/status'),
   home: () => call<V5Home>('/api/v5/home'),
   nextId: () => call<{ id: string }>('/api/v5/next-case-number'),
   overview: (caseId: string) => call<V5Overview>(`/api/v5/cases/${encodeURIComponent(caseId)}/overview`),

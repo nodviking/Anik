@@ -236,3 +236,12 @@ report". The custody details follow, with dates as DD-MM-YYYY (also in the PDF r
   12-08-2026; counted from the last record of the case.
 - Tests: `backend/tests/test_ask_understanding.py` (29 cases, including a slow model, invalid replies, a made-up
   number dropped, and injection attempts never routed).
+
+## 3.3 Answer format
+
+An answer is one line (a short sentence per analysis, with the dates used), then up to five facts each citing file
+and line, a bar chart of the same rows where numbers compare, the rows as a table behind "Show the rows", "Open in
+Records" with the same filters (number, dates, night), "Keep as an observation", which model routed it, and two or
+three follow-up questions as buttons. Everything is in the language of the question. Subjects show by their short
+label (7001100001 (Suspect 1)); dates read DD-MM-YYYY. The Ask page shows where questions go: "Local model, nothing
+leaves this computer", "Groq, only your question is sent" or "Built-in rules". v5 flow: 31 of 31.

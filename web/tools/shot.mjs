@@ -1,4 +1,5 @@
 // Usage: node tools/shot.mjs <officerId> <outDir> <url> [url...]
+// A url ending in #ask=<question> asks that question on the Ask page and waits for the answer.
 // Signs in on the training server, visits each URL, saves a screenshot and reports console errors.
 import { chromium } from 'playwright';
 const [officer, out, ...urls] = process.argv.slice(2);
@@ -21,8 +22,14 @@ else await page.click('text=Use security key').catch(() => {});
 await page.waitForTimeout(1500);
 if (page.url().includes('/login/unit')) { await page.click('text=Continue'); await page.waitForTimeout(800); }
 for (const [i, u] of urls.entries()) {
-  await page.goto(base + u);
+  const [path, ask] = u.split('#ask=');
+  await page.goto(base + path);
   await page.waitForTimeout(600);
+  if (ask) {
+    await page.fill('#v5q', decodeURIComponent(ask)); await page.click('form.askbox button[type=submit]');
+    await page.waitForFunction(() => { const a = [...document.querySelectorAll('section.answer')].pop(); return a && a.querySelector('.answer-line, .banner'); }, null, { timeout: 60000 }).catch(() => {});
+    await page.locator('details.details').last().evaluate((d) => { d.open = true; }).catch(() => {});
+  }
   await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(u.includes('location') || u.includes('board') || u.includes('map') ? 2200 : 700);
   const name = `${String(i).padStart(2, '0')}-${u.replace(/[^a-z0-9]+/gi, '_').slice(0, 60)}.png`;

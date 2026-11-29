@@ -2,7 +2,8 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-29 05:39 (this commit) feat(ask): router with an 8 s budget and validated JSON; numbers, subject labels and relative dates understood
+- 2026-11-29 05:43 (this commit) feat(ask): one-line answers with cited facts, chart, rows, Open in Records and follow-ups; model badge
+- 2026-11-29 05:39 8fc83d9 feat(ask): router with an 8 s budget and validated JSON; numbers, subject labels and relative dates understood
 - 2026-11-29 05:34 a4141a7 feat(evidence): validation report as one summary line with the full report behind a toggle
 - 2026-11-29 05:33 c3a85db feat(towers): the unit's cell tower list from CSV or Excel, mapped, joined by cell ID; missing towers are position unknown
 - 2026-11-29 05:28 cfd3410 feat(custody): nodal officer and reference stored with the hash, custody log, hash check, Section 63 draft in EN and HI

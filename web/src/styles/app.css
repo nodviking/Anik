@@ -1242,3 +1242,10 @@ a.auto-tag:hover { border-color: var(--border-strong); color: var(--ink); }
 .fd-summary { font-size: 17px; line-height: 1.5; padding: 14px 18px; border-radius: 16px; background: var(--surface); border-left: 4px solid var(--ok); margin: 0 0 12px; }
 .fd-summary.warn { border-left-color: var(--warn); }
 details.details > summary { cursor: pointer; font-weight: 600; margin: 8px 0 12px; }
+.answer-line { font-size: 17px; font-weight: 500; }
+.bars { margin: 12px 0; display: grid; gap: 6px; max-width: 640px; }
+.bar-row { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 48px; align-items: center; gap: 10px; }
+.bar-track { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--ok); }
+.badge-pill { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; background: var(--ok-soft); color: var(--ok-ink); font-size: 13px; }
+.badge-pill.warn { background: var(--warn-soft); color: var(--warn-ink); }

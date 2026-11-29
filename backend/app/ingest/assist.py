@@ -90,8 +90,7 @@ def subjects_in(q: str, subjects: list[dict[str, Any]]) -> list[tuple[int, str, 
         for m in rx.finditer(q):
             n = next((g for g in m.groups() if g), None)
             want = pat.format(n=n).lower() if n else pat.lower()
-            hit = next((s for s in subjects if (s.get("label") or "").lower() == want or (s.get("label") or "").lower().startswith(want + " ")
-                        or (s.get("label") or "").lower().startswith(want + " (")), None)
+            hit = next((s for s in subjects if short(s.get("label")).lower() == want), None)
             if hit:
                 out.append((m.start(), hit["value"], hit["label"]))
     return out
@@ -286,14 +285,14 @@ def model_route(question: str, anchor: date | None, subjects: list[dict[str, Any
     choice = m["choice"]
     e = entities(question, subjects)
     p: dict[str, Any] = {}
-    labels = {(s.get("label") or "").lower(): s["value"] for s in subjects or []}
+    labels = {short(s.get("label")).lower(): s["value"] for s in subjects or []}
 
     def pick(num_key: str, label_key: str, idx: int) -> str | None:
         if _in_question(m.get(num_key), question):
             return norm_number(re.sub(r"[^\d+]", "", str(m[num_key])))
         lab = str(m.get(label_key) or "").strip().lower()
         if lab and lab in question.lower():  # a label is kept only when the question says it
-            hit = labels.get(lab) or next((v for k, v in labels.items() if k.startswith(lab + " ")), None)
+            hit = labels.get(short(lab).lower())
             if hit:
                 return str(hit)
         return e["numbers"][idx] if len(e["numbers"]) > idx else None
@@ -406,8 +405,8 @@ def execute(case_id: str, intent: str, p: dict[str, Any], lang: str, params: dic
     def who(n: str | None) -> str:
         if not n:
             return "सब्जेक्ट" if H else "the subjects"
-        lab = labels.get(n)
-        return f"{n} ({lab.split(' (')[0]})" if lab else n
+        lab = short(labels.get(n))
+        return f"{n} ({lab})" if lab else n
 
     def fact(en: str, hi: str, cite: dict[str, Any] | None) -> None:
         if cite and len(facts) < 5:  # a fact without a source is not said
@@ -528,9 +527,52 @@ def execute(case_id: str, intent: str, p: dict[str, Any], lang: str, params: dic
                  f"{who(x['number'])} का {who(subj)} से {x['events']} बार संपर्क ({x['calls']} कॉल, {x['sms']} SMS), पहली बार {x['first']}।",
                  _cite(names, x["cite_first"], number=x["number"], time=x["first"]))
     cols = list(dict.fromkeys(k for row in table for k in row))
-    return {"facts": facts, "files_used": r.get("files_used", s.used()),
+    for f in facts:
+        f["text"] = dmy(f["text"])
+    table = [{k: (dmy(v) if isinstance(v, str) else v) for k, v in row.items()} for row in table]
+    return {"facts": facts, "files_used": r.get("files_used", s.used()), "head": headline(intent, table, subj, H, who),
             "table": {"cols": [{"key": k, "label": COLS.get(k, (k, k))[1 if H else 0]} for k in cols], "rows": [[row.get(k) for k in cols] for row in table]} if table else None,
             "chart": chart[:12] if len(chart) >= 2 else None}
+
+
+ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})(?=[ T]\d{2}:\d{2}|\b)")
+
+
+def dmy(text: str) -> str:
+    """Dates as officers write them: 2026-08-12 21:40:00 becomes 12-08-2026 21:40:00."""
+    return ISO.sub(lambda m: f"{m[3]}-{m[2]}-{m[1]}", text).replace("T", " ") if ISO.search(text) else text
+
+
+def short(label: str | None) -> str:
+    """'Suspect 1, sends the threats' or 'Suspect 1 (money mule)' as 'Suspect 1'."""
+    return re.split(r"\s*[,(]", label or "", maxsplit=1)[0].strip()
+
+
+def headline(intent: str, rows: list[dict[str, Any]], subj: str | None, H: bool, who: Any) -> str | None:  # noqa: N803
+    """The answer in one line, from the first rows of the table; None when the first fact says it best."""
+    if not rows:
+        return None
+    r0 = rows[0]
+    if intent == "common":
+        return (f"{r0['number']} {r0['subjects']} सब्जेक्ट के संपर्क में है, किसी भी और नंबर से ज़्यादा।" if H
+                else f"{r0['number']} is in touch with {r0['subjects']} subjects, more than any other number.")
+    if intent == "contacts":
+        return (f"{who(subj)} का सबसे ज़्यादा संपर्क {who(r0['number'])} से: {r0['events']} बार।" if H
+                else f"{who(subj).capitalize() if not subj else who(subj)} talked most with {who(r0['number'])}: {r0['events']} times.")
+    if intent == "night":
+        return (f"रात में सबसे ज़्यादा: {who(r0['a'])} और {who(r0['number'])}, {r0['events']} बार।" if H
+                else f"Most at night: {who(r0['a'])} and {who(r0['number'])}, {r0['events']} times.")
+    if intent == "colocation":
+        return (f"{len(rows)} बार दो सब्जेक्ट एक ही टावर पर 15 मिनट के भीतर थे।" if H
+                else f"{len(rows)} times two subjects were on the same tower within 15 minutes.")
+    if intent == "devices":
+        n = len({x["number"] for x in rows})
+        return f"{n} नंबरों में हैंडसेट या सिम बदला गया।" if H else f"Handset or SIM changes on {n} numbers."
+    if intent == "locations":
+        last = rows[-1]
+        return (f"{who(subj)} {len({x['cell'] for x in rows})} सेल पर रहा; आख़िरी बार {last['cell']} पर, {last['last']}।" if H
+                else f"{who(subj)} was on {len({x['cell'] for x in rows})} cells; last on {last['cell']} at {last['last']}.")
+    return None
 
 
 def _records_link(intent: str, p: dict[str, Any], params: dict[str, Any]) -> dict[str, str]:
@@ -543,13 +585,12 @@ def _records_link(intent: str, p: dict[str, Any], params: dict[str, Any]) -> dic
     if intent == "night" or p.get("night_window"):
         q["night"] = "1"
     if intent == "ipdr_lookup":
-        q["kind"] = "ipdr"
         q["text"] = str(p.get("ip") or "")
     return q
 
 
-def _headline(intent: str, facts: list[dict[str, Any]], lang: str, n_files: int, period: str) -> str:
-    first = facts[0]["text"].rstrip("।.")
+def _headline(head: str | None, facts: list[dict[str, Any]], lang: str, n_files: int, period: str) -> str:
+    first = (head or facts[0]["text"]).rstrip("।.")
     if lang == "hi":
         return f"{n_files} फ़ाइलों से{(', ' + period) if period else ''}: {first}।"
     return f"From {n_files} files{(', ' + period) if period else ''}: {first}."
@@ -578,9 +619,9 @@ def ask(case_id: str, question: str, params: dict[str, Any], use_model: bool | N
     if p.get("from_date"):
         a, b = p["from_date"], p.get("to_date") or p["from_date"]
         period = (a if a == b else (f"{a} से {b}" if lang == "hi" else f"{a} to {b}")) + ((" रात" if lang == "hi" else " at night") if p.get("night_window") else "")
-    lab = {x["value"]: x["label"].split(" (")[0] for x in subjects if x.get("label")}
+    lab = {x["value"]: short(x["label"]) for x in subjects if x.get("label")}
     s_name = lab.get(p.get("subject") or "", p.get("subject") or ("सब्जेक्ट" if lang == "hi" else "the subject"))
     o_name = lab.get(p.get("other") or "", p.get("other") or "")
     follow = [(hi if lang == "hi" else en).format(s=s_name, o=o_name) for en, hi in FOLLOW.get(intent, [])][:3]
-    return {**base, "answer": _headline(intent, out["facts"], lang, len(out["files_used"]), period), "facts": out["facts"], "files_used": out["files_used"],
+    return {**base, "answer": _headline(out.get("head"), out["facts"], lang, len(out["files_used"]), period), "facts": out["facts"], "files_used": out["files_used"],
             "table": out["table"], "chart": out["chart"], "records": _records_link(intent, p, params), "followups": follow, "period": period or None}
