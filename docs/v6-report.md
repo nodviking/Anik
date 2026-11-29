@@ -215,3 +215,11 @@ Done in the previous round and part of the pass criteria of `scripts/v5_parser_c
   to import a list; nothing is guessed.
 - The demo seed imports a synthetic Ajmer tower list (24 cells of 6 sites) and leaves the seventh site out on purpose.
 - Tests: `backend/tests/test_towers.py` (names found, mapping by hand, Excel, skipped rows, unknown positions, roles).
+
+## 2.5 Validation report
+
+File detail (D3) now opens with one line an officer can read at a glance: rows read out of data lines with the
+percentage, lines left out, exact duplicates, rows damaged by a spreadsheet, a stated total that differs, rows outside
+the requested period, or "Nothing else to check". It is marked amber when something needs a look. The full report
+(layout, header row, the reasons lines were left out, empty fields, timings) opens under "Show the full validation
+report". The custody details follow, with dates as DD-MM-YYYY (also in the PDF report).

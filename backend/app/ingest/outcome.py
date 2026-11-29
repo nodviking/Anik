@@ -141,6 +141,11 @@ H: dict[str, dict[str, str]] = {
 }
 
 
+def _when(v: str) -> str:
+    from .custody import _when as w
+    return w(v)
+
+
 def report_pdf(case_id: str, title: str, by: str, lang: str = "en") -> bytes:
     """The draft report as PDF in English or Hindi. Text is shaped with HarfBuzz, so Devanagari headings come out
     right and stay text (searchable, copyable). Record data is printed as received, never translated."""
@@ -180,7 +185,7 @@ def report_pdf(case_id: str, title: str, by: str, lang: str = "en") -> bytes:
         t.row([h["file"], h["op"], h["rows"], h["received"], h["sha"]])
         for f in d["files"]:
             pv = f.get("provenance") or {}
-            t.row([f["name"], f"{f['operator'] or ''} {f['layout'] or ''}", str((f["quality"] or {}).get("rows", "")), f"{pv.get('sender', '')} {pv.get('received_on', '')}".strip(), f["sha256"]])
+            t.row([f["name"], f"{f['operator'] or ''} {f['layout'] or ''}", str((f["quality"] or {}).get("rows", "")), f"{pv.get('sender', '')} {_when(pv.get('received_on', ''))}".strip(), f["sha256"]])
     pdf.ln(3)
     para(h["findings"], 13, True)
     if not d["findings"]:

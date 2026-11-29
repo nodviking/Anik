@@ -1239,3 +1239,6 @@ a.auto-tag:hover { border-color: var(--border-strong); color: var(--ink); }
 /* training builds only (src/training): a fixed strip at the top of every page */
 .training-banner { position: sticky; top: 0; z-index: 90; background: var(--warn-soft); color: var(--warn-ink); border-bottom: 1px solid var(--warn); text-align: center; font-size: 13px; font-weight: 600; padding: 6px 16px; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 16px; }
+.fd-summary { font-size: 17px; line-height: 1.5; padding: 14px 18px; border-radius: 16px; background: var(--surface); border-left: 4px solid var(--ok); margin: 0 0 12px; }
+.fd-summary.warn { border-left-color: var(--warn); }
+details.details > summary { cursor: pointer; font-weight: 600; margin: 8px 0 12px; }

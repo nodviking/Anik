@@ -10,7 +10,7 @@ import { FileState } from '../../routes/D2-add-evidence';
 import { fmtBytes, fmtTs, kindLabel, layoutLabel } from './v5ui';
 import { fmtDateTime, fromUnix } from '../../lib/format';
 import { officerName } from '../../lib/api';
-import { t, useLang, type Key } from '../../i18n';
+import { fmtNum, t, useLang, type Key } from '../../i18n';
 
 const opName = (op: string | null) => (op === 'Vodafone Idea' ? t('op.vi') : op || t('op.other'));
 
@@ -52,8 +52,11 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
   const declaredOff = d && d.declared_total != null && d.declared_total !== d.rows;
   return (
     <div>
-      <PageHead title={t('q.title')} sub={<span data-data>{f.name}</span>} back={{ to: `/cases/${caseId}/evidence`, label: t('ev.title') }} actions={<LinkButton to={`/cases/${caseId}/records?files=${f.id}`}>{t('q.openRecords')}</LinkButton>} />
+      <PageHead title={t('fd.title')} sub={<span data-data>{f.name}</span>} back={{ to: `/cases/${caseId}/evidence`, label: t('ev.title') }} actions={<LinkButton to={`/cases/${caseId}/records?files=${f.id}`}>{t('q.openRecords')}</LinkButton>} />
       {f.status === 'failed' && <Banner>{f.reason}</Banner>}
+      {d && <Summary d={d} />}
+      <details className="details" open={!d}>
+      <summary>{t('fd.details')}</summary>
       <KV rows={[
         [t('q.layout'), f.layout ? `${layoutLabel(f)}, ${f.layout}` : t('q.unknown')],
         [t('q.kind'), kindLabel(f.kind)],
@@ -82,10 +85,11 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
           </section>
         </div>
       )}
+      </details>
       <section className="section" style={{ marginTop: 16 }}>
         <h2>{t('q.custody')}</h2>
         <KV rows={[[t('q.sha'), <code key="s" className="mono small">{f.sha256}</code>], [t('q.size'), fmtBytes(f.size)], [t('q.by'), <span key="b" data-data>{f.created_by}</span>],
-          [t('up.sender'), <span key="p1" data-data>{f.provenance?.sender || t('q.notGiven')}</span>], [t('up.receivedOn'), <span key="p2" data-data>{(f.provenance?.received_on || '').replace('T', ' ') || t('q.notGiven')}</span>],
+          [t('up.sender'), <span key="p1" data-data>{f.provenance?.sender || t('q.notGiven')}</span>], [t('up.receivedOn'), <span key="p2" data-data>{fmtTs(f.provenance?.received_on || '') || t('q.notGiven')}</span>],
           [t('up.nodal'), <span key="p4" data-data>{f.provenance?.nodal_officer || t('q.notGiven')}</span>],
           [t('up.medium'), f.provenance?.medium ? t(`up.m.${f.provenance.medium.replace(/ /g, '')}` as 'up.m.Email') : t('q.notGiven')],
           [t('up.reference'), <span key="p5" data-data>{f.provenance?.reference || t('q.notGiven')}</span>],
@@ -98,6 +102,22 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
       <CustodyLog caseId={caseId} fileId={f.id} />
     </div>
   );
+}
+
+/** One line an officer can read at a glance: how much was read, what was left out and whether anything is wrong. */
+function Summary({ d }: { d: NonNullable<V5File['quality']> }) {
+  const skipped = Object.values(d.skipped).reduce((a, n) => a + n, 0);
+  const damaged = d.damaged || 0;
+  const off = d.declared_total != null && d.declared_total !== d.rows;
+  const bad = d.coverage < 0.98 || damaged > 0 || off || (d.outside_period ?? 0) > 0;
+  const parts = [t('fd.sum.read', { rows: fmtNum(d.rows), lines: fmtNum(d.data_lines), pct: Math.round(d.coverage * 1000) / 10 })];
+  if (skipped) parts.push(t('fd.sum.skipped', { n: fmtNum(skipped) }));
+  if (d.duplicates) parts.push(t('fd.sum.dups', { n: fmtNum(d.duplicates) }));
+  if (damaged) parts.push(t('fd.sum.damaged', { n: fmtNum(damaged) }));
+  if (off) parts.push(t('fd.sum.declared', { n: fmtNum(d.declared_total ?? 0) }));
+  if (d.outside_period) parts.push(t('fd.sum.outside', { n: fmtNum(d.outside_period) }));
+  if (!bad) parts.push(t('fd.sum.ok'));
+  return <p className={`fd-summary ${bad ? 'warn' : 'ok'}`} role="status">{parts.join(' ')}</p>;
 }
 
 function HashCheck({ caseId, fileId }: { caseId: string; fileId: string }) {

@@ -5,6 +5,7 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Banner, Button, ErrorState, KV, PageHead, Skeleton } from '../components/ui';
 import { v5 } from '../lib/v5';
+import { fmtTs } from '../components/v5/v5ui';
 import { t, useLang } from '../i18n';
 
 export default function CertificateDraft() {
@@ -27,7 +28,7 @@ export default function CertificateDraft() {
       {missing.length > 0 && <Banner>{t('cert.missing')}</Banner>}
       {err && <Banner>{err}</Banner>}
       <section className="section" style={{ marginTop: 12 }}>
-        <KV rows={[[t('up.sender'), p.sender || t('q.notGiven')], [t('up.nodal'), p.nodal_officer || t('q.notGiven')], [t('up.receivedOn'), (p.received_on || '').replace('T', ' ') || t('q.notGiven')],
+        <KV rows={[[t('up.sender'), p.sender || t('q.notGiven')], [t('up.nodal'), p.nodal_officer || t('q.notGiven')], [t('up.receivedOn'), fmtTs(p.received_on || '') || t('q.notGiven')],
           [t('up.medium'), p.medium || t('q.notGiven')], [t('up.reference'), p.reference || t('q.notGiven')], [t('q.sha'), <code key="s" className="mono small">{f.sha256}</code>]]} />
       </section>
       <p className="small muted">{t('cert.sign')}</p>
