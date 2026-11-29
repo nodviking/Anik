@@ -42,3 +42,5 @@
 /cases/CR-2026-0301/analysis/q/night
 /cases/CR-2026-0301/analysis/q/ipdr
 /reference/towers
+/cases/CR-2026-0301/analysis/q/colocation
+/cases/CR-2026-0301/analysis/q/patterns

@@ -530,7 +530,7 @@ def execute(case_id: str, intent: str, p: dict[str, Any], lang: str, params: dic
     for f in facts:
         f["text"] = dmy(f["text"])
     table = [{k: (dmy(v) if isinstance(v, str) else v) for k, v in row.items()} for row in table]
-    return {"facts": facts, "files_used": r.get("files_used", s.used()), "head": headline(intent, table, subj, H, who),
+    return {"facts": facts, "files_used": r.get("files_used", s.used()), "head": headline(intent, table, subj, H, who, int(r.get("rows") or 0)),
             "table": {"cols": [{"key": k, "label": COLS.get(k, (k, k))[1 if H else 0]} for k in cols], "rows": [[row.get(k) for k in cols] for row in table]} if table else None,
             "chart": chart[:12] if len(chart) >= 2 else None}
 
@@ -548,7 +548,7 @@ def short(label: str | None) -> str:
     return re.split(r"\s*[,(]", label or "", maxsplit=1)[0].strip()
 
 
-def headline(intent: str, rows: list[dict[str, Any]], subj: str | None, H: bool, who: Any) -> str | None:  # noqa: N803
+def headline(intent: str, rows: list[dict[str, Any]], subj: str | None, H: bool, who: Any, total: int = 0) -> str | None:  # noqa: N803
     """The answer in one line, from the first rows of the table; None when the first fact says it best."""
     if not rows:
         return None
@@ -563,8 +563,9 @@ def headline(intent: str, rows: list[dict[str, Any]], subj: str | None, H: bool,
         return (f"रात में सबसे ज़्यादा: {who(r0['a'])} और {who(r0['number'])}, {r0['events']} बार।" if H
                 else f"Most at night: {who(r0['a'])} and {who(r0['number'])}, {r0['events']} times.")
     if intent == "colocation":
-        return (f"{len(rows)} बार दो सब्जेक्ट एक ही टावर पर 15 मिनट के भीतर थे।" if H
-                else f"{len(rows)} times two subjects were on the same tower within 15 minutes.")
+        moments = f"{max(total, len(rows)):,}"
+        return (f"{moments} बार दो सब्जेक्ट एक ही टावर पर 15 मिनट के भीतर थे।" if H
+                else f"{moments} times two subjects were on the same tower within 15 minutes.")
     if intent == "devices":
         n = len({x["number"] for x in rows})
         return f"{n} नंबरों में हैंडसेट या सिम बदला गया।" if H else f"Handset or SIM changes on {n} numbers."
@@ -625,3 +626,45 @@ def ask(case_id: str, question: str, params: dict[str, Any], use_model: bool | N
     follow = [(hi if lang == "hi" else en).format(s=s_name, o=o_name) for en, hi in FOLLOW.get(intent, [])][:3]
     return {**base, "answer": _headline(out.get("head"), out["facts"], lang, len(out["files_used"]), period), "facts": out["facts"], "files_used": out["files_used"],
             "table": out["table"], "chart": out["chart"], "records": _records_link(intent, p, params), "followups": follow, "period": period or None}
+
+
+# --------------------------------------------------------------------------------------------- explain
+
+VIEW_INTENT = {"contacts": "contacts", "common": "common", "network": "common", "night": "night", "locations": "locations", "devices": "devices",
+               "ipdr": "cgnat", "cgnat": "cgnat", "colocation": "colocation", "patterns": "patterns", "services": "services", "summary": "summary"}
+HOW: dict[str, tuple[str, str]] = {
+    "contacts": ("Each row is a number this phone, or all subjects, called or messaged. Counts are calls and SMS in both directions, in the files and dates chosen above.",
+                 "हर पंक्ति वह नंबर है जिसे इस फ़ोन ने, या सभी सब्जेक्ट ने, कॉल या SMS किया। गिनती दोनों दिशाओं की कॉल और SMS है, ऊपर चुनी फ़ाइलों और तारीखों में।"),
+    "common": ("A number is common when it is in touch with two or more subjects. The more subjects, the more central it is. In the network, lines join numbers that called or messaged each other; thicker lines mean more contact.",
+               "जो नंबर दो या अधिक सब्जेक्ट के संपर्क में हो वह साझा है। जितने अधिक सब्जेक्ट, उतना केंद्रीय। नेटवर्क में रेखाएँ उन नंबरों को जोड़ती हैं जिन्होंने एक दूसरे को कॉल या SMS किया; मोटी रेखा मतलब ज़्यादा संपर्क।"),
+    "night": ("Calls and SMS between 22:00 and 06:00 IST, counted per pair of numbers.", "रात 22:00 से सुबह 06:00 IST के बीच की कॉल और SMS, हर नंबर जोड़ी के लिए गिनी गई।"),
+    "locations": ("The cells that served this phone, in time order. A cell is a tower's coverage area, not the phone's exact position. A cell without a position is shown as position unknown.",
+                  "इस फ़ोन को सेवा देने वाले सेल, समय के क्रम में। सेल टावर का कवरेज क्षेत्र है, फ़ोन की सटीक जगह नहीं। जिस सेल की स्थिति नहीं है, वह स्थिति अज्ञात दिखता है।"),
+    "devices": ("A handset change is one number seen with more than one IMEI. A SIM change is one IMEI seen with more than one number.",
+                "हैंडसेट बदलना मतलब एक नंबर एक से अधिक IMEI के साथ दिखा। सिम बदलना मतलब एक IMEI एक से अधिक नंबर के साथ दिखा।"),
+    "cgnat": ("Operators share one public IP address among many subscribers (carrier NAT). To name one subscriber, the IP, the port and the exact time are all needed.",
+              "ऑपरेटर एक सार्वजनिक IP पता कई ग्राहकों में बाँटते हैं (कैरियर NAT)। एक ग्राहक तक पहुँचने के लिए IP, पोर्ट और सटीक समय, तीनों चाहिए।"),
+    "colocation": ("Two subjects on the same cell within 15 minutes of each other. Being on one cell means being in the same coverage area, not meeting.",
+                   "दो सब्जेक्ट 15 मिनट के भीतर एक ही सेल पर। एक सेल पर होना मतलब एक ही कवरेज क्षेत्र में होना, मिलना नहीं।"),
+    "patterns": ("Each rule is written out: bursts of many outgoing calls, contacts only at night, many very short calls, unusually busy days and long silences.",
+                 "हर नियम लिखा है: लगातार कई कॉल, केवल रात के संपर्क, बहुत छोटी कई कॉल, असामान्य रूप से व्यस्त दिन और लंबी चुप्पी।"),
+    "services": ("Destination ports and APNs only indicate a kind of service; they do not prove which app was used.", "गंतव्य पोर्ट और APN केवल सेवा के प्रकार का संकेत देते हैं; कौन सा ऐप चला, यह साबित नहीं करते।"),
+    "summary": ("How much each file holds and the dates it covers.", "हर फ़ाइल में कितना है और वह किन तारीखों का है।"),
+}
+
+
+def explain(case_id: str, view: str, body: dict[str, Any], lang: str) -> dict[str, Any]:
+    """What the view shows, in plain words: how to read it, then its main facts, each cited. Written from the
+    analysis result by templates, never by the model."""
+    intent = VIEW_INTENT.get(view)
+    if not intent:
+        raise KeyError(view)
+    params = {k: v for k, v in body.items() if k in ("files", "from", "to", "operator", "night_start", "night_end")}
+    p: dict[str, Any] = {}
+    if body.get("subject"):
+        p["subject"] = norm_number(str(body["subject"]))
+    out = execute(case_id, intent, p, lang, params)
+    how = HOW.get(intent, ("", ""))[1 if lang == "hi" else 0]
+    return {"view": view, "how": how, "answer": out.get("head") or (out["facts"][0]["text"] if out["facts"] else NO_DATA[lang]), "facts": out["facts"],
+            "files_used": out["files_used"], "lang": lang}
+

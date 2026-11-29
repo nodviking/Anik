@@ -1,5 +1,6 @@
 // Usage: node tools/shot.mjs <officerId> <outDir> <url> [url...]
-// A url ending in #ask=<question> asks that question on the Ask page and waits for the answer.
+// A url ending in #ask=<question> asks that question on the Ask page and waits for the answer; #click=<text> clicks
+// the element with that text first.
 // Signs in on the training server, visits each URL, saves a screenshot and reports console errors.
 import { chromium } from 'playwright';
 const [officer, out, ...urls] = process.argv.slice(2);
@@ -22,9 +23,11 @@ else await page.click('text=Use security key').catch(() => {});
 await page.waitForTimeout(1500);
 if (page.url().includes('/login/unit')) { await page.click('text=Continue'); await page.waitForTimeout(800); }
 for (const [i, u] of urls.entries()) {
-  const [path, ask] = u.split('#ask=');
+  const [p0, click] = u.split('#click=');
+  const [path, ask] = p0.split('#ask=');
   await page.goto(base + path);
   await page.waitForTimeout(600);
+  if (click) { await page.waitForTimeout(1200); await page.click(`text=${decodeURIComponent(click)}`).catch(() => {}); await page.waitForTimeout(2500); }
   if (ask) {
     await page.fill('#v5q', decodeURIComponent(ask)); await page.click('form.askbox button[type=submit]');
     await page.waitForFunction(() => { const a = [...document.querySelectorAll('section.answer')].pop(); return a && a.querySelector('.answer-line, .banner'); }, null, { timeout: 60000 }).catch(() => {});

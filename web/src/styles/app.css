@@ -1249,3 +1249,4 @@ details.details > summary { cursor: pointer; font-weight: 600; margin: 8px 0 12p
 .bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--ok); }
 .badge-pill { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; background: var(--ok-soft); color: var(--ok-ink); font-size: 13px; }
 .badge-pill.warn { background: var(--warn-soft); color: var(--warn-ink); }
+.explain.panel { margin: 12px 0; padding: 16px 20px; }

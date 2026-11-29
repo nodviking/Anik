@@ -59,6 +59,7 @@ export const v5 = {
   records: (caseId: string, p: Record<string, unknown>) => call<RecordsPage>(`/api/v5/cases/${encodeURIComponent(caseId)}/records?${qs(p)}`),
   row: (caseId: string, fid: string, line: number) => call<RowDetail>(`/api/v5/cases/${encodeURIComponent(caseId)}/records/${encodeURIComponent(fid)}/${line}`),
   analyse: <T = AnalysisResult>(caseId: string, name: string, body: Record<string, unknown>) => post<T>(`/api/v5/cases/${encodeURIComponent(caseId)}/analyse/${name}`, body),
+  explain: <T,>(caseId: string, view: string, body: Record<string, unknown>, lang: string) => post<T>(`/api/v5/cases/${encodeURIComponent(caseId)}/explain/${view}?lang=${lang}`, body),
   compare: (caseId: string, sides: Record<string, unknown>[]) => post<CompareResult>(`/api/v5/cases/${encodeURIComponent(caseId)}/compare`, { sides }),
   async export(caseId: string, p: Record<string, unknown>, name: string) {
     const r = await fetch(apiBase() + `/api/v5/cases/${encodeURIComponent(caseId)}/export?${qs(p)}`, { credentials: 'same-origin', headers: apiHeaders() });

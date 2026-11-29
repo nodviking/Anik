@@ -3,12 +3,12 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Lightbulb } from 'lucide-react';
 import { Button, Empty, ErrorState, PageHead, Skeleton } from '../ui';
 import { v5, type AnalysisResult, type Cite, type V5File } from '../../lib/v5';
 import { CiteLink, ScopeBar, UsedFiles, fmtDur, fmtTs, headline, useScope } from './v5ui';
 import { NetworkGraph } from '../NetworkGraph';
-import { t, useLang, type Key } from '../../i18n';
+import { getLang, t, useLang, type Key } from '../../i18n';
 
 const MapView = lazy(() => import('../MapView'));
 
@@ -18,6 +18,8 @@ export const QUESTIONS: { tool: string; q: Key; card: string }[] = [
   { tool: 'locations', q: 'aq.locations', card: 'locations' },
   { tool: 'devices', q: 'aq.devices', card: 'devices' },
   { tool: 'night', q: 'aq.night', card: 'night' },
+  { tool: 'colocation', q: 'aq.colocation', card: 'colocation' },
+  { tool: 'patterns', q: 'aq.patterns', card: 'patterns' },
   { tool: 'ipdr', q: 'aq.ipdr', card: 'cgnat' },
   { tool: 'compare', q: 'aq.compare', card: '' },
 ];
@@ -68,18 +70,78 @@ export function V5AnalysisHome({ caseId, files, subjects }: Ctx) {
 export function V5Question({ caseId, files, subjects, tool }: Ctx & { tool: string }) {
   useLang();
   const meta = QUESTIONS.find((x) => x.tool === tool);
+  const [ex, setEx] = useState(false);
   return (
     <div>
-      <PageHead title={meta ? t(meta.q) : tool} back={{ to: `/cases/${caseId}/analysis${location.search}`, label: t('an.title') }} />
+      <PageHead title={meta ? t(meta.q) : tool} back={{ to: `/cases/${caseId}/analysis${location.search}`, label: t('an.title') }} actions={<Button icon={<Lightbulb size={16} />} aria-expanded={ex} onClick={() => setEx(!ex)}>{t('ex.button')}</Button>} />
       <ScopeBar files={files} subjects={subjects} />
+      {ex && <ExplainPanel caseId={caseId} view={tool} onClose={() => setEx(false)} />}
       {tool === 'contacts' ? <Contacts caseId={caseId} files={files} />
         : tool === 'common' ? <Common caseId={caseId} files={files} subjects={subjects} />
         : tool === 'locations' ? <Locations caseId={caseId} files={files} />
         : tool === 'devices' ? <Devices caseId={caseId} files={files} />
         : tool === 'night' ? <Night caseId={caseId} files={files} />
         : tool === 'ipdr' ? <Ipdr caseId={caseId} files={files} />
+        : tool === 'colocation' ? <Colocation caseId={caseId} files={files} />
+        : tool === 'patterns' ? <Patterns caseId={caseId} files={files} />
         : <Empty text={t('an.noTool')} />}
     </div>
+  );
+}
+
+type Expl = { how: string; answer: string; facts: { text: string; cite: { file_id: string; file: string; line: number | null } }[] };
+
+/** Explain: how to read this view, then its main facts, each cited. Written from the result by templates. */
+export function ExplainPanel({ caseId, view, onClose }: { caseId: string; view: string; onClose: () => void }) {
+  useLang();
+  const body = useBody();
+  const q = useQuery({ queryKey: [caseId, 'explain', view, body, getLang()], queryFn: () => v5.explain<Expl>(caseId, view, body, getLang()) });
+  return (
+    <>
+      {(
+        <aside className="explain panel" role="region" aria-label={t('ex.title')} aria-live="polite">
+          <div className="row" style={{ justifyContent: 'space-between' }}><h2>{t('ex.title')}</h2><Button small kind="text" onClick={onClose}>{t('ex.close')}</Button></div>
+          {q.isLoading ? <Skeleton lines={3} /> : q.error || !q.data ? <ErrorState error={q.error} retry={() => q.refetch()} /> : (
+            <>
+              <p className="small muted">{q.data.how}</p>
+              <p><strong>{q.data.answer}</strong></p>
+              {q.data.facts.length > 0 && <ol className="facts">{q.data.facts.map((f, i) => <li key={i}>{f.text} <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(f.cite.file_id)}${f.cite.line ? `&line=${f.cite.line}` : ''}`}><span data-data>{f.cite.file}</span>{f.cite.line ? `, ${t('rec.line')} ${f.cite.line}` : ''}</Link></li>)}</ol>}
+              <p className="small muted">{t('ex.note')}</p>
+            </>
+          )}
+        </aside>
+      )}
+    </>
+  );
+}
+
+type Moment = { a: string; b: string; cell: string; at_a: string; at_b: string; minutes: number; cite_a: Cite; cite_b: Cite };
+function Colocation({ caseId, files }: { caseId: string; files: V5File[] }) {
+  useLang();
+  const q = useRun<AnalysisResult & { pairs: { a: string; b: string; moments: number }[]; moments: Moment[] }>(caseId, 'colocation');
+  const nm = names(files);
+  return (
+    <Result q={q} empty="an.empty.colocation">{(d) => (
+      <>
+        <div className="tablewrap"><table><thead><tr><th>{t('co.a')}</th><th>{t('co.b')}</th><th>{t('loc.cell')}</th><th>{t('co.at')}</th><th className="num">{t('co.minutes')}</th><th>{t('an.source')}</th></tr></thead>
+          <tbody>{d.moments.map((m, i) => <tr key={i}><td className="mono">{m.a}</td><td className="mono">{m.b}</td><td className="mono">{m.cell}</td><td className="small">{fmtTs(m.at_a)}</td><td className="num">{m.minutes}</td>
+            <td><CiteLink c={m.cite_a} names={nm} caseId={caseId} /> <CiteLink c={m.cite_b} names={nm} caseId={caseId} /></td></tr>)}</tbody></table></div>
+        <p className="small muted">{t('co.caveat')}</p>
+      </>
+    )}</Result>
+  );
+}
+
+type Pat = { rule: string; number: string; other?: string; day?: string; to?: string; from?: string; hours?: number; events?: number; median?: number; cite?: Cite };
+function Patterns({ caseId, files }: { caseId: string; files: V5File[] }) {
+  useLang();
+  const q = useRun<AnalysisResult & { patterns: Pat[] }>(caseId, 'patterns');
+  const nm = names(files);
+  const say = (p: Pat) => t(`pt.${p.rule}` as Key, { number: p.number, other: p.other ?? '', day: p.day ?? '', to: fmtTs(p.to ?? ''), from: fmtTs(p.from ?? ''), hours: p.hours ?? 0, events: p.events ?? 0, median: p.median ?? 0 });
+  return (
+    <Result q={q} empty="an.empty.patterns">{(d) => (
+      <ul className="list-ruled">{d.patterns.slice(0, 100).map((p, i) => <li key={i} className="item"><span className="grow">{say(p)}</span>{p.cite && <CiteLink c={p.cite} names={nm} caseId={caseId} />}</li>)}</ul>
+    )}</Result>
   );
 }
 

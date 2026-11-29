@@ -37,3 +37,16 @@ def test_demo_case_seeds_through_v5_and_every_planted_fact_is_found(fresh_state:
     res = check(demo.CASE)
     assert all(r["analysis"] for r in res), [(r["fact"], r["evidence"]) for r in res if not r["analysis"]]
     assert demo.seed() is None  # once only
+
+
+def test_explain_every_view_with_cited_facts_in_both_languages(demo_case: str) -> None:
+    from app.main import app
+    c = TestClient(app)
+    h = auth("RJ-CYB-2231")
+    for view in ("contacts", "common", "network", "night", "devices", "ipdr", "colocation", "patterns", "summary"):
+        r = c.post(f"/api/v5/cases/{demo_case}/explain/{view}", json={}, headers=h).json()
+        assert r["how"] and r["answer"] and all(f["cite"] for f in r["facts"]), view
+    r = c.post(f"/api/v5/cases/{demo_case}/explain/locations?lang=hi", json={"subject": "7001100001"}, headers=h).json()
+    assert r["facts"] and "सेल" in r["how"]
+    assert c.post(f"/api/v5/cases/{demo_case}/explain/nothing", json={}, headers=h).status_code == 404
+    assert c.post(f"/api/v5/cases/{demo_case}/explain/common", json={}, headers=auth("RJ-AUD-0207")).status_code == 403

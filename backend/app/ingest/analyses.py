@@ -268,10 +268,12 @@ def colocation(s: Scope, subjects: list[str] | None = None, window_min: int = 15
             return _out(s, 0, ("an.common.needTwo", {}), moments=[], pairs=[])
         marks = ", ".join("?" for _ in subs)
         q, a = _base(s, f"target IN ({marks}) AND cell_first IS NOT NULL")
-        con.execute(f"CREATE TEMP TABLE pts AS SELECT target, cell_first AS cell, start, epoch(start) AS t, file_id, line_no FROM {q}", [*a, *subs])
         w = int(window_min) * 60
+        con.execute(f"CREATE TEMP TABLE pts AS SELECT target, cell_first AS cell, start, epoch(start) AS t, floor(epoch(start) / {w})::BIGINT AS bk, file_id, line_no FROM {q}", [*a, *subs])
+        # an equi-join on cell and time bucket (this one and its neighbours), not a range join: a few busy cells would
+        # otherwise pair every row of one subject with every row of another
         rows = con.execute(f"""SELECT a.target, b.target, a.cell, a.start, b.start, abs(a.t - b.t) / 60.0 AS gap, a.file_id, a.line_no, b.file_id, b.line_no
-              FROM pts a JOIN pts b ON a.cell = b.cell AND a.target < b.target AND b.t BETWEEN a.t - {w} AND a.t + {w}
+              FROM (SELECT p.*, p.bk + d.d AS jb FROM pts p, (VALUES (-1), (0), (1)) d(d)) a JOIN pts b ON a.cell = b.cell AND b.bk = a.jb AND a.target < b.target AND abs(b.t - a.t) <= {w}
               QUALIFY row_number() OVER (PARTITION BY a.target, b.target, a.cell, date_trunc('hour', a.start) ORDER BY abs(a.t - b.t)) = 1
               ORDER BY a.start LIMIT 5000""").fetchall()
         pairs: dict[tuple[str, str], int] = {}
@@ -416,7 +418,8 @@ def run(name: str, s: Scope, p: dict[str, Any]) -> dict[str, Any]:
 def home(s: Scope) -> dict[str, Any]:
     """The analysis home: one sentence per question, on the same Files and Subjects selection."""
     out: dict[str, Any] = {}
-    for k, fn in (("contacts", contacts), ("common", common), ("locations", locations), ("devices", devices), ("night", night), ("cgnat", cgnat)):
+    for k, fn in (("contacts", contacts), ("common", common), ("locations", locations), ("devices", devices), ("night", night), ("colocation", colocation),
+                  ("patterns", patterns), ("cgnat", cgnat)):
         if k == "locations" and not s.subject:
             out[k] = {"headline": {"key": "an.locations.pick", "values": {}}, "rows": None}  # a map of everyone's towers answers no question
             continue
