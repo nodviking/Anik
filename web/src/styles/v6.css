@@ -1,0 +1,76 @@
+/* v6 look, layered over app.css: warm grey page, white cards (radius 20 to 24), pill tabs and chips, round icon
+   buttons, large light titles, big numbers with small units, forest green for the one primary action, lime for at
+   most one or two highlights a screen. Motion 150 to 200 ms; tokens.css turns it off for reduced motion. */
+
+h1 { font-weight: 400; letter-spacing: -0.02em; }
+.pagehead { margin-bottom: 24px; padding-right: 0; align-items: flex-end; }
+.pagehead h1 { font-size: var(--fs-page); font-weight: 400; letter-spacing: -0.02em; line-height: 1.12; }
+.pagehead h1 .stop, h1 .title-stop { display: none; }
+.pagehead .sub { color: var(--ink-3); margin-top: 8px; font-size: 15px; }
+h2 { font-weight: 500; letter-spacing: -0.01em; }
+.section > h2, .panel > h2, section > h2 { font-size: 18px; margin-bottom: 10px; }
+h3 { font-weight: 500; font-size: 16px; margin: 16px 0 8px; }
+
+/* cards */
+.panel, .tablewrap, .hm-tile, .fd-summary { border-radius: var(--r-card); border: 0; box-shadow: var(--shadow-rest); }
+.panel { padding: 20px 24px; }
+section.answer { background: var(--surface); border-radius: var(--r-card); padding: 20px 24px; box-shadow: var(--shadow-rest); }
+
+/* buttons: pills, one primary in forest; round icon buttons */
+.btn { border-radius: var(--r-pill); min-height: 40px; padding: 0 18px; transition: background var(--t-fast) ease-out, box-shadow var(--t-fast) ease-out; }
+.btn.primary { background: var(--accent-btn); border-color: var(--accent-btn); }
+.iconbtn, .roundbtn { width: 40px; height: 40px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-rest); }
+.iconbtn:hover, .roundbtn:hover { background: var(--surface-2); }
+.roundbtn { display: inline-grid; place-items: center; border: 0; cursor: pointer; color: var(--ink); flex: none; }
+a.btn { text-decoration: none; }
+
+/* pills: tabs and filter chips */
+.pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 16px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2);
+  border: 1px solid transparent; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; text-decoration: none; transition: background var(--t-fast) ease-out, color var(--t-fast) ease-out; }
+.pill:hover { background: var(--surface); color: var(--ink); text-decoration: none; }
+.pill.on, .pill[aria-current='page'], .pill[aria-pressed='true'] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-rest); border-color: var(--border); }
+.pill .n { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.chip { border-radius: var(--r-pill); }
+.tabs { border: 0; background: var(--surface-3); }
+
+/* inputs */
+.input, select.input, textarea.input { border-radius: 14px; background: var(--surface); border-color: var(--border); }
+input:not([type='checkbox']):not([type='radio']):not([type='range']), select { font: inherit; }
+
+/* tables inside cards */
+.tablewrap { overflow-x: auto; background: var(--surface); }
+.tablewrap table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tablewrap th { text-align: left; font-weight: 500; font-size: 13px; color: var(--ink-3); padding: 12px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--surface); position: sticky; top: 0; }
+.tablewrap td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.tablewrap tr:last-child td { border-bottom: 0; }
+.tablewrap tbody tr:hover td { background: var(--surface-2); }
+.tablewrap td.num, .tablewrap th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* big numbers with small units */
+.vital { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.vital .k { font-size: 12px; color: var(--ink-3); }
+.vital .v { font-size: 28px; font-weight: 400; letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vital .v small { font-size: 13px; color: var(--ink-3); margin-left: 4px; letter-spacing: 0; }
+.hm-tile-n { font-weight: 400; font-size: clamp(28px, 3.2vw, 44px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* the lime highlight: one or two marks a screen */
+.lime-mark { width: 34px; height: 34px; border-radius: 50%; background: var(--lime); color: var(--lime-ink); display: inline-grid; place-items: center; flex: none; box-shadow: 0 0 0 6px var(--lime-soft); }
+
+/* banners and summaries */
+.banner { border-radius: 16px; }
+.fd-summary { border-left: 0; position: relative; padding-left: 44px; }
+.fd-summary::before { content: ''; position: absolute; left: 18px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--ok); }
+.fd-summary.warn::before { background: var(--warn); }
+.badge-pill { border-radius: var(--r-pill); }
+
+/* lists */
+ol.facts { padding-left: 22px; margin: 8px 0; }
+ol.facts li { margin: 4px 0; }
+a.cite { font-family: var(--mono); font-size: 12px; background: var(--surface-2); border-radius: var(--r-pill); padding: 2px 8px; color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+a.cite:hover { background: var(--surface-3); color: var(--ink); }
+
+/* no horizontal page scroll at any width: wide content scrolls inside its own card */
+html, body { max-width: 100%; overflow-x: hidden; }
+.main { min-width: 0; }
+pre, code { white-space: pre-wrap; word-break: break-all; }

@@ -1,30 +1,36 @@
-/* Design tokens, ANIK green (v5: forest, lime and cream; layout from StoreEnv). The only file allowed to hold colour literals (enforced by tools/lint-copy.mjs). */
+/* Design tokens, v6: warm grey page in a darker frame, white cards, forest green for the one primary action, lime for at most
+   one or two highlights a screen. The only file allowed to hold colour literals (enforced by tools/lint-copy.mjs). */
 :root {
   /* surfaces */
-  --bg: #edf1ea;
+  --bg: #e9e8e3;
+  --frame: #3a3c38;
+  --frame-2: #4a4c47;
+  --frame-ink: #f2f1ec;
+  --frame-ink-2: #b9b8b0;
   --surface: #ffffff;
-  --surface-2: #f3f6f0;
-  --surface-3: #e6ebe2;
-  --border: #dde4d9;
-  --border-strong: #c9d3c4;
+  --surface-2: #f4f3ef;
+  --surface-3: #e2e0d9;
+  --border: #dedcd5;
+  --border-strong: #c6c3ba;
 
   /* ink */
-  --ink: #0e2924;
-  --ink-2: #2b433d;
-  --ink-3: #536660;
+  --ink: #1c1e1b;
+  --ink-2: #3f413c;
+  --ink-3: #5b5c56;
   --ink-inv: #ffffff;
 
   /* accent: ANIK green. --accent marks and dots, --accent-btn the primary button (forest), --lime glows and the button dot */
-  --accent: #22b85f;
-  --accent-ink: #12703c;
-  --accent-soft: #e3f5d6;
+  --accent: #2f7a55;
+  --accent-ink: #1f5c3f;
+  --accent-soft: #e3eee6;
   --accent-deep: #0d5530;
-  --accent-btn: #0f3e41;
-  --accent-line: #22b85f;
-  --lime: #c6f06e;
-  --lime-soft: #eef9d9;
-  --forest: #0f3e41;
-  --forest-2: #0b2e30;
+  --accent-btn: #1f4a3a;
+  --accent-line: #2f7a55;
+  --lime: #e4f222;
+  --lime-soft: #f5f9c8;
+  --lime-ink: #1c1e1b;
+  --forest: #1f4a3a;
+  --forest-2: #163829;
   --mint: #5cad98;
   --cream: #f6f4ea;
 
@@ -79,6 +85,7 @@
   --r-rail: 24px;
   --r-panel: 24px;
   --r-card: 22px;
+  --r-tile: 20px;
   --r-input: 12px;
   --r-pill: 999px;
 
@@ -95,7 +102,7 @@
   --font-hi: 'Noto Sans Devanagari', 'Inter', sans-serif;
 
   --base: 14px;
-  --fs-page: 56px;
+  --fs-page: 38px;
   --fs-section: 22px;
   --fs-body: 14px;
   --fs-table: 14px;
@@ -109,7 +116,7 @@
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --t-fast: 150ms;
-  --t-mid: 220ms;
+  --t-mid: 200ms;
 
   /* aliases kept for older inline styles */
   --accent-7: var(--accent-soft);
@@ -121,10 +128,11 @@
   --font-ui: var(--font);
 }
 
-html[data-text='18'] { --base: 16px; --fs-page: 60px; --fs-body: 16px; --fs-table: 16px; --fs-label: 14px; }
-html[data-text='20'] { --base: 18px; --fs-page: 64px; --fs-body: 18px; --fs-table: 17px; --fs-label: 15px; }
+html[data-text='18'] { --base: 16px; --fs-page: 40px; --fs-body: 16px; --fs-table: 16px; --fs-label: 14px; }
+html[data-text='20'] { --base: 18px; --fs-page: 40px; --fs-body: 18px; --fs-table: 17px; --fs-label: 15px; }
 html[data-density='Compact'] { --row-h: 36px; }
-@media (max-width: 1400px) { :root { --fs-page: 48px; } }
+@media (max-width: 1400px) { :root { --fs-page: 34px; } }
+@media (max-width: 1100px) { :root { --fs-page: 32px; } }
 
 html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-motion='reduce'] *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {

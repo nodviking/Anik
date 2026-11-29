@@ -14,6 +14,7 @@ import '@fontsource/noto-sans-devanagari/400.css';
 import '@fontsource/noto-sans-devanagari/600.css';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/v6.css';
 import './styles/print.css';
 import App from './App';
 import { applyAccent, storedAccent } from './design/accent';

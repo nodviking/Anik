@@ -2,7 +2,8 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-29 06:07 (this commit) test(ask): 40 question evaluation; 40 of 40 with the local model, with Groq and with rules, every unanswerable refused
+- 2026-11-29 06:09 (this commit) style(v6): design tokens and component layer: warm grey page, white cards, pills, light titles, lime highlight
+- 2026-11-29 06:07 a887f83 test(ask): 40 question evaluation; 40 of 40 with the local model, with Groq and with rules, every unanswerable refused
 - 2026-11-29 05:56 6eb741e fix(security): prompt injection in questions and files tested; map labels from files rendered as text
 - 2026-11-29 05:49 fe83535 feat(case): one-click case summary, checked findings first, everything unchecked labelled
 - 2026-11-29 05:48 95c5729 feat(analyse): Explain on every view and the network graph; co-location and patterns views; co-location 60 times faster
