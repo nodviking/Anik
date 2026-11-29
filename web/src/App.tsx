@@ -69,7 +69,7 @@ function Shortcuts() {
         g.current = 0;
         const map: Record<string, string> = { h: '/home', d: '/home', c: '/cases', i: '/inbox' };
         if (map[e.key]) nav(map[e.key]);
-        if (e.key === 'a' && caseId) nav(`/cases/${caseId}/assistant`);
+        if (e.key === 'a' && caseId) nav(`/cases/${caseId}/pratap`);
         if (e.key === 'o' && caseId) nav(`/cases/${caseId}`);
         return;
       }

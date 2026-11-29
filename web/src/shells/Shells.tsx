@@ -23,8 +23,9 @@ import { activeNav } from '../shell/navMap';
 import { pathOk, useRoutesVersion } from '../routeAccess';
 import type { Role } from '../server/types';
 import { Walkthrough } from '../components/Saathi';
+import { PratapDock } from '../pratap/Dock';
 
-const HELP: [RegExp, string][] = [[/\/mapping/, 'map-operator-columns'], [/\/quality/, 'read-quality-report'], [/\/assistant/, 'ask-the-assistant'], [/\/boards/, 'build-a-board'], [/\/findings/, 'verify-a-finding'], [/\/location/, 'how-location-works'], [/\/upload/, 'add-evidence-files'], [/\/reports/, 'write-a-report'], [/\/common/, 'find-common-numbers'], [/\/cgnat/, 'resolve-a-login']];
+const HELP: [RegExp, string][] = [[/\/mapping/, 'map-operator-columns'], [/\/quality/, 'read-quality-report'], [/\/(assistant|pratap)/, 'ask-the-assistant'], [/\/boards/, 'build-a-board'], [/\/findings/, 'verify-a-finding'], [/\/location/, 'how-location-works'], [/\/upload/, 'add-evidence-files'], [/\/reports/, 'write-a-report'], [/\/common/, 'find-common-numbers'], [/\/cgnat/, 'resolve-a-login']];
 export function helpFor(path: string) { const m = HELP.find(([re]) => re.test(path)); return m ? `/help/${m[1]}` : '/help'; }
 
 // ---------- Section panel parts ----------
@@ -197,7 +198,7 @@ function CasePanel({ caseId }: { caseId: string }) {
         {roles.some((r) => IASR.includes(r)) && <>
           <Group>{t('nav.grpInvestigate')}</Group>
           <Rows roles={roles} rows={[
-            { to: `${b}/assistant`, label: t('nav.ask'), icon: I(MessageSquare), end: true },
+            { to: `${b}/pratap`, label: t('nav.ask'), icon: I(MessageSquare), end: true },
             { to: `${b}/analysis`, label: t('nav.analyse'), icon: I(BarChart3) },
             { to: `${b}/analysis/location`, label: t('nav.map'), icon: I(Map) },
             { to: `${b}/boards`, label: t('nav.board'), icon: I(LayoutGrid) },
@@ -337,6 +338,7 @@ export function Frame({ children }: { children: ReactNode }) {
       ) : layout}
       <CommandPalette />
       <Walkthrough />
+      <PratapDock />
       <AccentLab />
     </>
   );

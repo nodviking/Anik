@@ -774,6 +774,8 @@ function Contacts({ caseId, files }: { caseId: string; files: V5File[] }) {
           <tbody>{d.contacts.map((c, _i, all) => (
             <tr
               key={c.number}
+              data-anik-ref={`num:${c.number}`}
+              data-anik-label={c.number}
               {...annotatableProps({
                 kind: 'row',
                 selectorKey: `contact:${s.subject || 'all'}:${c.number}`,

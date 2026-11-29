@@ -26,7 +26,7 @@ export interface FilesUsed { id: string; name: string; operator: string; layout:
 export interface Cite { file_id: string; line: number }
 export interface Headline { key: string; values: Record<string, string | number> }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let r: Response;
   try {
     r = await fetch(apiBase() + path, { credentials: 'same-origin', ...init, headers: { ...(init.body instanceof ArrayBuffer || init.body instanceof Blob ? {} : { 'content-type': 'application/json' }), ...apiHeaders(), ...(init.headers || {}) } });
@@ -37,7 +37,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!r.ok) throw new ApiError(r.status, (j && typeof j.detail === 'string' && j.detail) || `The unit server refused the request (${r.status}).`);
   return j as T;
 }
-const post = <T,>(path: string, body: unknown) => call<T>(path, { method: 'POST', body: JSON.stringify(body) });
+export const post = <T,>(path: string, body: unknown) => call<T>(path, { method: 'POST', body: JSON.stringify(body) });
 const qs = (p: Record<string, unknown>) => new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v)])).toString();
 
 export const v5 = {

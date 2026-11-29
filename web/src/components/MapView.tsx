@@ -97,6 +97,8 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
       if (onTower) { d.setAttribute('role', 'button'); d.tabIndex = 0; } else d.setAttribute('role', 'img');
       d.setAttribute('aria-label', `Tower area ${t.area} ${t.cell_id}`); d.dataset.label = `Tower area ${t.area} ${t.cell_id}`;
       d.dataset.annotatable = 'tower';
+      d.dataset.anikRef = `tower:${t.cell_id}`;
+      d.dataset.anikLabel = `${t.area} (${t.cell_id})`;
       d.dataset.selectorKey = `map-tower:${t.cell_id}`;
       d.dataset.annotateLabel = `${t.area} (${t.cell_id})`;
       const tc = citeToCitation(t.cite);
@@ -131,6 +133,8 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
           d.setAttribute('aria-label', `${cmp ? 'Comparison stop' : 'Stop'} ${s.n}, ${s.label}`);
           d.dataset.label = `${cmp ? 'Comparison stop' : 'Stop'} ${s.n}, ${s.label}`;
           d.dataset.annotatable = 'tower';
+          d.dataset.anikRef = `tower:${s.cell}`;
+          d.dataset.anikLabel = `#${s.n} ${s.label}`;
           d.dataset.selectorKey = `map-stop:${cmp ? 'cmp:' : ''}${s.cell}:${s.n}`;
           d.dataset.annotateLabel = `#${s.n} ${s.label} (${s.cell})`;
           const sc = citeToCitation(s.cite);

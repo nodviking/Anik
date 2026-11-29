@@ -4,10 +4,17 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useSession } from '../shells/session';
 import { Button } from './ui';
+import { PratapAvatar } from '../pratap/Avatar';
 
 export type Pose = 'wave' | 'point' | 'think' | 'calm';
 
-export function Saathi({ pose = 'wave', size = 96, title }: { pose?: Pose; size?: number; title?: string }) {
+/** The helper's picture. Pratap replaced Saathi: one helper on screen. The pose is kept for callers; the picture is the same. */
+export function Saathi({ size = 96 }: { pose?: Pose; size?: number; title?: string }) {
+  return <PratapAvatar size={Math.round(size * 0.8)} className="helper" />;
+}
+
+/** Saathi's original drawing, kept for the design notes; not shown in the app. */
+export function SaathiDrawing({ pose = 'wave', size = 96, title }: { pose?: Pose; size?: number; title?: string }) {
   const id = useId().replace(/:/g, '');
   const arm = { stroke: 'var(--mascot-a)', strokeWidth: 9, strokeLinecap: 'round' as const, fill: 'none' };
   const hand = { fill: 'var(--mascot-a)' };
@@ -77,7 +84,8 @@ export function SaathiTip({ id, pose = 'point', children }: { id: string; pose?:
 // ---------------------------------------------------------------- walkthrough
 interface Step { sel?: string; text: ReactNode; pose: Pose }
 const STEPS: Step[] = [
-  { pose: 'wave', text: <><strong>Namaste. I am Saathi.</strong> I will show you around ANIK in six short steps. You can replay this from Help at any time.</> },
+  { pose: 'wave', text: <><strong>Namaste. I am AI Inspector Pratap.</strong> I will show you around ANIK in seven short steps. You can replay this from Help at any time.</> },
+  { sel: '.pr-fab', pose: 'point', text: 'Press this button, or the P key, on any page to ask me about the records on screen. Every answer shows the file and line it came from.' },
   { sel: '.ms-search, .rail [aria-label^="Search"]', pose: 'point', text: 'Search any number, IMEI, IP or case here. Ctrl K opens it from anywhere.' },
   { sel: '.hm-act, .hm-hero', pose: 'point', text: 'What needs you first is always at the top of Home, with one button to start it.' },
   { sel: '.mainpanel a[href="/cases"], .rail a[href="/cases"]', pose: 'point', text: 'Each case is a folder: evidence, records, analysis, board and findings.' },

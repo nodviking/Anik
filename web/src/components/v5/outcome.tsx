@@ -117,7 +117,7 @@ export function V5Findings({ caseId }: { caseId: string }) {
         <Button kind="primary" className="main" icon={<Download size={16} />} disabled={!!busy} onClick={() => dl('pdf')}>{t('fd.pdf')}</Button></>} />
       {q.isLoading ? <Skeleton /> : q.error ? <ErrorState error={q.error} /> : !q.data?.length ? <Empty text={t('fd.none')} /> : (
         <div className="stack">{q.data.map((f) => (
-          <section key={f.id} className="panel" style={{ padding: 18 }}>
+          <section key={f.id} className="panel" style={{ padding: 18 }} data-anik-ref={`finding:${f.id}`} data-anik-label={f.text.slice(0, 40)}>
             <div className="row-between" style={{ marginBottom: 6 }}>
               <span className="row" style={{ gap: 8 }}><strong className="mono">{f.id}</strong><span className={`tag ${f.status === 'finding' ? 'ok' : f.status === 'observation' ? 'acc' : ''}`}>{t(`fd.status.${f.status}` as 'fd.status.observation')}</span></span>
               {f.status !== 'observation' && <span className="small muted">{t('fd.decided', { who: f.verified_by || '' })}</span>}

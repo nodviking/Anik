@@ -12,7 +12,7 @@ const raw: [string, string, string | null][] = [
   [`^${C}$`, 'cases', ':case'], [`^${C}/(edit|legal|activity|members|linked|notes|tasks|settings)`, 'cases', ':case'],
   [`^${C}/evidence`, 'cases', ':case/evidence'], [`^${C}/quality`, 'cases', ':case/evidence'],
   [`^${C}/(records|subjects|numbers|devices)`, 'cases', ':case/records'],
-  [`^${C}/assistant`, 'cases', ':case/assistant'],
+  [`^${C}/(assistant|pratap)`, 'cases', ':case/pratap'],
   [`^${C}/(analysis|analyse|network)`, 'cases', ':case/analysis'],
   [`^${C}/analysis/location`, 'cases', ':case/analysis/location'],
   [`^${C}/analysis/towers`, 'cases', ':case/analysis/location'],

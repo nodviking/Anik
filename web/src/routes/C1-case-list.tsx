@@ -44,7 +44,7 @@ export default function CaseList() {
     { key: 'io', label: t('c1.col.io'), get: (r: Row) => r.io, render: (r: Row) => <span className="row" style={{ flexWrap: 'nowrap' }}><span className="avatar sm">{initials(r.io)}</span><span className="trunc">{r.io}</span></span> },
     { key: 'last', label: t('c1.col.last'), get: (r: Row) => r.lastActivity, render: (r: Row) => <span title={fmtDate(r.lastActivity)}>{relTime(r.lastActivity)}</span>, width: 150 },
   ], []);
-  const target = pick === 'upload' ? '/evidence/upload' : pick === 'ask' ? '/assistant' : '';
+  const target = pick === 'upload' ? '/evidence/upload' : pick === 'ask' ? '/pratap' : '';
   return (
     <>
       <PageHead title={t('pg.c1.1')} sub={pick ? t('c1.subPick') : t('c1.sub')} actions={<>

@@ -197,18 +197,21 @@ await step('ask', async () => {
   let k = 0;
   const answers = [];
   for (const [lang, q] of QS) {
-    await page.fill('#v5q', q); await page.click('form.askbox button[type=submit]', { timeout: 90000 });
-    await page.waitForFunction((n) => document.querySelectorAll('section.answer').length > n && !!document.querySelectorAll('section.answer')[n].querySelector('p + p, .banner, ol'), k, { timeout: 90000 }); await wait(300);
-    const sec = page.locator('section.answer').nth(k);
+    await page.click('button[aria-label="New chat"]'); await wait(100);  // each question on its own, as before
+    await page.fill('#pr-q', q); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !!document.querySelector('.pr-turn .pr-answer, .pr-turn .banner'), null, { timeout: 90000 }); await wait(300);
+    const sec = page.locator('.pr-turn').last();
+    if (lang !== 'hi' || k !== 4) await page.locator('.pr-turn .pr-proof').last().evaluate((d) => { d.open = true; }).catch(() => {});
     const tx = (await sec.textContent()) || '';
+    await sec.locator('details').evaluateAll((ds) => ds.forEach((d) => { d.open = true; }));
     const cites = await sec.locator('a.cite').count();
     const nodata = /does not show this|नहीं दिखता/.test(tx);
     const hrefs = cites ? [await sec.locator('a.cite').first().getAttribute('href')] : [];
     answers.push({ k, lang, q, cites, nodata, hrefs });
+    if (k === 6) { await sec.locator('button:has-text("Keep as an observation")').click(); await wait(1200); }
     k++;
   }
   await shot('10-ask');
-  await page.locator('section.answer').nth(6).locator('button:has-text("Keep as an observation")').click(); await wait(1200);
   for (const a of answers) {  // open each answer's citation in this tab (the session is per tab)
     let opened = 'no citation';
     if (a.hrefs.length) {
@@ -249,7 +252,7 @@ await step('audit', async () => {
   const st = process.env.ANIK_STATE_DIR || `${process.env.HOME}/Library/Caches/anik-e2e/state`; // the unit server's state folder
   const py = execFileSync(`${ROOT}/backend/.venv/bin/python`, ['-c', `import sqlite3,json,sys;c=sqlite3.connect(sys.argv[1]);ev=[json.loads(b) for (b,) in c.execute('select body from audit')];print(json.dumps(sorted({e['event'] for e in ev if e.get('case')==sys.argv[2]})))`, `${st}/anik.db`, caseId]).toString();
   const evs = JSON.parse(py);
-  const need = ['case.created', 'evidence.upload.started', 'evidence.uploaded', 'evidence.imported', 'records.viewed', 'record.viewed', 'records.exported', 'analysis.run', 'analysis.compare', 'assistant.question', 'finding.observation.saved', 'finding.verified', 'report.exported'];
+  const need = ['case.created', 'evidence.upload.started', 'evidence.uploaded', 'evidence.imported', 'records.viewed', 'record.viewed', 'records.exported', 'analysis.run', 'analysis.compare', 'pratap.question', 'finding.observation.saved', 'finding.verified', 'report.exported'];
   const miss = need.filter((x) => !evs.includes(x));
   rec('audit log shows every step', miss.length === 0, miss.length ? `missing ${miss.join(', ')}` : `${need.length} kinds of event on ${caseId}`);
 });

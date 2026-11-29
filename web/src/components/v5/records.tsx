@@ -6,6 +6,7 @@ import { Download } from 'lucide-react';
 import { Button, Chips, Empty, ErrorState, Field, LinkButton, MoreMenu, PageHead, SidePanel, Skeleton } from '../ui';
 import { v5, type ContactGroup, type DayGroup, type RecordsPage, type Subject, type TowerGroup, type V5File } from '../../lib/v5';
 import { fmtDur, fmtTs, kindLabel, layoutLabel } from './v5ui';
+import { Term } from '../../pratap/TermCard';
 import { AnalyseFrame, MarginHeaderActions } from '../AnalyseFrame';
 import { annotatableProps } from '../MarginAnnotator';
 import { citesToCitations } from '../../lib/annotations';
@@ -558,7 +559,7 @@ function Grid({ d, onRow }: { d: RecordsPage; onRow: (fid: string, line: number)
   return (
     <div className="tablewrap rec-table" style={{ marginTop: 8 }}>
       <table className={orig ? 'mono small' : ''}>
-        <thead><tr><th>{t('rec.file')}</th><th className="num">{t('rec.line')}</th>{cols.map((c, i) => <th key={i} title={orig ? c : t(`col.${c}` as Key)}>{orig ? c : t(`col.${c}` as Key)}</th>)}</tr></thead>
+        <thead><tr><th>{t('rec.file')}</th><th className="num">{t('rec.line')}</th>{cols.map((c, i) => <th key={i}><Term column={orig ? undefined : c} original={orig ? c : undefined}>{orig ? c : t(`col.${c}` as Key)}</Term></th>)}</tr></thead>
         <tbody>{rows.map((r) => (
           <tr
             key={`${r.file_id}:${r.line}`}
@@ -566,6 +567,8 @@ function Grid({ d, onRow }: { d: RecordsPage; onRow: (fid: string, line: number)
             className="clickable"
             onClick={() => onRow(r.file_id, r.line)}
             onKeyDown={(e) => { if (e.key === 'Enter') onRow(r.file_id, r.line); }}
+            data-anik-ref={`row:${r.file_id}:${r.line}`}
+            data-anik-label={`${t('rec.line')} ${r.line}, ${r.file}`}
             {...annotatableProps({
               kind: 'row',
               selectorKey: `rec-row:${r.file_id}:${r.line}`,

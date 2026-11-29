@@ -884,7 +884,7 @@ def run(case_id: str, plan: dict[str, Any], lang: str, subjects: list[dict[str, 
                 out["distinct"] = int(con.execute(f"SELECT count(DISTINCT other) FROM {body} WHERE {cond} AND other IS NOT NULL AND length(trim(other)) > 0", args).fetchone()[0])  # type: ignore[index]
             out["rows"] = [{"number": r[0], "events": int(r[1]), "first": str(r[2]), "cite": _cite(names, version, r[3], r[4]),
                             **({"calls": int(r[5]), "sms": int(r[6]), "secs": int(r[7])} if len(r) > 5 else {})} for r in rows]
-            out["proof"] = [{**x["cite"], "time": x["first"], "other": x["number"]} for x in out["rows"][:20] if x["cite"]]
+            out["proof"] = [{**x["cite"], "time": x["first"], "other": x["number"], "events": x["events"]} for x in out["rows"][:20] if x["cite"]]
         elif measure in ("by_hour", "by_day", "by_tower"):
             key = {"by_hour": "hour(start)", "by_day": "start::DATE", "by_tower": "cell_first"}[measure]
             extra = ", any_value(bts_first)" if measure == "by_tower" else ""
@@ -1160,7 +1160,9 @@ def compose(case_id: str, q: str, plan: dict[str, Any], lang: str, params: dict[
         rec["service"] = f["service"][0]
     if (plan.get("where") or {}).get("towers"):
         rec["tower"] = plan["where"]["towers"][0]
-    a["proof"] = {"rows": [{**x, "text": _row_text(x, who, lang)} for x in r["proof"]], "count": r["total"], "records": rec}
+    a["proof"] = {"rows": [{**x, "text": _row_text(x, who, lang) or (f"{who(x['other'])}: {x['events']} रिकॉर्ड, पहला यहाँ" if H and x.get("events") else
+                                                                     f"{who(x['other'])}: {x['events']} records, the first here" if x.get("events") else "")} for x in r["proof"]],
+                  "count": r["total"], "records": rec}
     for x in r["proof"]:
         figs.add(x.get("line"), x.get("time"), x.get("other"), x.get("target"), x.get("duration"))
     n = r["total"]
@@ -1784,8 +1786,9 @@ def ask(case_id: str, question: str, officer: str, conv_id: str | None = None, c
         ans.setdefault("proof", {"rows": [], "count": 0, "records": None})
         ans.setdefault("next", [])
         ans.setdefault("limits", [])
-        ans.setdefault("facts", [{"text": p.get("text") or "", "cite": {"file_id": p["file_id"], "file": p.get("file"), "line": p.get("line")}}
-                                 for p in ans["proof"]["rows"][:20] if p.get("file_id")])
+        if not ans.get("facts"):
+            ans["facts"] = [{"text": p.get("text") or ans.get("answer", ""), "cite": {"file_id": p["file_id"], "file": p.get("file"), "line": p.get("line")}}
+                            for p in ans["proof"]["rows"][:20] if p.get("file_id") and p.get("line")]
         problems = validate_answer(ans, figs)
         if problems:
             ans = {**ans, "layout": "nothing", "answer": NOT_SHOWN[lang], "sentences": [], "validator": problems}
@@ -1841,7 +1844,8 @@ def ask(case_id: str, question: str, officer: str, conv_id: str | None = None, c
     if use_model is None:
         import os
         use_model = os.environ.get("ANIK_ROUTER", "model") != "rules" and ai.model_status()["mode"] == "model"
-    if use_model and not plan.get("rows") and not carried:
+    unsure = plan.get("measure") is None or (plan.get("measure") == "analysis" and plan.get("analysis") in ("contacts",) and not (plan.get("who") or {}).get("subjects"))
+    if use_model and unsure and not plan.get("rows") and not carried:
         try:
             mp, how = model_plan(q, anchor)
             plan = merge_model(plan, mp, q)

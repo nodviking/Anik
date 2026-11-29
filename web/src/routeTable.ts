@@ -48,7 +48,8 @@ export const ROUTES: RouteDef[] = [
   { id: 'F24', title: 'Circle overlap', path: '/cases/:caseId/analysis/overlap', roles: R, layout: 'case', nav: 'analysis', file: 'F24-overlap' },
   { id: 'F25', title: 'Territory matrix', path: '/cases/:caseId/analysis/territory', roles: R, layout: 'case', nav: 'analysis', file: 'F25-territory' },
 
-  { id: 'G1', title: 'Assistant: new conversation', path: '/cases/:caseId/assistant', roles: R, layout: 'case', nav: 'assistant', file: 'G1-assistant-new' },
+  { id: 'G1', title: 'AI Inspector Pratap (old Ask link)', path: '/cases/:caseId/assistant', roles: R, layout: 'case', nav: 'assistant', file: 'G1-assistant-new' },
+  { id: 'G2', title: 'AI Inspector Pratap', path: '/cases/:caseId/pratap', roles: R, layout: 'case', nav: 'assistant', file: 'G2-pratap' },
 
   { id: 'H0', title: 'All boards', path: '/boards', roles: R, layout: 'global', nav: 'boards', file: 'H0-all-boards' },
   { id: 'H1', title: 'Boards', path: '/cases/:caseId/boards', roles: R, layout: 'case', nav: 'boards', file: 'H1-boards' },

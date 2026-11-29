@@ -50,7 +50,7 @@ const EN: Article[] = [
     { h: 'IP, port and time', p: 'Many subscribers share one public IP. Enter the IP, the port and the time from the platform reply.' },
     { h: 'Read the sessions', p: 'Each session that held that address and port at that time is listed with its subscriber, handset and source row. A file without ports cannot rule a session out; it is listed apart.' },
   ] },
-  { id: 'ask-the-assistant', title: 'Ask the assistant', group: 'Assistant', route: `${D}/assistant`, steps: [
+  { id: 'ask-the-assistant', title: 'Ask AI Inspector Pratap', group: 'AI Inspector Pratap', route: `${D}/pratap`, steps: [
     { h: 'Ask in English, Hindi or Hinglish', p: 'For example "raat mein 7000100001 kisse baat karta hai".' },
     { h: 'Every fact has a source', p: 'Each fact names its file and line. When the files do not show something, the answer says so.' },
     { h: 'The officer decides', p: 'Keep an answer as an observation. It becomes a finding only after an officer checks every cited row.' },
@@ -111,7 +111,7 @@ const HI: Article[] = [
     { h: 'IP, पोर्ट और समय', p: 'कई ग्राहक एक सार्वजनिक IP साझा करते हैं। प्लेटफ़ॉर्म के उत्तर से IP, पोर्ट और समय डालें।' },
     { h: 'सत्र पढ़ें', p: 'उस समय वह पता और पोर्ट रखने वाला हर सत्र उसके ग्राहक, हैंडसेट और स्रोत पंक्ति के साथ दिखता है। बिना पोर्ट वाली फ़ाइल किसी सत्र को खारिज नहीं कर सकती; वह अलग दिखता है।' },
   ] },
-  { id: 'ask-the-assistant', title: 'सहायक से पूछें', group: 'सहायक', route: `${D}/assistant`, steps: [
+  { id: 'ask-the-assistant', title: 'एआई इंस्पेक्टर प्रताप से पूछें', group: 'एआई इंस्पेक्टर प्रताप', route: `${D}/pratap`, steps: [
     { h: 'अंग्रेज़ी, हिंदी या हिंग्लिश में पूछें', p: 'जैसे "रात में 7000100001 किससे बात करता है?"।' },
     { h: 'हर तथ्य का स्रोत है', p: 'हर तथ्य अपनी फ़ाइल और लाइन बताता है। जब फ़ाइलों में कुछ नहीं दिखता, उत्तर यही बताता है।' },
     { h: 'निर्णय अधिकारी का है', p: 'उत्तर को अवलोकन के रूप में रखें। वह निष्कर्ष तभी बनता है जब अधिकारी हर उद्धृत पंक्ति जाँच ले।' },

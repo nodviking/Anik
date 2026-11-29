@@ -162,7 +162,7 @@ function CrossActions({
       <Button small icon={<Pin size={14} />} disabled={busy} onClick={() => void save(true)}>
         {t('cs.pinBoard')}
       </Button>
-      <Button small icon={<MessageSquare size={14} />} onClick={() => nav(`/cases/${caseId}/assistant?q=${encodeURIComponent(askPrompt)}`)}>
+      <Button small icon={<MessageSquare size={14} />} onClick={() => nav(`/cases/${caseId}/pratap?q=${encodeURIComponent(askPrompt)}`)}>
         {t('cs.askAbout')}
       </Button>
     </div>
