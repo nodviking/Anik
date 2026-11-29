@@ -16,6 +16,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
+from .. import state
 from . import cross_suspect, store, towers
 from .query import Scope, _j, connect, norm_number, src
 
@@ -30,7 +31,7 @@ def _cache_sig(case_id: str) -> str:
     tp = towers.parquet()
     tstat = (tp.stat().st_mtime_ns, tp.stat().st_size) if tp.exists() else None
     payload = json.dumps(
-        {"d": str(store.state.state_dir()), "v": store.dataset_version(case_id), "f": files, "s": subs, "t": tstat},
+        {"d": str(state.state_dir()), "v": store.dataset_version(case_id), "f": files, "s": subs, "t": tstat},
         sort_keys=True,
         default=str,
     )
