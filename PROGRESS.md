@@ -2,6 +2,7 @@
 
 Newest first. One line per commit: time, hash, summary.
 
+- 2026-11-29 13:45 step-2 feat(records): investigator table columns (CDR, IPDR, tower), sticky-right provenance, clickable summary bar, expandable groups, pattern tags, and saved column prefs
 - 2026-11-29 13:33 step-1 feat(subjects): canonical SubjectLabel with 5-5 digit grouping, copy-on-click, and role hover across pages, charts, map markers, answers, and reports
 - 2026-11-29 06:31 6f712b9 feat(ui): v6 pages: home, cases, analyse cards with charts, network hub, map compare and playback, findings checklist and report editor
 - 2026-11-29 06:19 90f0c95 feat(ui): sign-in and second factor as one split card with an abstract forest and lime field

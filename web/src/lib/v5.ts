@@ -57,6 +57,8 @@ export const v5 = {
   addSubject: (caseId: string, value: string, label = '') => post<Subject[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/subjects`, { value, label }),
   removeSubject: (caseId: string, value: string) => post<Subject[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/subjects/remove`, { value }),
   records: (caseId: string, p: Record<string, unknown>) => call<RecordsPage>(`/api/v5/cases/${encodeURIComponent(caseId)}/records?${qs(p)}`),
+  recordsColumns: (kind: string) => call<RecordsColPref>(`/api/v5/preferences/records-columns?kind=${encodeURIComponent(kind)}`),
+  saveRecordsColumns: (body: RecordsColPref) => call<RecordsColPref>('/api/v5/preferences/records-columns', { method: 'PUT', body: JSON.stringify(body) }),
   row: (caseId: string, fid: string, line: number) => call<RowDetail>(`/api/v5/cases/${encodeURIComponent(caseId)}/records/${encodeURIComponent(fid)}/${line}`),
   analyse: <T = AnalysisResult>(caseId: string, name: string, body: Record<string, unknown>) => post<T>(`/api/v5/cases/${encodeURIComponent(caseId)}/analyse/${name}`, body),
   explain: <T,>(caseId: string, view: string, body: Record<string, unknown>, lang: string) => post<T>(`/api/v5/cases/${encodeURIComponent(caseId)}/explain/${view}?lang=${lang}`, body),
@@ -69,15 +71,33 @@ export const v5 = {
 };
 
 export interface ContactGroup { subject: string; number: string; calls: number; sms: number; seconds: number; night: number; days: number; first: string | null; last: string | null; file_id: string; file: string; line: number; events: number; shared?: boolean }
-export interface TowerGroup { cell: string; area: string; lat: number | null; lon: number | null; subjects: string[]; unique_numbers?: number; first: string | null; last: string | null; events: number }
-export interface DayGroup { day: string; events: number; calls: number; sms: number; night: number; subjects: string[]; unique_numbers?: number }
+export interface TowerGroup { cell: string; area: string; lat: number | null; lon: number | null; subjects: string[]; unique_numbers?: number; first: string | null; last: string | null; events: number; seconds?: number; night?: number }
+export interface DayGroup { day: string; events: number; calls: number; sms: number; night: number; subjects: string[]; unique_numbers?: number; seconds?: number }
+export interface HandsetGroup { imei: string; tac: string; events: number; calls: number; sms: number; seconds: number; night: number; subjects: string[]; unique_numbers?: number; first: string | null; last: string | null }
+export interface RecordsColPref { kind: string; hidden: string[]; widths: Record<string, number>; order?: string[] }
+export interface RecordsSummary { records: number; subjects: number; subject_values: string[]; distinct_others: number; first: string | null; last: string | null; talk_seconds: number; night_count: number; night_share: number }
+export interface SingleFileCard { id: string; name: string; operator: string | null; kind: string | null; family: string | null; rows: number; from: string | null; to: string | null; quality: Quality | null; sha256?: string | null }
+export interface RecordsRow {
+  file_id: string; file: string; line: number;
+  values?: Record<string, string | number | null>; cells?: string[]; damaged?: boolean;
+  first_tower_name?: string; first_tower_known?: boolean; last_tower_name?: string; last_tower_known?: boolean;
+  operator?: string; file_kind?: string; flags?: ('night' | 'burst' | 'new_handset' | 'new_sim' | 'coloc')[];
+  other_tag?: 'common' | 'outside' | ''; session_seconds?: number | null;
+}
 
 export interface RecordsPage {
-  view: 'normalised' | 'original' | 'contacts' | 'towers' | 'days'; columns?: string[]; total: number; group_total?: number; max_events?: number; offset: number; ms?: number; files_used: FilesUsed[]; layouts?: LayoutInCase[]; layout?: LayoutInCase; needs_layout?: boolean;
-  rows?: { file_id: string; file: string; line: number; values?: Record<string, string | number | null>; cells?: string[]; damaged?: boolean }[];
-  groups?: ContactGroup[] | TowerGroup[] | DayGroup[];
+  view: 'normalised' | 'original' | 'contacts' | 'towers' | 'days' | 'handsets';
+  columns?: string[]; total: number; group_total?: number; max_events?: number; offset: number; ms?: number;
+  files_used: FilesUsed[]; layouts?: LayoutInCase[]; layout?: LayoutInCase; needs_layout?: boolean;
+  summary?: RecordsSummary; single_file?: SingleFileCard | null; scope_kind?: 'cdr' | 'ipdr' | 'tower' | 'mixed';
+  rows?: RecordsRow[];
+  groups?: ContactGroup[] | TowerGroup[] | DayGroup[] | HandsetGroup[];
 }
-export interface RowDetail { file: { id: string; name: string; operator: string; layout: string; label: string }; line: number; original: { column: string; value: string }[]; normalised: Record<string, unknown>; raw: string }
+export interface RowDetail {
+  file: { id: string; name: string; operator: string; layout: string; label: string; kind?: string | null; family?: string | null };
+  line: number; original: { column: string; value: string }[]; normalised: Record<string, unknown>; raw: string;
+  towers?: { first_name: string; first_known: boolean; last_name: string; last_known: boolean };
+}
 export interface AnalysisResult { files_used: FilesUsed[]; rows: number; headline: Headline; ms?: number; [k: string]: unknown }
 export interface CompareSide { files_used: FilesUsed[]; rows: number; first: string | null; last: string | null; in: number; out: number; night: number; in_out: string; top: { number: string; events: number }[] }
 export interface CompareResult { sides: CompareSide[]; differences: { metric: string; values: number[] }[]; only_in: string[][]; common_numbers: string[]; common_towers: string[]; common_imeis: string[]; headline: Headline }

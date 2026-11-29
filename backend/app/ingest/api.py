@@ -52,6 +52,13 @@ class SubjectIn(BaseModel):
     label: str = ""
 
 
+class ColsPrefIn(BaseModel):
+    kind: str = "cdr"
+    hidden: list[str] = []
+    widths: dict[str, int] = {}
+    order: list[str] = []
+
+
 def _need(o: Officer, action: str, case_id: str) -> None:
     if not CASE_RE.match(case_id):
         raise HTTPException(404, "No such case.")
@@ -196,6 +203,22 @@ def mount(app: Any, officer: Any) -> None:
         _need(o, "evidence.upload", case_id)
         store.remove_subject(case_id, body.value, o.id)
         return store.subjects(case_id)
+
+    @router.get("/preferences/records-columns")
+    def get_records_columns(kind: str = "cdr", o: Officer = Depends(officer)) -> dict[str, Any]:
+        k = kind if kind in ("cdr", "ipdr", "tower", "mixed") else "cdr"
+        pref = state.kv_get(f"prefs:{o.id}:records_cols:{k}", {"hidden": [], "widths": {}, "order": []})
+        return {"kind": k, **(pref if isinstance(pref, dict) else {"hidden": [], "widths": {}, "order": []})}
+
+    @router.put("/preferences/records-columns")
+    def put_records_columns(body: ColsPrefIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        k = body.kind if body.kind in ("cdr", "ipdr", "tower", "mixed") else "cdr"
+        clean_hidden = [c for c in body.hidden[:40] if re.fullmatch(r"[a-z_]{1,32}", c)]
+        clean_widths = {c: max(60, min(int(w), 640)) for c, w in list(body.widths.items())[:40] if re.fullmatch(r"[a-z_]{1,32}", c)}
+        clean_order = [c for c in body.order[:40] if re.fullmatch(r"[a-z_]{1,32}", c)]
+        val = {"hidden": clean_hidden, "widths": clean_widths, "order": clean_order}
+        state.kv_set(f"prefs:{o.id}:records_cols:{k}", val)
+        return {"kind": k, **val}
 
     @router.get("/cases/{case_id}/records")
     def records(case_id: str, request: Request, view: str = "normalised", offset: int = 0, limit: int = 100, sort: str = "file", o: Officer = Depends(officer)) -> dict[str, Any]:
