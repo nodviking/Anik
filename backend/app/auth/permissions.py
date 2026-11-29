@@ -32,7 +32,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "audit.read": frozenset({"AD", "AU"}),
     "health.read": frozenset({"AD", "AU"}),
     "reference.read": frozenset({"IO", "AN", "SV", "AD"}),
-    "reference.edit": frozenset({"AD"}),
+    "reference.edit": frozenset({"IO", "SV", "AD"}),  # the unit tower list
 }
 # actions that need membership of the case (or a supervisor in the unit, or a live break glass grant)
 CASE_SCOPED = {"case.read", "records.read", "records.export", "evidence.upload", "analysis.run", "ask", "finding.create", "finding.verify", "board.edit", "section63.prepare", "severity.set"}

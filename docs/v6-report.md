@@ -200,3 +200,18 @@ Done in the previous round and part of the pass criteria of `scripts/v5_parser_c
   and supervisors may draft it; analysts may not. Part B (the expert) is left blank, and the draft says to attach the
   operator's own certificate and to sign by hand.
 - Tests: `backend/tests/test_custody.py` (details, log, hash check, both languages, roles, a changed original refused).
+
+## 2.4 Cell tower list
+
+- Cell towers (N1) imports the unit's tower list from CSV or Excel. The cell ID, latitude, longitude, azimuth, address
+  and operator columns are found by their names (CGI, Cell ID, Latitude, Long and similar), after any banner lines;
+  when the cell ID or the position cannot be found, the officer chooses the columns from a preview. Rows without a cell
+  ID, with an unreadable position or a position outside India are counted and left out. A new list adds to the old
+  one; a tower in both takes the new position. Investigating officers, supervisors and administrators may import;
+  analysts may read.
+- Records and the list are joined on the cell ID with punctuation and case removed, so 404-70-1402-21007 and
+  40470140221007 are the same tower. The position comes from the row itself, then from any row of the case for that
+  cell, then from the list. A tower in none of them is "position unknown" in the location view, with a count and a link
+  to import a list; nothing is guessed.
+- The demo seed imports a synthetic Ajmer tower list (24 cells of 6 sites) and leaves the seventh site out on purpose.
+- Tests: `backend/tests/test_towers.py` (names found, mapping by hand, Excel, skipped rows, unknown positions, roles).

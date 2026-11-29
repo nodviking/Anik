@@ -64,6 +64,9 @@ def seed(scale: float = 1.0, case_id: str = CASE) -> dict[str, Any] | None:
             prov = {"sender": f"{f['operator']} law enforcement cell", "nodal_officer": NODAL.get(f["operator"], "Nodal officer"), "received_on": "2026-09-01T10:00",
                     "medium": "Operator portal", "reference": f"REQ/CYB-AJM/2026/{301 + len(f['file']) % 50}"}
             store.new_file(case_id, p.name, p, hashlib.sha256(p.read_bytes()).hexdigest(), "Training seed", move=True, wait=True, provenance=prov)
+        if story.get("tower_list") and (src / story["tower_list"]).is_file():
+            from . import towers
+            towers.stage(src / story["tower_list"], "Synthetic Ajmer tower list (demo)", MEMBERS[0][0])
         shutil.rmtree(src, ignore_errors=True)
         log.info("demo case %s seeded: %s rows", case_id, story["rows"])
         return story

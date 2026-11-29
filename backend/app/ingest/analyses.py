@@ -12,7 +12,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
-from . import store
+from . import store, towers
 from .query import Scope, _j, connect, norm_number, src
 
 # Destination ports that indicate a kind of service. Indicators only: a port says what a connection looks like, not
@@ -201,9 +201,10 @@ def locations(s: Scope, subject: str | None = None, limit: int = 2000) -> dict[s
         a = [*a, norm_number(subject), norm_number(subject)] if subject else a
         allsrc = src(store.imported(s.case_id))
         con.execute(f"CREATE TEMP TABLE pos AS SELECT cell_first cell, avg(lat) lat, avg(lon) lon, any_value(bts_first) bts FROM {allsrc} WHERE cell_first IS NOT NULL AND lat IS NOT NULL AND lat BETWEEN 5 AND 40 GROUP BY 1")
-        rows = con.execute(f"""SELECT r.start, r.cell_first, coalesce(r.lat, p.lat), coalesce(r.lon, p.lon), coalesce(r.bts_first, p.bts), r.target, r.file_id, r.line_no, r.service, r.other
-              FROM (SELECT * FROM {q}) r LEFT JOIN pos p ON p.cell = r.cell_first ORDER BY r.start LIMIT {int(limit)}""", a).fetchall()
-        points = [{"at": _j(r[0]), "cell": r[1], "lat": r[2], "lon": r[3], "place": r[4], "number": r[5], "cite": _cite(r[6], r[7]), "service": r[8], "other": r[9]} for r in rows]
+        # position: the row itself, then any row of the case for that cell, then the unit's tower list; else unknown
+        rows = con.execute(f"""SELECT r.start, r.cell_first, coalesce(r.lat, p.lat, t.lat), coalesce(r.lon, p.lon, t.lon), coalesce(r.bts_first, p.bts, t.address), r.target, r.file_id, r.line_no,
+              r.service, r.other, t.azimuth FROM (SELECT * FROM {q}) r LEFT JOIN pos p ON p.cell = r.cell_first {towers.join_sql('t', 'r.cell_first')} ORDER BY r.start LIMIT {int(limit)}""", a).fetchall()
+        points = [{"at": _j(r[0]), "cell": r[1], "lat": r[2], "lon": r[3], "place": r[4], "number": r[5], "cite": _cite(r[6], r[7]), "service": r[8], "other": r[9], "azimuth": r[10]} for r in rows]
         seq: list[dict[str, Any]] = []
         for p in points:
             if seq and seq[-1]["cell"] == p["cell"]:
@@ -211,9 +212,11 @@ def locations(s: Scope, subject: str | None = None, limit: int = 2000) -> dict[s
                 seq[-1]["events"] += 1
             else:
                 seq.append({"cell": p["cell"], "first": p["at"], "last": p["at"], "events": 1, "lat": p["lat"], "lon": p["lon"], "place": p["place"], "cite": p["cite"]})
-        towers = len({p["cell"] for p in points})
+        n_towers = len({p["cell"] for p in points})
         placed = sum(1 for p in points if p["lat"] is not None)
-        return _out(s, len(points), ("an.locations", {"towers": towers, "moves": max(0, len(seq) - 1)}), points=points, sequence=seq, placed=placed)
+        unknown = sorted({p["cell"] for p in points if p["lat"] is None})
+        return _out(s, len(points), ("an.locations", {"towers": n_towers, "moves": max(0, len(seq) - 1)}), points=points, sequence=seq, placed=placed, unknown_towers=unknown[:200],
+                    unknown_count=len(unknown))
     finally:
         con.close()
 

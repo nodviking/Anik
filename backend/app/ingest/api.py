@@ -5,6 +5,7 @@ compare and the IPDR lookup. Every route checks role and case membership; every 
 from __future__ import annotations
 
 import re
+import secrets
 import time
 from typing import Any
 
@@ -12,9 +13,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
+from .. import state
 from ..auditlog import audit
 from ..auth.permissions import Officer, allowed
-from . import analyses, assist, custody, outcome, query, store
+from . import analyses, assist, custody, outcome, query, store, towers
 
 router = APIRouter(prefix="/api/v5")
 CASE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,40}$")
@@ -252,6 +254,43 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(400, str(e)) from e
         audit(o.id, "analysis.compare", o.device, case=case_id, sides=len(body.get("sides") or []))
         return r
+
+    @router.get("/towers")
+    def tower_list(q: str = "", limit: int = 100, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not allowed(o, "reference.read"):
+            raise HTTPException(403, "The tower list is open to investigating officers, analysts, supervisors and administrators.")
+        return towers.search(q, max(1, min(limit, 500)))
+
+    @router.post("/towers/upload")
+    async def tower_upload(request: Request, name: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not allowed(o, "reference.edit"):
+            raise HTTPException(403, "Your role cannot change the tower list.")
+        tmp = state.state_dir() / "towers" / f"upload-{secrets.token_hex(6)}"
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        size = 0
+        try:
+            with open(tmp, "wb") as fh:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > towers.MAX_BYTES:
+                        raise HTTPException(413, "A tower list may be up to 200 MB.")
+                    fh.write(chunk)
+            return towers.stage(tmp, store.safe_name(name)[:120], o.id)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        finally:
+            tmp.unlink(missing_ok=True)
+
+    @router.post("/towers/map")
+    def tower_map(body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:
+        if not allowed(o, "reference.edit"):
+            raise HTTPException(403, "Your role cannot change the tower list.")
+        try:
+            return towers.import_staged(str(body.get("token") or ""), {k: (str(v) if v else None) for k, v in (body.get("mapping") or {}).items() if k in towers.FIELDS}, o.id)
+        except KeyError as e:
+            raise HTTPException(404, "That upload has expired. Choose the file again.") from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
 
     @router.get("/home")
     def home(o: Officer = Depends(officer)) -> dict[str, Any]:

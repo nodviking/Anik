@@ -175,9 +175,10 @@ function Locations({ caseId, files }: { caseId: string; files: V5File[] }) {
             </Suspense>
           )}
           <p className="small muted">{t('loc.caveat')} {t('loc.placed', { n: d.placed, total: d.points.length })}</p>
+          {(d as { unknown_count?: number }).unknown_count ? <p className="small">{t('loc.unknown', { n: (d as { unknown_count?: number }).unknown_count ?? 0 })} <Link to="/reference/towers">{t('loc.importTowers')}</Link></p> : null}
           <h3>{t('loc.sequence')}</h3>
           <div className="tablewrap"><table><thead><tr><th>#</th><th>{t('loc.cell')}</th><th>{t('loc.place')}</th><th>{t('ct.first')}</th><th>{t('ct.last')}</th><th className="num">{t('ct.events')}</th><th>{t('an.source')}</th></tr></thead>
-            <tbody>{d.sequence.slice(0, 300).map((x, i) => <tr key={i}><td>{i + 1}</td><td className="mono">{x.cell}</td><td className="small">{x.place || ''}</td><td className="small">{fmtTs(x.first)}</td><td className="small">{fmtTs(x.last)}</td><td className="num">{x.events}</td><td><CiteLink c={x.cite} names={nm} caseId={caseId} /></td></tr>)}</tbody></table></div>
+            <tbody>{d.sequence.slice(0, 300).map((x, i) => <tr key={i}><td>{i + 1}</td><td className="mono">{x.cell}</td><td className="small">{x.lat == null ? t('loc.posUnknown') : x.place || ''}</td><td className="small">{fmtTs(x.first)}</td><td className="small">{fmtTs(x.last)}</td><td className="num">{x.events}</td><td><CiteLink c={x.cite} names={nm} caseId={caseId} /></td></tr>)}</tbody></table></div>
         </>
       );
     }}</Result>

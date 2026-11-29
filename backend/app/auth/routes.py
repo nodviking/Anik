@@ -52,7 +52,7 @@ ROUTES: dict[str, dict[str, object]] = {
 
 
 # Kept pages that are being rebuilt on the v5 case store (docs/v6-report.md): not offered until their item is done.
-PENDING = {"N1"}
+PENDING: set[str] = set()
 
 
 def allowed(roles: tuple[str, ...] | list[str]) -> list[str]:

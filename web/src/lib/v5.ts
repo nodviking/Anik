@@ -158,3 +158,13 @@ export const unitAdmin = {
   testRestore: (name: string) => post<NonNullable<Backup['restore']>>(`/api/admin/backups/${encodeURIComponent(name)}/test`, {}),
   checkAudit: () => post<{ audit_ok: boolean; audit_at: number }>('/api/admin/audit/check', {}),
 };
+
+export interface TowerMeta { towers: number; added: number; read: number; skipped: Record<string, number>; source: string; at: number; by: string }
+export interface TowerRow { cell: string; lat: number; lon: number; azimuth: number | null; address: string | null; operator: string | null }
+export type TowerUpload = (TowerMeta & { needs_mapping?: undefined }) | { needs_mapping: true; token: string; name: string; header: string[]; proposed: Record<string, string | null>; preview: string[][] };
+/** The unit's cell tower list (backend/app/ingest/towers.py). */
+export const towerList = {
+  search: (q: string) => call<{ meta: Partial<TowerMeta>; total: number; rows: TowerRow[] }>(`/api/v5/towers?${new URLSearchParams({ q, limit: '100' })}`),
+  upload: async (file: File) => call<TowerUpload>(`/api/v5/towers/upload?${new URLSearchParams({ name: file.name })}`, { method: 'POST', body: await file.arrayBuffer() }),
+  map: (token: string, mapping: Record<string, string | null>) => post<TowerMeta>('/api/v5/towers/map', { token, mapping }),
+};

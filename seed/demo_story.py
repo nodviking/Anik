@@ -15,6 +15,7 @@ Writes the files and story.json. --scale shrinks the background traffic (tests u
 
 from __future__ import annotations
 
+import csv
 import json
 import random
 import sys
@@ -357,6 +358,14 @@ def main() -> None:
     story = {"case": CASE, "title": TITLE, "period": ["01-06-2026", "31-08-2026"],
              "subjects": [{"key": k, "value": NUM[k], "label": ROLES[k], "operator": OPERATOR[k]} for k in [*S, "V"]],
              "files": files, "rows": sum(f["rows"] for f in files)}
+    # the unit's tower list, as a DoT style CSV: every site except the last, so that one shows "position unknown"
+    with open(root / "tower_list.csv", "w", newline="") as fh:
+        tw = csv.writer(fh)
+        tw.writerow(["Operator", "CGI", "Latitude", "Longitude", "Azimuth", "Site Address"])
+        for i, site in enumerate(CELLS[:-1]):
+            for op, cell in zip(("Airtel", "Jio", "Vodafone Idea", "BSNL"), site[:4], strict=True):
+                tw.writerow([op, cell, site[4], site[5], (i * 60) % 360, site[6]])
+    story["tower_list"] = "tower_list.csv"
     (root / "story.json").write_text(json.dumps(story, indent=1))
     print(f"{len(files)} files, {story['rows']:,} rows in {root}")
 
