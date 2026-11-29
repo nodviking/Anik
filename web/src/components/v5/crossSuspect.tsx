@@ -61,12 +61,7 @@ function PartyTag({ num, labels, subjects }: { num: string; labels: Record<strin
 
 function useCrossBody(extra: Record<string, unknown> = {}) {
   const s = useScope();
-  const body: Record<string, unknown> = { ...extra };
-  if (s.files.length) body.files = s.files;
-  for (const k of ['from', 'to', 'night_start', 'night_end']) {
-    const v = s.sp.get(k);
-    if (v) body[k] = v;
-  }
+  const body: Record<string, unknown> = { ...s.body, ...extra };
   const picked = (s.sp.get('subjects') || '').split(',').filter(Boolean);
   if (picked.length) body.subjects = picked;
   return body;

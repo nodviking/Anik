@@ -50,7 +50,7 @@ def _out(s: Scope, rows: int, headline: tuple[str, dict[str, Any]], **body: Any)
 
 def _where_src(s: Scope, extra: str = "TRUE", alias: str = "") -> tuple[str, list[Any]]:
     w, args = s.where(alias)
-    return f"{src(s.chosen())} {alias} WHERE {w} AND ({extra})", args
+    return f"{s.source()} {alias} WHERE {w} AND ({extra})", args
 
 
 # --------------------------------------------------------------------------------------------- F20: Sequential relay
@@ -755,7 +755,7 @@ def territory(s: Scope, subjects: list[str] | None = None, top_k: int = 3, limit
 
         # 3. Public IP usage + global subscriber count per IP to filter heavy CGNAT pools
         ip_sub_counts = dict(con.execute(
-            f"SELECT public_ip, count(DISTINCT target) FROM {src(sc.chosen())} WHERE public_ip IS NOT NULL AND target IS NOT NULL GROUP BY 1"
+            f"SELECT public_ip, count(DISTINCT target) FROM {sc.source()} WHERE public_ip IS NOT NULL AND target IS NOT NULL GROUP BY 1"
         ).fetchall())
         ip_rows = con.execute(
             f"""SELECT target, public_ip, count(*) AS n, arg_min(file_id, start) AS fid, arg_min(line_no, start) AS ln

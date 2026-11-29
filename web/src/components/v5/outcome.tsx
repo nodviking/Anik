@@ -8,6 +8,7 @@ import { Download, FilePlus } from 'lucide-react';
 import { Banner, Button, Empty, ErrorState, PageHead, Skeleton } from '../ui';
 import { v5Case, v5Outcome, type AskAnswer, type V5Finding } from '../../lib/v5';
 import { ScopeBar, UsedFiles } from './v5ui';
+import { scopeToBody } from '../../lib/filters';
 import { SubjectLabel, SubjectRichText } from '../SubjectLabel';
 import type { V5File } from '../../lib/v5';
 import { getLang, t, useLang } from '../../i18n';
@@ -26,7 +27,7 @@ export function V5Ask({ caseId, files, subjects }: { caseId: string; files: V5Fi
     const i = thread.length;
     setThread((x) => [...x, { q: text }]);
     try {
-      const a = await v5Outcome.ask(caseId, text, Object.fromEntries(new URLSearchParams(location.search)));
+      const a = await v5Outcome.ask(caseId, text, scopeToBody(new URLSearchParams(location.search)));
       setThread((x) => x.map((y, k) => (k === i ? { ...y, a } : y)));
     } catch (e) { setThread((x) => x.map((y, k) => (k === i ? { ...y, err: (e as Error).message } : y))); }
     setBusy(false);

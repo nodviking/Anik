@@ -38,12 +38,8 @@ def _cache_sig(case_id: str) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
-def _scope_key(s: Scope) -> tuple[Any, ...]:
-    return (
-        s.case_id, tuple(s.files or ()), s.operator, s.kind, s.layout, s.date_from, s.date_to,
-        s.night, s.day, s.night_start, s.night_end, s.direction, s.service, s.types,
-        s.alpha, s.has_imei, s.subject, s.number, s.tower, s.imei, s.text,
-    )
+def _scope_key(s: Scope) -> str:
+    return json.dumps({k: v for k, v in s.__dict__.items() if k != "picked"}, sort_keys=True, default=str)
 
 
 def _cached(key: str, compute: Callable[[], dict[str, Any]]) -> dict[str, Any]:
@@ -70,7 +66,7 @@ PORTS = {53: "DNS lookups", 80: "Web (HTTP)", 443: "Web or app traffic (HTTPS)",
 
 def _base(s: Scope, extra: str = "TRUE", alias: str = "") -> tuple[str, list[Any]]:
     w, args = s.where(alias)
-    return f"{src(s.chosen())} {alias} WHERE {w} AND ({extra})", args
+    return f"{s.source()} {alias} WHERE {w} AND ({extra})", args
 
 
 def _subjects(s: Scope, given: list[str] | None) -> list[str]:
@@ -618,7 +614,7 @@ def _home_previews(s: Scope, res: dict[str, Any]) -> dict[str, Any]:
     con = connect()
     try:
         fs = s.chosen()
-        table_src = src(fs)
+        table_src = s.source()
         w, args = s.where()
         wr, rargs = s.where("r")
 

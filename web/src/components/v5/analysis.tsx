@@ -7,6 +7,7 @@ import { ArrowUpRight, Download, Lightbulb, Pause, Play, Printer } from 'lucide-
 import { Button, Empty, ErrorState, PageHead, SidePanel, Skeleton } from '../ui';
 import { v5, type AnalysisResult, type Cite, type V5File } from '../../lib/v5';
 import { CiteLink, ScopeBar, UsedFiles, fmtDur, fmtTs, headline, useScope } from './v5ui';
+import { FilterBar } from '../FilterBar';
 import { OverlapView, RelayView, SilenceView, TerritoryView } from './crossSuspect';
 import { NetworkGraph } from '../NetworkGraph';
 import { AnalyseFrame, MarginHeaderActions } from '../AnalyseFrame';
@@ -38,12 +39,7 @@ type Ctx = { caseId: string; files: V5File[]; subjects: { value: string; label: 
 const names = (files: V5File[]) => Object.fromEntries(files.map((f) => [f.id, f.name]));
 
 function useBody(): Record<string, unknown> {
-  const s = useScope();
-  const b: Record<string, unknown> = {};
-  if (s.files.length) b.files = s.files;
-  if (s.subject) b.subject = s.subject;
-  for (const k of ['from', 'to', 'night_start', 'night_end']) { const v = s.sp.get(k); if (v) b[k] = v; }
-  return b;
+  return useScope().body;
 }
 
 type HomeCardMeta = { headline?: AnalysisResult['headline']; rows?: number; error?: string; spark?: number[] };
@@ -907,15 +903,9 @@ export function V5Map({ caseId, files, subjects }: { caseId: string; files: V5Fi
   const [cur, setCur] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [how, setHow] = useState(false);
+  const [drawArea, setDrawArea] = useState(false);
 
-  const scopeBody = useMemo(() => {
-    const b: Record<string, unknown> = {};
-    if (subject) b.subject = subject;
-    if (s.files.length) b.files = s.files;
-    if (from) b.from = from;
-    if (to) b.to = to;
-    return b;
-  }, [subject, s.files, from, to]);
+  const scopeBody = useMemo(() => ({ ...s.body, ...(subject ? { subject } : {}) }), [s.body, subject]);
 
   const cmpBody = useMemo(() => ({ ...scopeBody, subject: compare }), [scopeBody, compare]);
   const q = useQuery({ queryKey: [caseId, 'v5', 'locations', scopeBody], queryFn: () => v5.analyse<LocData>(caseId, 'locations', scopeBody) });
@@ -1018,35 +1008,29 @@ export function V5Map({ caseId, files, subjects }: { caseId: string; files: V5Fi
         }
       />
 
-      <div className="filterbar row" style={{ gap: 10, marginBottom: 10 }}>
-        {subjects.length > 0 && (
+      <FilterBar
+        caseId={caseId}
+        files={files}
+        subjects={subjects}
+        extraControls={
           <>
-            <label className="row small" style={{ gap: 6 }}>{t('scope.subject')}
-              <select className="input" style={{ width: 'auto', minWidth: 180 }} value={subject} onChange={(e) => { const nxt = e.target.value || null; setPlaying(false); setCur(null); s.setMany({ subject: nxt, ...(nxt && nxt === compare ? { compare: null } : {}) }); }}>
-                {subjects.map((x) => <option key={x.value} value={x.value}>{x.value}{x.label ? ` (${x.label})` : ''}</option>)}
-              </select>
-            </label>
-            <label className="row small" style={{ gap: 6 }}>{t('loc.compare')}
-              <select className="input" style={{ width: 'auto', minWidth: 160 }} value={compare} onChange={(e) => { setPlaying(false); s.set('compare', e.target.value || null); }}>
-                <option value="">{t('loc.noCompare')}</option>
-                {subjects.filter((x) => x.value !== subject).map((x) => <option key={x.value} value={x.value}>{x.value}{x.label ? ` (${x.label})` : ''}</option>)}
-              </select>
-            </label>
+            {subjects.length > 0 && (
+              <label className="row small" style={{ gap: 6 }}>{t('loc.compare')}
+                <select className="input small" style={{ width: 'auto', minWidth: 150 }} value={compare} onChange={(e) => { setPlaying(false); s.set('compare', e.target.value || null); }}>
+                  <option value="">{t('loc.noCompare')}</option>
+                  {subjects.filter((x) => x.value !== subject).map((x) => <option key={x.value} value={x.value}>{x.value}{x.label ? ` (${x.label})` : ''}</option>)}
+                </select>
+              </label>
+            )}
+            <button type="button" className={`chip${drawArea ? ' on' : ''}`} onClick={() => setDrawArea((v) => !v)}>{t('flt3.drawOnMap')}</button>
+            {q.data?.notable_days?.slice(0, 2).map((nd) => (
+              <button key={nd.day} type="button" className={`chip ${from === nd.day && to === nd.day ? 'on' : ''}`} onClick={() => pickRange(nd.day, nd.day)}>
+                {t('loc.mostMovement', { day: fmtTs(`${nd.day} 00:00:00`).slice(0, 10) })} ({nd.towers})
+              </button>
+            ))}
           </>
-        )}
-        <label className="row small" style={{ gap: 6 }}>{t('loc.from')}
-          <input className="input" type="date" value={from} onChange={(e) => { setPlaying(false); setCur(null); s.set('from', e.target.value || null); }} />
-        </label>
-        <label className="row small" style={{ gap: 6 }}>{t('loc.to')}
-          <input className="input" type="date" value={to} onChange={(e) => { setPlaying(false); setCur(null); s.set('to', e.target.value || null); }} />
-        </label>
-        {(from || to) && <button type="button" className="chip" onClick={() => pickRange(null, null)}>{t('loc.fullRange')}</button>}
-        {q.data?.notable_days?.slice(0, 2).map((nd) => (
-          <button key={nd.day} type="button" className={`chip ${from === nd.day && to === nd.day ? 'on' : ''}`} onClick={() => pickRange(nd.day, nd.day)}>
-            {t('loc.mostMovement', { day: fmtTs(`${nd.day} 00:00:00`).slice(0, 10) })} ({nd.towers})
-          </button>
-        ))}
-      </div>
+        }
+      />
 
       {q.isLoading ? <Skeleton />
         : q.error ? <ErrorState error={q.error} retry={() => q.refetch()} />
@@ -1077,6 +1061,16 @@ export function V5Map({ caseId, files, subjects }: { caseId: string; files: V5Fi
                           labels={towers.length <= 30}
                           current={cur ?? undefined}
                           highlight={activeStop?.cell}
+                          drawAreaMode={drawArea}
+                          onAreaPicked={({ bounds, cells }) => {
+                            setDrawArea(false);
+                            setPlaying(false);
+                            setCur(null);
+                            s.setMany({
+                              map_bounds: bounds.map((n) => n.toFixed(5)).join(','),
+                              towers: cells.length ? cells.join(',') : null,
+                            });
+                          }}
                           onStop={(n) => { setPlaying(false); setCur(n); }}
                           onTower={(cellId) => { const idx = placed.findIndex((p) => p.cell === cellId); if (idx >= 0) { setPlaying(false); setCur(idx + 1); } }}
                         />

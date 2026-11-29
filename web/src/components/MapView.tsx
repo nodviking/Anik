@@ -20,6 +20,8 @@ export interface MapProps {
   towers: MapTower[]; stops?: MapStop[]; compare?: MapStop[]; rings?: { lat: number; lon: number }[]; current?: number | null;
   onStop?: (n: number) => void; onTower?: (cell: string) => void; center?: [number, number]; zoom?: number; height?: number | string; highlight?: string | null;
   paths?: MapPath[]; movers?: MapMover[]; labels?: boolean; fit?: boolean; stopLine?: 'solid' | 'dotted'; places?: MapPlace[];
+  drawAreaMode?: boolean;
+  onAreaPicked?: (area: { bounds: [number, number, number, number]; cells: string[] }) => void;
 }
 export const CAVEAT = 'Tower area, not exact position';
 /** MapLibre sets a marker's aria-label to "Map marker" when it is added to the map; put ours back after addTo. */
@@ -43,7 +45,7 @@ export function sector(lat: number, lon: number, az = 0, bw = 360, r = 600): [nu
   return pts;
 }
 
-export default function MapView({ towers, stops = [], compare = [], rings = [], current, onStop, onTower, center, zoom = 11.3, height = 520, highlight, paths = [], movers = [], labels = true, fit = true, stopLine = 'solid', places = [] }: MapProps) {
+export default function MapView({ towers, stops = [], compare = [], rings = [], current, onStop, onTower, center, zoom = 11.3, height = 520, highlight, paths = [], movers = [], labels = true, fit = true, stopLine = 'solid', places = [], drawAreaMode = false, onAreaPicked }: MapProps) {
   const el = useRef<HTMLDivElement>(null);
   const accentV = useAccentVersion();
   const map = useRef<MLMap | null>(null);
@@ -52,6 +54,7 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
   const [ready, setReady] = useState(false);
   const [base, setBase] = useState<BasemapStatus | null>(null);
   const libRef = useRef<typeof import('maplibre-gl') | null>(null);
+  const [dragBox, setDragBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   useEffect(() => {
     let dead = false;
     Promise.all([import('maplibre-gl'), basemapStatus()]).then(([ml, st]) => {
@@ -201,9 +204,58 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
   }, [current, ready, stops]);
   useEffect(() => { if (ready && center) map.current?.jumpTo({ center: [center[1], center[0]], zoom }); }, [ready, center?.[0], center?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const finishDrag = (box: { x0: number; y0: number; x1: number; y1: number }) => {
+    setDragBox(null);
+    const m = map.current;
+    if (!m || !onAreaPicked) return;
+    if (Math.abs(box.x1 - box.x0) < 8 || Math.abs(box.y1 - box.y0) < 8) return;
+    const p1 = m.unproject([Math.min(box.x0, box.x1), Math.min(box.y0, box.y1)]);
+    const p2 = m.unproject([Math.max(box.x0, box.x1), Math.max(box.y0, box.y1)]);
+    const minLat = Math.min(p1.lat, p2.lat);
+    const maxLat = Math.max(p1.lat, p2.lat);
+    const minLon = Math.min(p1.lng, p2.lng);
+    const maxLon = Math.max(p1.lng, p2.lng);
+    const cells = towers.filter((tw) => tw.lat >= minLat && tw.lat <= maxLat && tw.lon >= minLon && tw.lon <= maxLon).map((tw) => tw.cell_id);
+    onAreaPicked({ bounds: [minLat, minLon, maxLat, maxLon], cells });
+  };
+
   return (
     <div className="mapbox" style={{ height }}>
       <div ref={el} style={{ position: 'absolute', inset: 0 }} aria-label={t('map.label')} />
+      {drawAreaMode && (
+        <div
+          className="map-draw-layer"
+          onPointerDown={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            setDragBox({ x0: x, y0: y, x1: x, y1: y });
+          }}
+          onPointerMove={(e) => {
+            if (!dragBox) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            setDragBox({ ...dragBox, x1: e.clientX - rect.left, y1: e.clientY - rect.top });
+          }}
+          onPointerUp={(e) => {
+            if (!dragBox) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            finishDrag({ ...dragBox, x1: e.clientX - rect.left, y1: e.clientY - rect.top });
+          }}
+        >
+          {dragBox && (
+            <div
+              className="map-draw-rect"
+              style={{
+                left: Math.min(dragBox.x0, dragBox.x1),
+                top: Math.min(dragBox.y0, dragBox.y1),
+                width: Math.abs(dragBox.x1 - dragBox.x0),
+                height: Math.abs(dragBox.y1 - dragBox.y0),
+              }}
+            />
+          )}
+        </div>
+      )}
       <div className="map-caveat" title={t('map.wedge')}>{t('map.caveat')}</div>
       {base && !base.tiles && <div className="map-banner" role="status">{t('map.noTiles')}</div>}
       {base && base.tiles && !base.fonts && <div className="map-banner" role="status">{t('map.noFonts')}</div>}

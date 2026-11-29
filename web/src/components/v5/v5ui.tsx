@@ -1,10 +1,11 @@
 // Shared pieces of the v5 pages: the case's files and subjects from the unit server, the Files and Subject
 // selectors (kept in the address so a view can be shared), citations, and the language picker.
 import { useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { v5, type Cite, type FilesUsed, type Headline, type V5File } from '../../lib/v5';
-import { SubjectLabel, subjectOptionText } from '../SubjectLabel';
+import { scopeToBody } from '../../lib/filters';
+import { FilterBar } from '../FilterBar';
 import { LANGS, setLang, t, useLang, type Key } from '../../i18n';
 
 const BUSY = new Set(['queued', 'reading', 'detecting']);
@@ -26,48 +27,23 @@ export function useScope() {
   const [sp, setSp] = useSearchParams();
   const files = useMemo(() => (sp.get('files') || '').split(',').filter(Boolean), [sp]);
   const subject = sp.get('subject') || '';
+  const body = useMemo(() => scopeToBody(sp), [sp]);
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); };
   const setMany = (patch: Record<string, string | null>) => {
     const n = new URLSearchParams(sp);
     for (const [k, v] of Object.entries(patch)) { if (v) n.set(k, v); else n.delete(k); }
     setSp(n, { replace: true });
   };
-  return { files, subject, sp, set, setMany, setFiles: (ids: string[]) => set('files', ids.join(',') || null), setSubject: (v: string) => set('subject', v || null) };
+  return { files, subject, sp, body, set, setMany, setFiles: (ids: string[]) => set('files', ids.join(',') || null), setSubject: (v: string) => set('subject', v || null) };
 }
 
 const opLabel = (op: string | null) => (op ? (op === 'Vodafone Idea' ? t('op.vi') : op) : t('op.other'));
 export const kindLabel = (k: string | null) => t(k === 'tower' ? 'kind.tower' : k === 'ipdr' ? 'kind.ipdr' : 'kind.cdr');
 
-/** Files: All (default) or one or more files. Subject: any subject of the case, or none. */
-export function ScopeBar({ files, subjects, showSubject = true }: { files: V5File[]; subjects: { value: string; label: string }[]; showSubject?: boolean }) {
-  useLang();
-  const s = useScope();
-  const usable = files.filter((f) => f.status === 'imported');
-  const toggle = (id: string) => s.setFiles(s.files.includes(id) ? s.files.filter((x) => x !== id) : [...s.files, id]);
-  return (
-    <div className="filterbar row" role="group" aria-label={t('scope.label')}>
-      <details className="combo">
-        <summary className="btn small">{t('scope.files')}: {s.files.length ? t('scope.filesN', { n: s.files.length }) : t('scope.allFiles')}</summary>
-        <div className="menu" style={{ maxHeight: 320, overflow: 'auto', minWidth: 320 }}>
-          <label className="check"><input type="checkbox" checked={!s.files.length} onChange={() => s.setFiles([])} /> {t('scope.allFiles')}</label>
-          {usable.map((f) => (
-            <label key={f.id} className="check" title={f.name}><input type="checkbox" checked={s.files.includes(f.id)} onChange={() => toggle(f.id)} /> <span className="trunc" data-data>{f.name}</span> <span className="muted small">{opLabel(f.operator)}, {kindLabel(f.kind)}</span></label>
-          ))}
-        </div>
-      </details>
-      {showSubject && (
-        <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <label className="row small">{t('scope.subject')}
-            <select className="input" value={s.subject} onChange={(e) => s.setSubject(e.target.value)} aria-label={t('scope.subject')}>
-              <option value="">{t('scope.anySubject')}</option>
-              {subjects.map((x) => <option key={x.value} value={x.value}>{subjectOptionText(x, subjects)}</option>)}
-            </select>
-          </label>
-          {s.subject && <SubjectLabel value={s.subject} subjects={subjects} variant="chip" />}
-        </span>
-      )}
-    </div>
-  );
+/** Unified investigator FilterBar across all Analyse, Map, Network, and Investigation questions pages. */
+export function ScopeBar({ files, subjects, showSubject = true }: { files: V5File[]; subjects: { value: string; label: string; kind?: string }[]; showSubject?: boolean }) {
+  const { caseId = '' } = useParams();
+  return <FilterBar caseId={caseId} files={files} subjects={subjects} hideSubject={!showSubject} />;
 }
 
 /** Which files a result used: shown under every result, as the brief asks. */

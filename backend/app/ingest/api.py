@@ -220,6 +220,12 @@ def mount(app: Any, officer: Any) -> None:
         state.kv_set(f"prefs:{o.id}:records_cols:{k}", val)
         return {"kind": k, **val}
 
+    @router.get("/cases/{case_id}/filter-facets")
+    def filter_facets(case_id: str, files: str | None = None, dedup: str = "0", o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "records.read", case_id)
+        fs = [x for x in (files or "").split(",") if x and x != "all"] or None
+        return query.filter_facets(case_id, fs, dedup.lower() in ("1", "true", "yes"))
+
     @router.get("/cases/{case_id}/records")
     def records(case_id: str, request: Request, view: str = "normalised", offset: int = 0, limit: int = 100, sort: str = "file", o: Officer = Depends(officer)) -> dict[str, Any]:
         _need(o, "records.read", case_id)

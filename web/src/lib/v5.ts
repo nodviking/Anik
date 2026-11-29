@@ -57,6 +57,8 @@ export const v5 = {
   addSubject: (caseId: string, value: string, label = '') => post<Subject[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/subjects`, { value, label }),
   removeSubject: (caseId: string, value: string) => post<Subject[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/subjects/remove`, { value }),
   records: (caseId: string, p: Record<string, unknown>) => call<RecordsPage>(`/api/v5/cases/${encodeURIComponent(caseId)}/records?${qs(p)}`),
+  filterFacets: (caseId: string, p: { files?: string; dedup?: boolean } = {}) =>
+    call<FilterFacets>(`/api/v5/cases/${encodeURIComponent(caseId)}/filter-facets?${qs({ ...(p.files ? { files: p.files } : {}), dedup: p.dedup ? '1' : '0' })}`),
   recordsColumns: (kind: string) => call<RecordsColPref>(`/api/v5/preferences/records-columns?kind=${encodeURIComponent(kind)}`),
   saveRecordsColumns: (body: RecordsColPref) => call<RecordsColPref>('/api/v5/preferences/records-columns', { method: 'PUT', body: JSON.stringify(body) }),
   row: (caseId: string, fid: string, line: number) => call<RowDetail>(`/api/v5/cases/${encodeURIComponent(caseId)}/records/${encodeURIComponent(fid)}/${line}`),
@@ -75,6 +77,22 @@ export interface TowerGroup { cell: string; area: string; lat: number | null; lo
 export interface DayGroup { day: string; events: number; calls: number; sms: number; night: number; subjects: string[]; unique_numbers?: number; seconds?: number }
 export interface HandsetGroup { imei: string; tac: string; events: number; calls: number; sms: number; seconds: number; night: number; subjects: string[]; unique_numbers?: number; first: string | null; last: string | null }
 export interface RecordsColPref { kind: string; hidden: string[]; widths: Record<string, number>; order?: string[] }
+export interface FilterFacets {
+  subjects: { value: string; label: string; kind: string; count: number }[];
+  numbers: { value: string; count: number; is_subject: boolean; shared: boolean }[];
+  towers: { cell: string; place: string; lat: number | null; lon: number | null; count: number; known: boolean }[];
+  imeis: { value: string; imei14: string; count: number; shared: boolean }[];
+  imsis: { value: string; count: number }[];
+  roaming: { value: string; count: number }[];
+  operators: { value: string; count: number }[];
+  services: { value: string; count: number }[];
+  directions: { value: string; count: number }[];
+  public_ips: { value: string; count: number }[];
+  dest_ips: { value: string; count: number }[];
+  ports: { value: number; count: number }[];
+  date_bounds: { first: string | null; last: string | null; today_in_case: string | null; focus_day: string | null };
+  files: { id: string; name: string; operator: string | null; kind: string | null; family: string | null; rows: number; damaged: number }[];
+}
 export interface RecordsSummary { records: number; subjects: number; subject_values: string[]; distinct_others: number; first: string | null; last: string | null; talk_seconds: number; night_count: number; night_share: number }
 export interface SingleFileCard { id: string; name: string; operator: string | null; kind: string | null; family: string | null; rows: number; from: string | null; to: string | null; quality: Quality | null; sha256?: string | null }
 export interface RecordsRow {
@@ -149,10 +167,9 @@ export interface AskAnswer {
 export interface V5Finding { id: string; case_id: string; text: string; facts: AskFact[]; source: string; status: 'observation' | 'finding' | 'rejected'; created_by: string; created_at: number; verified_by: string | null; verified_at: number | null }
 
 export const v5Outcome = {
-  ask: (caseId: string, question: string, scope: Record<string, string>) => {
-    const body: Record<string, unknown> = { question };
-    if (scope.files) body.files = scope.files.split(',');
-    if (scope.subject) body.subject = scope.subject;
+  ask: (caseId: string, question: string, scope: Record<string, unknown>) => {
+    const body: Record<string, unknown> = { ...scope, question };
+    if (typeof scope.files === 'string') body.files = scope.files.split(',').filter(Boolean);
     return post<AskAnswer>(`/api/v5/cases/${encodeURIComponent(caseId)}/ask`, body);
   },
   findings: (caseId: string) => call<V5Finding[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings`),

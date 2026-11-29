@@ -15,7 +15,9 @@ import {
   Download,
   Forward,
 } from 'lucide-react';
-import { Button, Chips, Empty, ErrorState, Field, LinkButton, MoreMenu, PageHead, SidePanel, Skeleton } from '../ui';
+import { Button, Empty, ErrorState, LinkButton, MoreMenu, PageHead, SidePanel, Skeleton } from '../ui';
+import { FilterBar } from '../FilterBar';
+import { countFilterGroups, scopeToApiParams } from '../../lib/filters';
 import {
   v5,
   type ContactGroup,
@@ -31,15 +33,13 @@ import {
   type V5File,
 } from '../../lib/v5';
 import { fmtBytes, fmtDur, fmtTs, kindLabel, layoutLabel } from './v5ui';
-import { SubjectLabel, resolveSubject, subjectOptionText } from '../SubjectLabel';
+import { SubjectLabel, resolveSubject } from '../SubjectLabel';
 import { AnalyseFrame, MarginHeaderActions } from '../AnalyseFrame';
 import { annotatableProps } from '../MarginAnnotator';
 import { citesToCitations } from '../../lib/annotations';
 import { Term } from '../../pratap/TermCard';
 import { t, useLang, fmtNum, type Key } from '../../i18n';
 
-const OPS = ['Airtel', 'Jio', 'Vodafone Idea', 'BSNL'];
-const FILTERS = ['from', 'to', 'night', 'tod', 'alpha', 'has_imei', 'direction', 'service', 'types', 'subject', 'number', 'tower', 'imei', 'text', 'kind', 'operator', 'files'] as const;
 const PAGE = 100;
 const TIME_COLS = new Set(['start', 'end']);
 
@@ -161,7 +161,6 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
   useLang();
   const [sp, setSp] = useSearchParams();
   const qc = useQueryClient();
-  const [moreOpen, setMoreOpen] = useState(false);
 
   const set = (p: Record<string, string | null>) => {
     const n = new URLSearchParams(sp);
@@ -169,7 +168,6 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
     if (!('page' in p)) n.delete('page');
     setSp(n, { replace: true });
   };
-  const clearAll = () => set(Object.fromEntries([...FILTERS, 'layout', 'view'].map((k) => [k, null])));
 
   const imported = files.filter((f) => f.status === 'imported');
   const rawTab = sp.get('tab');
@@ -177,12 +175,8 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
   const op = sp.get('operator') || '';
   const pick = sp.get('files') || '';
   const kind = sp.get('kind') || '';
-  const subj = sp.get('subject') || '';
   const sort = sp.get('sort') || 'file';
   const page = +(sp.get('page') || 0);
-  const ops = OPS.filter((o) => imported.some((f) => f.operator === o));
-  const hasTower = imported.some((f) => f.kind === 'tower');
-  const hasIpdr = imported.some((f) => f.family === 'ipdr' || f.kind === 'ipdr');
   const scope = imported.filter((f) => (!op || f.operator === op) && (!pick || pick.split(',').includes(f.id)));
   const layouts = [...new Set(scope.map((f) => `${f.operator}|${f.layout}`))];
   const layout = sp.get('layout') || (layouts.length === 1 ? layouts[0] : '');
@@ -191,16 +185,16 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
   const backendView = tab === 'rows' ? rowView : tab;
 
   const params = useMemo(() => {
-    const p: Record<string, string | number> = { view: backendView, offset: page * PAGE, limit: PAGE, sort };
-    if (op) p.operator = op;
-    if (pick) p.files = pick;
+    const p: Record<string, string | number> = {
+      ...scopeToApiParams(sp),
+      view: backendView,
+      offset: page * PAGE,
+      limit: PAGE,
+      sort,
+    };
     if (backendView === 'original' && layout) p.layout = layout;
-    for (const k of ['from', 'to', 'night', 'tod', 'alpha', 'has_imei', 'direction', 'service', 'types', 'subject', 'number', 'tower', 'imei', 'text', 'kind'] as const) {
-      const v = sp.get(k);
-      if (v) p[k] = k === 'night' || k === 'alpha' || k === 'has_imei' ? '1' : v;
-    }
     return p;
-  }, [sp, backendView, op, pick, layout, page, sort]);
+  }, [sp, backendView, layout, page, sort]);
 
   const q = useQuery({ queryKey: [caseId, 'v5records', params], queryFn: () => v5.records(caseId, params), placeholderData: (x) => x });
   const d = q.data;
@@ -235,34 +229,7 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
 
   const viewReady = !!d && (tab === 'rows' ? d.view === rowView : d.view === tab);
   const activeTod = sp.get('tod') || (sp.get('night') ? 'night' : '');
-  const hasFilters = FILTERS.some((k) => !!sp.get(k));
-
-  const spNum = sp.get('number') || '';
-  const spTower = sp.get('tower') || '';
-  const [numIn, setNumIn] = useState(spNum);
-  const [cellIn, setCellIn] = useState(spTower);
-  useEffect(() => { setNumIn(spNum); }, [spNum]);
-  useEffect(() => { setCellIn(spTower); }, [spTower]);
-
-  const chipItems = useMemo(() => {
-    const out: { key: string; label: string }[] = [];
-    if (op) out.push({ key: 'operator', label: op === 'Vodafone Idea' ? t('op.vi') : op });
-    if (kind) out.push({ key: 'kind', label: kindLabel(kind) });
-    if (subj) out.push({ key: 'subject', label: resolveSubject(subj, subjects).shortText });
-    if (activeTod) out.push({ key: sp.get('tod') ? 'tod' : 'night', label: activeTod === 'night' ? t('rec.preset.night') : t('rec.tod.day') });
-    if (sp.get('alpha')) out.push({ key: 'alpha', label: t('rec.preset.alpha') });
-    if (sp.get('has_imei')) out.push({ key: 'has_imei', label: t('rec.preset.imei') });
-    if (sp.get('types')) out.push({ key: 'types', label: sp.get('types')! });
-    if (sp.get('direction')) out.push({ key: 'direction', label: t(`dir.${sp.get('direction')}` as Key) });
-    if (sp.get('service')) out.push({ key: 'service', label: t(`svc.${sp.get('service')}` as Key) });
-    if (sp.get('from')) out.push({ key: 'from', label: `${t('flt.from')}: ${sp.get('from')}` });
-    if (sp.get('to')) out.push({ key: 'to', label: `${t('flt.to')}: ${sp.get('to')}` });
-    if (spNum) out.push({ key: 'number', label: `${t('flt.number')}: ${spNum}` });
-    if (spTower) out.push({ key: 'tower', label: `${t('flt.tower')}: ${spTower}` });
-    if (sp.get('imei')) out.push({ key: 'imei', label: `${t('flt.imei')}: ${sp.get('imei')}` });
-    if (sp.get('text')) out.push({ key: 'text', label: `${t('flt.text')}: ${sp.get('text')}` });
-    return out;
-  }, [sp, op, kind, subj, activeTod, subjects, spNum, spTower]);
+  const hasFilters = countFilterGroups(sp).total > 0;
 
   const allCols = useMemo(() => schemaCols(schemaKind), [schemaKind]);
   const hiddenSet = useMemo(() => new Set(colPref.hidden || []), [colPref.hidden]);
@@ -291,7 +258,7 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
 
   return (
     <AnalyseFrame>
-      <div className={detail || moreOpen ? 'with-panel' : ''}>
+      <div className={detail ? 'with-panel' : ''}>
         <PageHead
           title={t('rec.title')}
           sub={rowView === 'original' ? t('rec.subOriginal') : t('rec.subAll')}
@@ -333,68 +300,8 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
           </span>
         </div>
 
-        {/* Presets bar */}
-        <div className="presets" role="group" aria-label={t('rec.presets')}>
-          <span className="lbl">{t('rec.presets')}</span>
-          <button type="button" className={`chip ${activeTod === 'night' ? 'on' : ''}`} onClick={() => set({ tod: activeTod === 'night' ? null : 'night', night: null })}>{t('rec.preset.night')}</button>
-          {hasTower && <button type="button" className={`chip ${kind === 'tower' ? 'on' : ''}`} onClick={() => set({ kind: kind === 'tower' ? null : 'tower' })}>{t('rec.preset.towers')}</button>}
-          {hasIpdr && <button type="button" className={`chip ${kind === 'ipdr' ? 'on' : ''}`} onClick={() => set({ kind: kind === 'ipdr' ? null : 'ipdr' })}>{t('rec.preset.ipdr')}</button>}
-          <button type="button" className={`chip ${sp.get('types') === 'MO,MT' ? 'on' : ''}`} onClick={() => set({ types: sp.get('types') === 'MO,MT' ? null : 'MO,MT' })}>{t('rec.preset.calls')}</button>
-          <button type="button" className={`chip ${sp.get('types') === 'SMS-O,SMS-T' ? 'on' : ''}`} onClick={() => set({ types: sp.get('types') === 'SMS-O,SMS-T' ? null : 'SMS-O,SMS-T' })}>{t('rec.preset.sms')}</button>
-          <button type="button" className={`chip ${sp.get('has_imei') === '1' ? 'on' : ''}`} onClick={() => set({ has_imei: sp.get('has_imei') === '1' ? null : '1' })}>{t('rec.preset.imei')}</button>
-          <button type="button" className={`chip ${sp.get('alpha') === '1' ? 'on' : ''}`} onClick={() => set({ alpha: sp.get('alpha') === '1' ? null : '1' })}>{t('rec.preset.alpha')}</button>
-          {ops.map((o) => (
-            <button key={o} type="button" className={`chip ${op === o ? 'on' : ''}`} onClick={() => set({ operator: op === o ? null : o, files: null, layout: null })}>
-              {o === 'Vodafone Idea' ? t('op.vi') : o}
-            </button>
-          ))}
-        </div>
-
-        {/* Inline FilterBar (unified further in Step 3) */}
-        <div className="filterbar" data-filters tabIndex={-1} aria-label={t('flt.show')} style={{ gap: 8, marginBottom: 10 }}>
-          {subjects.length > 0 && (
-            <span className="seg" role="group" aria-label={t('rec.col.subjects')}>
-              <button type="button" className={!subj ? 'on' : ''} onClick={() => set({ subject: null })}>{t('rec.allSubjects')}</button>
-              {subjects.slice(0, 7).map((s) => (
-                <button
-                  key={s.value}
-                  type="button"
-                  className={subj === s.value ? 'on' : ''}
-                  title={subjectOptionText(s, subjects)}
-                  onClick={() => set({ subject: subj === s.value ? null : s.value })}
-                >
-                  <SubjectLabel value={s.value} subjects={subjects} variant="chip" copyable={false} />
-                </button>
-              ))}
-            </span>
-          )}
-          <form onSubmit={(e) => { e.preventDefault(); set({ number: numIn.trim() || null }); }}>
-            <input className="input mono" style={{ width: 156 }} aria-label={t('flt.number')} placeholder={t('flt.number')} value={numIn}
-              onChange={(e) => setNumIn(e.target.value)} onBlur={() => { if ((spNum || '') !== numIn.trim()) set({ number: numIn.trim() || null }); }} />
-          </form>
-          <select className="input" aria-label={t('rec.anyType')} value={sp.get('types') || ''} onChange={(e) => set({ types: e.target.value || null })}>
-            <option value="">{t('rec.anyType')}</option>
-            <option value="MO,MT">{t('rec.type.calls')}</option>
-            <option value="SMS-O,SMS-T">{t('rec.type.sms')}</option>
-            <option value="MO">{t('rec.type.out')}</option>
-            <option value="MT">{t('rec.type.in')}</option>
-          </select>
-          <input className="input" type="date" aria-label={t('flt.from')} value={sp.get('from') || ''} onChange={(e) => set({ from: e.target.value || null })} />
-          <input className="input" type="date" aria-label={t('flt.to')} value={sp.get('to') || ''} onChange={(e) => set({ to: e.target.value || null })} />
-          <select className="input" aria-label={t('rec.tod.any')} value={activeTod} onChange={(e) => set({ tod: e.target.value || null, night: null })}>
-            <option value="">{t('rec.tod.any')}</option>
-            <option value="night">{t('rec.tod.night')}</option>
-            <option value="day">{t('rec.tod.day')}</option>
-          </select>
-          <form onSubmit={(e) => { e.preventDefault(); set({ tower: cellIn.trim() || null }); }}>
-            <input className="input mono" style={{ width: 150 }} aria-label={t('flt.tower')} placeholder={t('flt.tower')} value={cellIn}
-              onChange={(e) => setCellIn(e.target.value.toUpperCase())} onBlur={() => { if ((spTower || '') !== cellIn.trim()) set({ tower: cellIn.trim() || null }); }} />
-          </form>
-          <Button small kind="text" onClick={() => setMoreOpen(true)}>{t('rec.moreFilters')}</Button>
-          {hasFilters && <Button small kind="text" onClick={() => { setNumIn(''); setCellIn(''); clearAll(); }}>{t('flt.clear')}</Button>}
-        </div>
-
-        {chipItems.length > 0 && <Chips items={chipItems} onRemove={(k) => { if (k === 'number') setNumIn(''); if (k === 'tower') setCellIn(''); set({ [k]: null }); }} />}
+        {/* Unified investigator FilterBar */}
+        <FilterBar caseId={caseId} files={files} subjects={subjects} />
 
         {rowView === 'original' && layouts.length > 1 && (
           <div className="row" style={{ gap: 8, marginTop: 8, marginBottom: 8, flexWrap: 'wrap' }} role="group" aria-label={t('rec.layoutChoose')}>
@@ -468,11 +375,11 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
                   <div style={{ opacity: q.isFetching ? 0.65 : 1, transition: 'opacity 140ms ease' }}>
                     {tab === 'contacts' ? (
                       <ContactsGrid caseId={caseId} baseParams={params} groups={(d.groups || []) as ContactGroup[]} maxEvents={d.max_events} subjects={subjects}
-                        onPick={(num) => { setNumIn(num); set({ tab: null, number: num }); }}
+                        onPick={(num) => { set({ tab: null, number: num }); }}
                         onRow={(fid, line, mode = 'normalised') => setDetail({ fid, line, mode })} />
                     ) : tab === 'towers' ? (
                       <TowersGrid caseId={caseId} baseParams={params} groups={(d.groups || []) as TowerGroup[]} maxEvents={d.max_events} subjects={subjects}
-                        onPick={(cellId) => { setCellIn(cellId); set({ tab: null, tower: cellId }); }}
+                        onPick={(cellId) => { set({ tab: null, tower: cellId }); }}
                         onRow={(fid, line, mode = 'normalised') => setDetail({ fid, line, mode })} />
                     ) : tab === 'days' ? (
                       <DaysGrid caseId={caseId} baseParams={params} groups={(d.groups || []) as DayGroup[]} maxEvents={d.max_events} subjects={subjects}
@@ -505,7 +412,6 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
                 )}
 
         {detail && <RowPanel caseId={caseId} fid={detail.fid} line={detail.line} initialMode={detail.mode} subjects={subjects} onClose={() => { setDetail(null); set({ line: null }); }} />}
-        {moreOpen && <MoreFiltersPanel sp={sp} subjects={subjects} onApply={(p) => { set(p); setMoreOpen(false); }} onClear={() => { setNumIn(''); setCellIn(''); clearAll(); setMoreOpen(false); }} onClose={() => setMoreOpen(false)} />}
       </div>
     </AnalyseFrame>
   );
@@ -610,68 +516,6 @@ function SummaryBar({
         <span className="rec-stat-v">{s.night_share}% <span className="rec-stat-sub">({fmtNum(s.night_count)})</span></span>
       </button>
     </div>
-  );
-}
-
-function MoreFiltersPanel({ sp, subjects, onApply, onClear, onClose }: { sp: URLSearchParams; subjects: Subject[]; onApply: (p: Record<string, string | null>) => void; onClear: () => void; onClose: () => void }) {
-  useLang();
-  const [subject, setSubject] = useState(sp.get('subject') || '');
-  const [tod, setTod] = useState(sp.get('tod') || (sp.get('night') ? 'night' : ''));
-  const [from, setFrom] = useState(sp.get('from') || '');
-  const [to, setTo] = useState(sp.get('to') || '');
-  const [number, setNumber] = useState(sp.get('number') || '');
-  const [direction, setDirection] = useState(sp.get('direction') || '');
-  const [service, setService] = useState(sp.get('service') || '');
-  const [tower, setTower] = useState(sp.get('tower') || '');
-  const [imei, setImei] = useState(sp.get('imei') || '');
-  const [text, setText] = useState(sp.get('text') || '');
-  return (
-    <SidePanel title={t('rec.moreFilters')} onClose={onClose} footer={
-      <>
-        <Button kind="primary" onClick={() => onApply({ subject: subject || null, tod: tod || null, night: null, from: from || null, to: to || null, number: number.trim() || null, direction: direction || null, service: service || null, tower: tower.trim() || null, imei: imei.trim() || null, text: text.trim() || null })}>{t('rec.applyFilters')}</Button>
-        <Button onClick={onClear}>{t('flt.clear')}</Button>
-      </>
-    }>
-      {subjects.length > 0 && (
-        <Field label={t('scope.subject')} id="mf-subj">
-          <select id="mf-subj" className="input" value={subject} onChange={(e) => setSubject(e.target.value)}>
-            <option value="">{t('rec.anySubject')}</option>
-            {subjects.map((s) => <option key={s.value} value={s.value}>{subjectOptionText(s, subjects)}</option>)}
-          </select>
-        </Field>
-      )}
-      <Field label={t('rec.tod.any')} id="mf-tod">
-        <select id="mf-tod" className="input" value={tod} onChange={(e) => setTod(e.target.value)}>
-          <option value="">{t('rec.tod.any')}</option>
-          <option value="night">{t('rec.tod.night')}</option>
-          <option value="day">{t('rec.tod.day')}</option>
-        </select>
-      </Field>
-      <div className="formgrid">
-        <Field label={t('flt.from')} id="mf-from"><input id="mf-from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-        <Field label={t('flt.to')} id="mf-to"><input id="mf-to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
-      </div>
-      <Field label={t('flt.number')} id="mf-num"><input id="mf-num" className="input mono" value={number} onChange={(e) => setNumber(e.target.value)} /></Field>
-      <div className="formgrid">
-        <Field label={t('flt.direction')} id="mf-dir">
-          <select id="mf-dir" className="input" value={direction} onChange={(e) => setDirection(e.target.value)}>
-            <option value="">{t('flt.any')}</option>
-            <option value="IN">{t('dir.IN')}</option>
-            <option value="OUT">{t('dir.OUT')}</option>
-            <option value="FWD">{t('dir.FWD')}</option>
-          </select>
-        </Field>
-        <Field label={t('flt.service')} id="mf-svc">
-          <select id="mf-svc" className="input" value={service} onChange={(e) => setService(e.target.value)}>
-            <option value="">{t('flt.any')}</option>
-            {['VOICE', 'SMS', 'VIDEO', 'DATA'].map((x) => <option key={x} value={x}>{t(`svc.${x}` as Key)}</option>)}
-          </select>
-        </Field>
-      </div>
-      <Field label={t('flt.tower')} id="mf-tw"><input id="mf-tw" className="input mono" value={tower} onChange={(e) => setTower(e.target.value.toUpperCase())} /></Field>
-      <Field label={t('flt.imei')} id="mf-im"><input id="mf-im" className="input mono" value={imei} onChange={(e) => setImei(e.target.value)} /></Field>
-      <Field label={t('flt.text')} id="mf-tx"><input id="mf-tx" className="input" value={text} onChange={(e) => setText(e.target.value)} /></Field>
-    </SidePanel>
   );
 }
 
