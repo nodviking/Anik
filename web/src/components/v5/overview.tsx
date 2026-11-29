@@ -6,6 +6,7 @@ import { FileText, Printer, Upload } from 'lucide-react';
 import { Button, ErrorState, KV, LinkButton, PageHead, Skeleton } from '../ui';
 import { v5Case } from '../../lib/v5';
 import { fmtTs } from './v5ui';
+import { SubjectLabel, SubjectRichText } from '../SubjectLabel';
 import { getLang, t, useLang, fmtNum } from '../../i18n';
 
 export function V5Overview({ caseId }: { caseId: string }) {
@@ -41,7 +42,7 @@ export function V5Overview({ caseId }: { caseId: string }) {
       <div className="grid" style={{ marginTop: 16 }}>
         <section className="span-6 panel">
           <h2 style={{ marginBottom: 10 }}>{t('ov.subjects')}</h2>
-          {d.subjects.length ? <ul className="list-ruled">{d.subjects.map((s) => <li key={s.value} className="item"><span className="mono">{s.value}</span><span className="grow small muted" data-data>{s.label}</span></li>)}</ul> : <p className="muted">{t('ov.noSubjects')}</p>}
+          {d.subjects.length ? <ul className="list-ruled">{d.subjects.map((s) => <li key={s.value} className="item"><SubjectLabel value={s.value} subjects={d.subjects} /></li>)}</ul> : <p className="muted">{t('ov.noSubjects')}</p>}
         </section>
         <section className="span-6 panel">
           <h2 style={{ marginBottom: 10 }}>{t('ov.members')}</h2>
@@ -53,8 +54,8 @@ export function V5Overview({ caseId }: { caseId: string }) {
 }
 
 type F = { text: string; cite: { file_id: string; file: string; line: number | null } };
-function Facts({ caseId, facts }: { caseId: string; facts: F[] }) {
-  return <ol className="facts">{facts.map((f, i) => <li key={i}>{f.text} <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(f.cite.file_id)}${f.cite.line ? `&line=${f.cite.line}` : ''}`}><span data-data>{f.cite.file}</span>{f.cite.line ? `, ${t('rec.line')} ${f.cite.line}` : ''}</Link></li>)}</ol>;
+function Facts({ caseId, facts, subjects }: { caseId: string; facts: F[]; subjects: { value: string; label: string }[] }) {
+  return <ol className="facts">{facts.map((f, i) => <li key={i}><SubjectRichText text={f.text} subjects={subjects} /> <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(f.cite.file_id)}${f.cite.line ? `&line=${f.cite.line}` : ''}`}><span data-data>{f.cite.file}</span>{f.cite.line ? `, ${t('rec.line')} ${f.cite.line}` : ''}</Link></li>)}</ol>;
 }
 
 /** One-click case summary: checked findings first; anything not yet checked by an officer is labelled so. */
@@ -71,12 +72,12 @@ function CaseSummaryPanel({ caseId, onClose }: { caseId: string; onClose: () => 
         <>
           <p>{q.data.data}</p>
           <h3>{q.data.verified.heading}</h3>
-          {q.data.verified.items.length ? q.data.verified.items.map((x) => <div key={x.id}><p><strong data-data>{x.text}</strong> <span className="small muted">{x.checked}</span></p><Facts caseId={caseId} facts={x.facts} /></div>)
+          {q.data.verified.items.length ? q.data.verified.items.map((x) => <div key={x.id}><p><strong data-data><SubjectRichText text={x.text} subjects={q.data.subjects} /></strong> <span className="small muted">{x.checked}</span></p><Facts caseId={caseId} facts={x.facts} subjects={q.data.subjects} /></div>)
             : <p className="muted">{q.data.verified.empty}</p>}
           {q.data.unverified.items.length > 0 && <><h3><span className="badge-pill warn">{q.data.unverified.heading}</span></h3>
-            {q.data.unverified.items.map((x) => <div key={x.id}><p data-data>{x.text}</p><Facts caseId={caseId} facts={x.facts} /></div>)}</>}
+            {q.data.unverified.items.map((x) => <div key={x.id}><p data-data><SubjectRichText text={x.text} subjects={q.data.subjects} /></p><Facts caseId={caseId} facts={x.facts} subjects={q.data.subjects} /></div>)}</>}
           <h3><span className="badge-pill warn">{q.data.leads.heading}</span></h3>
-          {q.data.leads.items.map((x) => <div key={x.analysis}><p><strong>{x.answer}</strong></p><Facts caseId={caseId} facts={x.facts} /></div>)}
+          {q.data.leads.items.map((x) => <div key={x.analysis}><p><strong><SubjectRichText text={x.answer} subjects={q.data.subjects} /></strong></p><Facts caseId={caseId} facts={x.facts} subjects={q.data.subjects} /></div>)}
         </>
       )}
     </section>

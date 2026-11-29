@@ -6,7 +6,7 @@ import { Download } from 'lucide-react';
 import { Button, Chips, Empty, ErrorState, Field, LinkButton, MoreMenu, PageHead, SidePanel, Skeleton } from '../ui';
 import { v5, type ContactGroup, type DayGroup, type RecordsPage, type Subject, type TowerGroup, type V5File } from '../../lib/v5';
 import { fmtDur, fmtTs, kindLabel, layoutLabel } from './v5ui';
-import { Term } from '../../pratap/TermCard';
+import { CopyNumberBtn, SubjectLabel, findSubjectMeta, formatSubjectFull, formatSubjectShort } from '../SubjectLabel';
 import { AnalyseFrame, MarginHeaderActions } from '../AnalyseFrame';
 import { annotatableProps } from '../MarginAnnotator';
 import { citesToCitations } from '../../lib/annotations';
@@ -17,51 +17,12 @@ const FILTERS = ['from', 'to', 'night', 'tod', 'alpha', 'has_imei', 'direction',
 const PAGE = 100;
 const TIME_COLS = new Set(['start', 'end']);
 
-function subjectTag(s: Subject): string {
-  const lbl = (s.label || '').trim();
-  const m = lbl.match(/^(?:Suspect|Subject)\s+([A-Za-z0-9]+)/i);
-  if (m) return /^\d+$/.test(m[1]) ? `S${m[1]}` : m[1].slice(0, 3).toUpperCase();
-  if (/^complainant/i.test(lbl) || /^victim/i.test(lbl)) return 'V';
-  if (s.kind === 'imei') return `IMEI ${s.value.slice(-4)}`;
-  return s.value.length > 6 ? s.value.slice(-4) : s.value;
-}
-
-function fmtPhone(v: string): string {
-  const d = v.replace(/\D/g, '');
-  if (/^[6-9]\d{9}$/.test(d) && d.length === v.trim().length) return `+91 ${d.slice(0, 5)} ${d.slice(5)}`;
-  return v;
-}
-
 function fmtDay(iso: string): string {
   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : iso;
 }
 
 const fmtTsCompact = (v: unknown) => fmtTs(v).replace(/(\d{2}:\d{2}):\d{2}$/, '$1');
-
-function SubjectBadge({ code, title, dark = true }: { code: string; title?: string; dark?: boolean }) {
-  return (
-    <span
-      title={title}
-      style={{
-        display: 'inline-grid',
-        placeItems: 'center',
-        minWidth: 26,
-        height: 24,
-        padding: '0 6px',
-        borderRadius: 999,
-        fontSize: 11,
-        fontWeight: 700,
-        fontFamily: 'var(--mono)',
-        background: dark ? 'var(--ink)' : 'var(--surface-2)',
-        color: dark ? 'var(--ink-inv)' : 'var(--ink)',
-        border: dark ? 'none' : '1px solid var(--border)',
-      }}
-    >
-      {code}
-    </span>
-  );
-}
 
 export function V5Records({ caseId, files, subjects = [] }: { caseId: string; files: V5File[]; subjects?: Subject[] }) {
   useLang();
@@ -90,14 +51,8 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
   const layouts = [...new Set(scope.map((f) => `${f.operator}|${f.layout}`))];
   const layout = sp.get('layout') || (layouts.length === 1 ? layouts[0] : '');
   const canOriginal = tab === 'rows' && !!(op || pick);
-  const rowView = canOriginal && sp.get('view') !== 'normalised' ? 'original' : 'normalised';
+  const rowView = canOriginal && sp.get('view') === 'original' ? 'original' : 'normalised';
   const backendView = tab === 'rows' ? rowView : tab;
-
-  const subInfo = useMemo(() => {
-    const m = new Map<string, { tag: string; label: string }>();
-    for (const s of subjects) m.set(s.value, { tag: subjectTag(s), label: s.label || s.value });
-    return m;
-  }, [subjects]);
 
   const params = useMemo(() => {
     const p: Record<string, string | number> = { view: backendView, offset: page * PAGE, limit: PAGE, sort: sp.get('sort') || 'file' };
@@ -139,7 +94,7 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
     const out: { key: string; label: string }[] = [];
     if (op) out.push({ key: 'operator', label: op === 'Vodafone Idea' ? t('op.vi') : op });
     if (kind) out.push({ key: 'kind', label: kindLabel(kind) });
-    if (subj) { const info = subInfo.get(subj); out.push({ key: 'subject', label: info ? `${info.tag} (${subj})` : subj }); }
+    if (subj) out.push({ key: 'subject', label: formatSubjectShort(subj, subjects) });
     if (activeTod) out.push({ key: sp.get('tod') ? 'tod' : 'night', label: activeTod === 'night' ? t('rec.preset.night') : t('rec.tod.day') });
     if (sp.get('alpha')) out.push({ key: 'alpha', label: t('rec.preset.alpha') });
     if (sp.get('has_imei')) out.push({ key: 'has_imei', label: t('rec.preset.imei') });
@@ -155,6 +110,7 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
     return out;
   }, [sp, op, kind, subj, activeTod, subInfo, spNum, spTower]);
 
+  const groupTotal = d?.group_total ?? d?.total ?? 0;
 
   return (
     <AnalyseFrame>
@@ -167,7 +123,7 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
               extra={
                 <>
                   <Button kind="primary" className="main" icon={<Download size={16} />} disabled={!!busy || !d?.total} onClick={() => doExport('csv')}>{t('rec.csv')}</Button>
-                  <MoreMenu items={[
+                  <MoreMenu label={t('rec.view')} items={[
                     { label: t('rec.exportXlsx'), onClick: () => doExport('xlsx') },
                     ...(canOriginal ? [
                       { label: t('rec.normalised'), onClick: () => set({ view: 'normalised' }) },
@@ -199,7 +155,7 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
             </select>
             {canOriginal && (
               <div className="tabs" style={{ marginBottom: 0 }}>
-                <button type="button" className={rowView === 'normalised' ? 'on' : ''} aria-pressed={rowView === 'normalised'} onClick={() => set({ view: 'normalised' })}>{t('rec.normalised')}</button>
+                <button type="button" className={rowView === 'normalised' ? 'on' : ''} aria-pressed={rowView === 'normalised'} onClick={() => set({ view: null })}>{t('rec.normalised')}</button>
                 <button type="button" className={rowView === 'original' ? 'on' : ''} aria-pressed={rowView === 'original'} onClick={() => set({ view: 'original' })}>{t('rec.asReceived')}</button>
               </div>
             )}
@@ -229,9 +185,17 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
             <span className="seg" role="group" aria-label={t('rec.col.subjects')}>
               <button type="button" className={!subj ? 'on' : ''} onClick={() => set({ subject: null })}>{t('rec.allSubjects')}</button>
               {subjects.slice(0, 7).map((s) => (
-                <button key={s.value} type="button" className={subj === s.value ? 'on' : ''} title={s.label ? `${s.value} (${s.label})` : s.value} onClick={() => set({ subject: subj === s.value ? null : s.value })}>
-                  <span>{subjectTag(s)}</span>
-                </button>
+                <span key={s.value} className={`sub-chip${subj === s.value ? ' on' : ''}`}>
+                  <button
+                    type="button"
+                    className="sub-chip-btn"
+                    title={formatSubjectFull(s.value, subjects)}
+                    onClick={() => set({ subject: subj === s.value ? null : s.value })}
+                  >
+                    <SubjectLabel value={s.value} subjects={subjects} variant="short" nested />
+                  </button>
+                  <CopyNumberBtn value={s.value} className="sub-chip-copy" />
+                </span>
               ))}
             </span>
           )}
@@ -286,27 +250,27 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
           </div>
         )}
 
-      {!viewReady ? <Skeleton /> : q.error ? <ErrorState error={q.error} retry={() => q.refetch()} />
-        : d.needs_layout ? <Empty text={t('rec.pickLayout')} />
-        : !d.total ? <Empty text={hasFilters ? t('rec.noneFiltered') : t('rec.noneYet')} action={!imported.length ? <LinkButton to={`/cases/${caseId}/evidence/upload`}>{t('ev.add')}</LinkButton> : undefined} />
-        : tab !== 'rows' && (d.groups || []).length === 0 ? <Empty text={t('rec.noGroups')} action={<Button small onClick={() => set({ tab: null })}>{t('rec.view.rows')}</Button>} />
-        : (
-          <div style={{ opacity: q.isFetching ? 0.65 : 1, transition: 'opacity 140ms ease' }}>
-            {tab === 'contacts' ? <ContactsGrid groups={(d.groups || []) as ContactGroup[]} maxEvents={d.max_events} subInfo={subInfo} onPick={(num) => { setNumIn(num); set({ tab: null, number: num }); }} />
-              : tab === 'towers' ? <TowersGrid groups={(d.groups || []) as TowerGroup[]} maxEvents={d.max_events} subInfo={subInfo} onPick={(cellId) => { setCellIn(cellId); set({ tab: null, tower: cellId }); }} />
-              : tab === 'days' ? <DaysGrid groups={(d.groups || []) as DayGroup[]} maxEvents={d.max_events} subInfo={subInfo} onPick={(day) => set({ tab: null, from: day, to: day })} />
-              : <Grid d={d} onRow={(fid, line) => setDetail({ fid, line })} />}
-            {tab === 'rows' && (
-              <div className="pager row-between">
-                <span className="small">{t('rec.showing', { from: fmtNum(d.offset + 1), to: fmtNum(Math.min(d.total, d.offset + PAGE)), total: fmtNum(d.total) })}</span>
-                <span className="row"><Button small disabled={page === 0} onClick={() => set({ page: String(page - 1) })}>{t('rec.prev')}</Button>
-                  <Button small disabled={(page + 1) * PAGE >= d.total} onClick={() => set({ page: String(page + 1) })}>{t('rec.next')}</Button></span>
-              </div>
-            )}
-          </div>
-        )}
+        {!viewReady ? <Skeleton /> : q.error ? <ErrorState error={q.error} retry={() => q.refetch()} />
+          : d.needs_layout ? <Empty text={t('rec.pickLayout')} />
+            : !d.total ? <Empty text={hasFilters ? t('rec.noneFiltered') : t('rec.noneYet')} action={!imported.length ? <LinkButton to={`/cases/${caseId}/evidence/upload`}>{t('ev.add')}</LinkButton> : undefined} />
+              : tab !== 'rows' && (d.groups || []).length === 0 ? <Empty text={t('rec.noGroups')} action={<Button small onClick={() => set({ tab: null })}>{t('rec.view.rows')}</Button>} />
+                : (
+                  <div style={{ opacity: q.isFetching ? 0.65 : 1, transition: 'opacity 140ms ease' }}>
+                    {tab === 'contacts' ? <ContactsGrid groups={(d.groups || []) as ContactGroup[]} maxEvents={d.max_events} subjects={subjects} onPick={(num) => { setNumIn(num); set({ tab: null, number: num }); }} />
+                      : tab === 'towers' ? <TowersGrid groups={(d.groups || []) as TowerGroup[]} maxEvents={d.max_events} subjects={subjects} onPick={(cellId) => { setCellIn(cellId); set({ tab: null, tower: cellId }); }} />
+                        : tab === 'days' ? <DaysGrid groups={(d.groups || []) as DayGroup[]} maxEvents={d.max_events} subjects={subjects} onPick={(day) => set({ tab: null, from: day, to: day })} />
+                          : <Grid d={d} subjects={subjects} onRow={(fid, line) => setDetail({ fid, line })} />}
+                    {tab === 'rows' && (
+                      <div className="pager row-between">
+                        <span className="small">{t('rec.showing', { from: fmtNum(d.offset + 1), to: fmtNum(Math.min(d.total, d.offset + PAGE)), total: fmtNum(d.total) })}</span>
+                        <span className="row"><Button small disabled={page === 0} onClick={() => set({ page: String(page - 1) })}>{t('rec.prev')}</Button>
+                          <Button small disabled={(page + 1) * PAGE >= d.total} onClick={() => set({ page: String(page + 1) })}>{t('rec.next')}</Button></span>
+                      </div>
+                    )}
+                  </div>
+                )}
 
-        {detail && <RowPanel caseId={caseId} fid={detail.fid} line={detail.line} onClose={() => { setDetail(null); set({ line: null }); }} />}
+        {detail && <RowPanel caseId={caseId} fid={detail.fid} line={detail.line} subjects={subjects} onClose={() => { setDetail(null); set({ line: null }); }} />}
         {moreOpen && <MoreFiltersPanel sp={sp} subjects={subjects} onApply={(p) => { set(p); setMoreOpen(false); }} onClear={() => { setNumIn(''); setCellIn(''); clearAll(); setMoreOpen(false); }} onClose={() => setMoreOpen(false)} />}
       </div>
     </AnalyseFrame>
@@ -336,7 +300,7 @@ function MoreFiltersPanel({ sp, subjects, onApply, onClear, onClose }: { sp: URL
         <Field label={t('scope.subject')} id="mf-subj">
           <select id="mf-subj" className="input" value={subject} onChange={(e) => setSubject(e.target.value)}>
             <option value="">{t('rec.anySubject')}</option>
-            {subjects.map((s) => <option key={s.value} value={s.value}>{subjectTag(s)} · {s.value}{s.label ? ` (${s.label})` : ''}</option>)}
+            {subjects.map((s) => <option key={s.value} value={s.value}>{formatSubjectFull(s.value, subjects)}</option>)}
           </select>
         </Field>
       )}
@@ -375,9 +339,15 @@ function MoreFiltersPanel({ sp, subjects, onApply, onClear, onClose }: { sp: URL
   );
 }
 
-type SubInfoMap = Map<string, { tag: string; label: string }>;
+function contactEntityRef(raw: string): string {
+  const s = String(raw || '').trim();
+  if (s.includes(':') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(s)) return `ip:${s}`;
+  const d = s.replace(/\D/g, '');
+  if (/^\d{14,16}$/.test(d)) return `imei:${d}`;
+  return d.length >= 6 ? `num:${d}` : `text:${s}`;
+}
 
-function ContactsGrid({ groups, maxEvents, subInfo, onPick }: { groups: ContactGroup[]; maxEvents?: number; subInfo: SubInfoMap; onPick: (num: string) => void }) {
+function ContactsGrid({ groups, maxEvents, subjects, onPick }: { groups: ContactGroup[]; maxEvents?: number; subjects: Subject[]; onPick: (num: string) => void }) {
   useLang();
   const top = Math.max(1, maxEvents || Math.max(...groups.map((g) => g.events), 1));
   return (
@@ -398,28 +368,28 @@ function ContactsGrid({ groups, maxEvents, subInfo, onPick }: { groups: ContactG
           </tr>
         </thead>
         <tbody>{groups.map((g, i) => {
-          const sInfo = subInfo.get(g.subject);
-          const otherInfo = subInfo.get(g.number);
+          const otherIsSub = findSubjectMeta(g.number, subjects).isSubject;
           const pct = Math.max(4, Math.round((76 * g.events) / top));
           return (
             <tr
               key={`${g.subject}:${g.number}:${i}`}
               className="clickable"
               onClick={() => onPick(g.number)}
+              data-anik-ref={contactEntityRef(g.number)}
+              data-anik-label={`${g.subject} · ${g.number} (${fmtNum(g.events)})`}
               {...annotatableProps({
                 kind: 'row',
                 selectorKey: `rec-contact:${g.subject}:${g.number}`,
-                label: `${g.subject} -> ${g.number} (${fmtNum(g.events)})`,
+                label: `${formatSubjectShort(g.subject, subjects)} -> ${formatSubjectShort(g.number, subjects)} (${fmtNum(g.events)})`,
                 citations: citesToCitations([{ file_id: g.file_id, line: g.line }]),
               })}
             >
               <td className="nowrap">
-                {sInfo ? <SubjectBadge code={sInfo.tag} title={`${g.subject} (${sInfo.label})`} /> : <span className="mono small">{g.subject}</span>}
+                <SubjectLabel value={g.subject} subjects={subjects} variant="full" />
               </td>
               <td className="nowrap">
-                <span className="mono">{fmtPhone(g.number)}</span>
-                {otherInfo && <span className="tag" style={{ marginLeft: 8 }}>{otherInfo.tag}</span>}
-                {g.shared && !otherInfo && <span className="chip acc" style={{ marginLeft: 8, minHeight: 22, padding: '0 8px', fontSize: 11 }}>{t('rec.sharedBadge')}</span>}
+                <SubjectLabel value={g.number} subjects={subjects} variant="full" />
+                {g.shared && !otherIsSub && <span className="chip acc" style={{ marginLeft: 8, minHeight: 22, padding: '0 8px', fontSize: 11 }}>{t('rec.sharedBadge')}</span>}
               </td>
               <td className="num nowrap">
                 <span>{fmtNum(g.events)}</span>
@@ -440,24 +410,19 @@ function ContactsGrid({ groups, maxEvents, subInfo, onPick }: { groups: ContactG
   );
 }
 
-function SubjectList({ subjects, unique, subInfo }: { subjects: string[]; unique?: number; subInfo: SubInfoMap }) {
-  const known = subjects.filter((v) => subInfo.has(v));
-  const shown = known.length ? known.slice(0, 6) : subjects.slice(0, 2);
-  const extra = Math.max(0, (unique ?? subjects.length) - shown.length);
+function SubjectList({ list, unique, subjects }: { list: string[]; unique?: number; subjects: Subject[] }) {
+  const known = list.filter((v) => findSubjectMeta(v, subjects).isSubject);
+  const shown = known.length ? known.slice(0, 6) : list.slice(0, 2);
+  const extra = Math.max(0, (unique ?? list.length) - shown.length);
   return (
-    <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-      {shown.map((v) => {
-        const info = subInfo.get(v);
-        return info
-          ? <SubjectBadge key={v} code={info.tag} title={`${v} (${info.label})`} dark={false} />
-          : <span key={v} className="tag mono">{v}</span>;
-      })}
+    <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      {shown.map((v) => <SubjectLabel key={v} value={v} subjects={subjects} variant="short" />)}
       {extra > 0 && <span className="small muted">{t('rec.moreOthers', { n: fmtNum(extra) })}</span>}
     </span>
   );
 }
 
-function TowersGrid({ groups, maxEvents, subInfo, onPick }: { groups: TowerGroup[]; maxEvents?: number; subInfo: SubInfoMap; onPick: (cell: string) => void }) {
+function TowersGrid({ groups, maxEvents, subjects, onPick }: { groups: TowerGroup[]; maxEvents?: number; subjects: Subject[]; onPick: (cell: string) => void }) {
   useLang();
   const top = Math.max(1, maxEvents || Math.max(...groups.map((g) => g.events), 1));
   return (
@@ -480,6 +445,8 @@ function TowersGrid({ groups, maxEvents, subInfo, onPick }: { groups: TowerGroup
               key={g.cell}
               className="clickable"
               onClick={() => onPick(g.cell)}
+              data-anik-ref={`tower:${g.cell}`}
+              data-anik-label={`${g.area || g.cell} (${g.cell})`}
               {...annotatableProps({
                 kind: 'tower',
                 selectorKey: `rec-tower:${g.cell}`,
@@ -492,7 +459,7 @@ function TowersGrid({ groups, maxEvents, subInfo, onPick }: { groups: TowerGroup
                 <span>{fmtNum(g.events)}</span>
                 <span className="bar" style={{ width: pct }} aria-hidden="true" />
               </td>
-              <td><SubjectList subjects={g.subjects} unique={g.unique_numbers} subInfo={subInfo} /></td>
+              <td><SubjectList list={g.subjects} unique={g.unique_numbers} subjects={subjects} /></td>
               <td className="small nowrap muted" title={fmtTs(g.first)}>{fmtTsCompact(g.first)}</td>
               <td className="small nowrap muted" title={fmtTs(g.last)}>{fmtTsCompact(g.last)}</td>
             </tr>
@@ -503,7 +470,7 @@ function TowersGrid({ groups, maxEvents, subInfo, onPick }: { groups: TowerGroup
   );
 }
 
-function DaysGrid({ groups, maxEvents, subInfo, onPick }: { groups: DayGroup[]; maxEvents?: number; subInfo: SubInfoMap; onPick: (day: string) => void }) {
+function DaysGrid({ groups, maxEvents, subjects, onPick }: { groups: DayGroup[]; maxEvents?: number; subjects: Subject[]; onPick: (day: string) => void }) {
   useLang();
   const top = Math.max(1, maxEvents || Math.max(...groups.map((g) => g.events), 1));
   return (
@@ -526,6 +493,8 @@ function DaysGrid({ groups, maxEvents, subInfo, onPick }: { groups: DayGroup[]; 
               key={g.day}
               className="clickable"
               onClick={() => onPick(g.day)}
+              data-anik-ref={`day:${fmtDay(g.day)}`}
+              data-anik-label={`${fmtDay(g.day)} (${fmtNum(g.events)})`}
               {...annotatableProps({
                 kind: 'range',
                 selectorKey: `rec-day:${g.day}`,
@@ -540,7 +509,7 @@ function DaysGrid({ groups, maxEvents, subInfo, onPick }: { groups: DayGroup[]; 
               <td className="num muted">{fmtNum(g.calls)}</td>
               <td className="num muted">{fmtNum(g.sms)}</td>
               <td className="num">{fmtNum(g.night)}</td>
-              <td><SubjectList subjects={g.subjects} unique={g.unique_numbers} subInfo={subInfo} /></td>
+              <td><SubjectList list={g.subjects} unique={g.unique_numbers} subjects={subjects} /></td>
             </tr>
           );
         })}</tbody>
@@ -551,7 +520,7 @@ function DaysGrid({ groups, maxEvents, subInfo, onPick }: { groups: DayGroup[]; 
 
 const cell = (k: string, v: unknown) => (v == null || v === '' ? '' : TIME_COLS.has(k) ? fmtTs(v) : k === 'direction' ? t(`dir.${v}` as Key) : k === 'service' ? t(`svc.${v}` as Key) : String(v));
 
-function Grid({ d, onRow }: { d: RecordsPage; onRow: (fid: string, line: number) => void }) {
+function Grid({ d, subjects, onRow }: { d: RecordsPage; subjects: Subject[]; onRow: (fid: string, line: number) => void }) {
   useLang();
   const orig = d.view === 'original';
   const cols = d.columns || [];
@@ -559,7 +528,7 @@ function Grid({ d, onRow }: { d: RecordsPage; onRow: (fid: string, line: number)
   return (
     <div className="tablewrap rec-table" style={{ marginTop: 8 }}>
       <table className={orig ? 'mono small' : ''}>
-        <thead><tr><th>{t('rec.file')}</th><th className="num">{t('rec.line')}</th>{cols.map((c, i) => <th key={i}><Term column={orig ? undefined : c} original={orig ? c : undefined}>{orig ? c : t(`col.${c}` as Key)}</Term></th>)}</tr></thead>
+        <thead><tr><th>{t('rec.file')}</th><th className="num">{t('rec.line')}</th>{cols.map((c, i) => <th key={i} title={orig ? c : t(`col.${c}` as Key)}>{orig ? c : t(`col.${c}` as Key)}</th>)}</tr></thead>
         <tbody>{rows.map((r) => (
           <tr
             key={`${r.file_id}:${r.line}`}
@@ -567,19 +536,23 @@ function Grid({ d, onRow }: { d: RecordsPage; onRow: (fid: string, line: number)
             className="clickable"
             onClick={() => onRow(r.file_id, r.line)}
             onKeyDown={(e) => { if (e.key === 'Enter') onRow(r.file_id, r.line); }}
-            data-anik-ref={`row:${r.file_id}:${r.line}`}
-            data-anik-label={`${t('rec.line')} ${r.line}, ${r.file}`}
             {...annotatableProps({
               kind: 'row',
               selectorKey: `rec-row:${r.file_id}:${r.line}`,
-              label: `${r.file}:${r.line}${r.values?.other ? ` · ${String(r.values.other)}` : ''}`,
+              label: `${r.file}:${r.line}${r.values?.other ? ` · ${formatSubjectShort(String(r.values.other), subjects)}` : ''}`,
               citations: citesToCitations([{ file_id: r.file_id, line: r.line }]),
             })}
           >
             <td className="trunc" title={r.file} style={{ maxWidth: 180 }} data-data>{r.file}</td>
             <td className="num">{r.line}</td>
             {orig ? cols.map((_, i) => <td key={i} className="nowrap">{r.cells?.[i] ?? ''}</td>)
-              : cols.map((c) => <td key={c} className={c === 'target' || c === 'other' || c === 'imei' ? 'mono nowrap' : 'nowrap'}>{cell(c, r.values?.[c])}</td>)}
+              : cols.map((c) => (
+                <td key={c} className={c === 'target' || c === 'other' || c === 'imei' ? 'mono nowrap' : 'nowrap'}>
+                  {(c === 'target' || c === 'other') && r.values?.[c]
+                    ? <SubjectLabel value={String(r.values[c])} subjects={subjects} variant="full" />
+                    : cell(c, r.values?.[c])}
+                </td>
+              ))}
           </tr>
         ))}</tbody>
       </table>
@@ -587,7 +560,7 @@ function Grid({ d, onRow }: { d: RecordsPage; onRow: (fid: string, line: number)
   );
 }
 
-function RowPanel({ caseId, fid, line, onClose }: { caseId: string; fid: string; line: number; onClose: () => void }) {
+function RowPanel({ caseId, fid, line, subjects, onClose }: { caseId: string; fid: string; line: number; subjects: Subject[]; onClose: () => void }) {
   useLang();
   const q = useQuery({ queryKey: [caseId, 'v5row', fid, line], queryFn: () => v5.row(caseId, fid, line) });
   const d = q.data;
@@ -601,7 +574,7 @@ function RowPanel({ caseId, fid, line, onClose }: { caseId: string; fid: string;
             <section style={{ flex: 1, minWidth: 220 }}><h3>{t('rec.asReceived')}</h3>
               <table className="small"><tbody>{d.original.map((c, i) => <tr key={i}><th className="mono">{c.column}</th><td className="mono">{c.value}</td></tr>)}</tbody></table></section>
             <section style={{ flex: 1, minWidth: 220 }}><h3>{t('rec.normalised')}</h3>
-              <table className="small"><tbody>{norm.map(([k, v]) => <tr key={k}><th>{t(`col.${k}` as Key)}</th><td className="mono">{cell(k, v)}</td></tr>)}</tbody></table></section>
+              <table className="small"><tbody>{norm.map(([k, v]) => <tr key={k}><th>{t(`col.${k}` as Key)}</th><td className="mono">{(k === 'target' || k === 'other') && v ? <SubjectLabel value={String(v)} subjects={subjects} variant="full" /> : cell(k, v)}</td></tr>)}</tbody></table></section>
           </div>
         </>
       )}

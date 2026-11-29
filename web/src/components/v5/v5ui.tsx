@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { v5, type Cite, type FilesUsed, type Headline, type V5File } from '../../lib/v5';
+import { SubjectLabel, subjectOptionText } from '../SubjectLabel';
 import { LANGS, setLang, t, useLang, type Key } from '../../i18n';
 
 const BUSY = new Set(['queued', 'reading', 'detecting']);
@@ -55,12 +56,15 @@ export function ScopeBar({ files, subjects, showSubject = true }: { files: V5Fil
         </div>
       </details>
       {showSubject && (
-        <label className="row small">{t('scope.subject')}
-          <select className="input" value={s.subject} onChange={(e) => s.setSubject(e.target.value)} aria-label={t('scope.subject')}>
-            <option value="">{t('scope.anySubject')}</option>
-            {subjects.map((x) => <option key={x.value} value={x.value}>{x.value}{x.label ? ` (${x.label})` : ''}</option>)}
-          </select>
-        </label>
+        <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <label className="row small">{t('scope.subject')}
+            <select className="input" value={s.subject} onChange={(e) => s.setSubject(e.target.value)} aria-label={t('scope.subject')}>
+              <option value="">{t('scope.anySubject')}</option>
+              {subjects.map((x) => <option key={x.value} value={x.value}>{subjectOptionText(x, subjects)}</option>)}
+            </select>
+          </label>
+          {s.subject && <SubjectLabel value={s.subject} subjects={subjects} variant="chip" />}
+        </span>
       )}
     </div>
   );

@@ -7,6 +7,7 @@ import { FilePlus, MessageSquare, Pin } from 'lucide-react';
 import { Button, Empty, ErrorState, SidePanel, Skeleton, Table, type Col } from '../ui';
 import { v5, v5Outcome, type AnalysisResult, type AskFact, type Cite, type V5File } from '../../lib/v5';
 import { CiteLink, UsedFiles, fmtTs, headline, useScope } from './v5ui';
+import { SubjectLabel, resolveSubject, subjectOptionText } from '../SubjectLabel';
 import { fmtInt } from '../../lib/format';
 import { t, useLang, type Key } from '../../i18n';
 import { annotatableProps } from '../MarginAnnotator';
@@ -46,19 +47,16 @@ const tinyFileNames = (files: V5File[]) =>
     }),
   );
 
+const toSubjectList = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label, kind: 'number' as const }));
+
 const shortRole = (num: string, labels: Record<string, string>) => {
-  const raw = labels[num] || '';
-  return raw.split(/[,(]/)[0].trim();
+  const res = resolveSubject(num, toSubjectList(labels));
+  return res.isSubject ? res.shortText : res.grouped;
 };
 
-function PartyTag({ num, labels }: { num: string; labels: Record<string, string> }) {
-  const role = shortRole(num, labels);
-  return (
-    <span className="cell2" style={{ padding: '2px 0' }}>
-      <span className="mono">{num}</span>
-      {role && <span className="s">{role}</span>}
-    </span>
-  );
+function PartyTag({ num, labels, subjects }: { num: string; labels: Record<string, string>; subjects?: SubjectOpt[] }) {
+  const list = subjects?.length ? subjects : toSubjectList(labels);
+  return <SubjectLabel value={num} subjects={list} />;
 }
 
 function useCrossBody(extra: Record<string, unknown> = {}) {
@@ -101,12 +99,10 @@ function SubjectChips({ subjects }: { subjects: SubjectOpt[] }) {
       <legend className="small muted">{t('cm.pick')}</legend>
       {phoneSubs.map((x) => {
         const on = !picked.length || picked.includes(x.value);
-        const role = x.label ? x.label.split(/[,(]/)[0].trim() : '';
         return (
-          <label key={x.value} className="check small" title={x.label || x.value}>
+          <label key={x.value} className="check small" title={subjectOptionText(x, subjects)}>
             <input type="checkbox" checked={on} onChange={() => toggle(x.value)} />
-            <span className="mono">{x.value}</span>
-            {role && <span className="muted">{role}</span>}
+            <SubjectLabel value={x.value} subjects={subjects} variant="chip" copyable={false} />
           </label>
         );
       })}
@@ -233,9 +229,9 @@ export function RelayView({ caseId, files, subjects }: Ctx) {
   const labels = useMemo(() => q.data?.labels || {}, [q.data?.labels]);
   const cols: Col<RelayRow & { rank: number }>[] = useMemo(() => [
     { key: 'rank', label: '#', get: (r) => r.rank, num: true },
-    { key: 'origin', label: t('rl.colOrigin'), get: (r) => r.origin, render: (r) => <PartyTag num={r.origin} labels={labels} /> },
-    { key: 'bridge', label: t('rl.colBridge'), get: (r) => r.bridge, render: (r) => <PartyTag num={r.bridge} labels={labels} /> },
-    { key: 'target', label: t('rl.colTarget'), get: (r) => r.target, render: (r) => <PartyTag num={r.target} labels={labels} /> },
+    { key: 'origin', label: t('rl.colOrigin'), get: (r) => r.origin, render: (r) => <PartyTag num={r.origin} labels={labels} subjects={subjects} /> },
+    { key: 'bridge', label: t('rl.colBridge'), get: (r) => r.bridge, render: (r) => <PartyTag num={r.bridge} labels={labels} subjects={subjects} /> },
+    { key: 'target', label: t('rl.colTarget'), get: (r) => r.target, render: (r) => <PartyTag num={r.target} labels={labels} subjects={subjects} /> },
     { key: 'chain_count', label: t('rl.chains'), get: (r) => r.chain_count, num: true, bar: true, barAcc: (r) => r.origin_is_subject && r.target_is_subject },
     { key: 'median_lag_sec', label: t('rl.medLag'), get: (r) => r.median_lag_sec, render: (r) => `${r.median_lag_sec}s`, num: true },
     { key: 'min_lag_sec', label: t('rl.minLag'), get: (r) => r.min_lag_sec, render: (r) => `${r.min_lag_sec}s`, num: true },
@@ -260,7 +256,7 @@ export function RelayView({ caseId, files, subjects }: Ctx) {
         </div>
       ),
     },
-  ], [labels, tinyNm, caseId]);
+  ], [labels, subjects, tinyNm, caseId]);
 
   return (
     <>
@@ -293,7 +289,12 @@ export function RelayView({ caseId, files, subjects }: Ctx) {
           <ChartFrame
             title={t('rl.chartTitle')}
             summary={headline(q.data.headline)}
-            legend={<><span className="dot" /> {t('rl.shiftLegend')}</>}
+            legend={
+              <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+                <span><span className="dot" /> {t('rl.shiftLegend')}</span>
+                {q.data.subjects.map((sub) => <SubjectLabel key={sub} value={sub} subjects={subjects} variant="full" />)}
+              </div>
+            }
             table={(
               <div className="tablewrap">
                 <table className="t">
@@ -488,7 +489,7 @@ export function SilenceView({ caseId, files, subjects }: Ctx) {
         </span>
       ),
     },
-  ], [labels, shortNm, caseId]);
+  ], [labels, subjects, shortNm, caseId]);
 
   const activeFocusId = focusedId || selected?.id || q.data?.windows[0]?.id || null;
 
@@ -523,7 +524,12 @@ export function SilenceView({ caseId, files, subjects }: Ctx) {
           <ChartFrame
             title={t('sl.chartTitle')}
             summary={headline(q.data.headline)}
-            legend={<><span className="dot" /> {t('sl.legend')}</>}
+            legend={
+              <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+                <span><span className="dot" /> {t('sl.legend')}</span>
+                {q.data.subjects.map((sub) => <SubjectLabel key={sub} value={sub} subjects={subjects} variant="full" />)}
+              </div>
+            }
             table={(
               <div className="tablewrap">
                 <table className="t">
@@ -696,17 +702,17 @@ export function OverlapView({ caseId, files, subjects }: Ctx) {
   }, [q.data?.numbers, comboFilter]);
 
   const cols: Col<OverlapNumber>[] = useMemo(() => [
-    { key: 'number', label: t('ct.number'), get: (n) => n.number, render: (n) => <span className="mono">{n.number}</span> },
+    { key: 'number', label: t('ct.number'), get: (n) => n.number, render: (n) => <SubjectLabel value={n.number} subjects={subjects} /> },
     { key: 'subjects', label: t('cm.subjects'), get: (n) => n.subjects, num: true },
     {
       key: 'who',
       label: t('cm.who'),
       get: (n) => n.who.length,
       render: (n) => (
-        <div className="row" style={{ gap: 4, flexWrap: 'wrap', padding: '4px 0' }}>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', padding: '4px 0' }}>
           {n.who.map((w) => (
             <span key={w} className="tag">
-              {shortRole(w, labels) || w} ({n.per_subject[w] ?? 0})
+              <SubjectLabel value={w} subjects={subjects} variant="chip" copyable={false} /> ({n.per_subject[w] ?? 0})
             </span>
           ))}
         </div>
@@ -730,7 +736,7 @@ export function OverlapView({ caseId, files, subjects }: Ctx) {
         </span>
       ),
     },
-  ], [labels, shortNm, caseId]);
+  ], [labels, subjects, shortNm, caseId]);
 
   return (
     <>
@@ -768,12 +774,13 @@ export function OverlapView({ caseId, files, subjects }: Ctx) {
             title={t('ovl.chartTitle')}
             summary={headline(q.data.headline)}
             legend={(
-              <>
-                <span className="dot" /> {t('ovl.legend')}
+              <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+                <span><span className="dot" /> {t('ovl.legend')}</span>
+                {q.data.subjects.map((sub) => <SubjectLabel key={sub} value={sub} subjects={subjects} variant="full" />)}
                 {q.data.combinations.length > 14 && (
                   <span className="muted">{t('ovl.topShown', { n: 14, total: q.data.combinations.length })}</span>
                 )}
-              </>
+              </div>
             )}
             table={(
               <div className="tablewrap">
@@ -1052,7 +1059,12 @@ export function TerritoryView({ caseId, files, subjects }: Ctx) {
           <ChartFrame
             title={t('ter.chartTitle')}
             summary={headline(q.data.headline)}
-            legend={<><span className="dot" /> {t('ter.legend')}</>}
+            legend={
+              <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+                <span><span className="dot" /> {t('ter.legend')}</span>
+                {q.data.subjects.map((sub) => <SubjectLabel key={sub} value={sub} subjects={subjects} variant="full" />)}
+              </div>
+            }
             table={(
               <div className="tablewrap">
                 <table className="t">

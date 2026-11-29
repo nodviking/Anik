@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t, type Key } from '../i18n';
 import { annotatableProps } from '../components/MarginAnnotator';
 import { citesToCitations } from '../lib/annotations';
+import { groupPhoneDigits, resolveSubject, type SubjectLike } from '../lib/subjects';
 import type { Cite } from '../lib/v5';
 
 function useWidth(fallback = 820) {
@@ -53,9 +54,13 @@ export function ChartFrame({
   );
 }
 
-function shortRole(num: string, labels?: Record<string, string>): string {
-  const raw = labels?.[num] || '';
-  return raw.split(/[,(]/)[0].trim();
+function labelSubjects(labels?: Record<string, string>): SubjectLike[] {
+  if (!labels) return [];
+  return Object.entries(labels).map(([value, label]) => ({ value, label, kind: 'number' }));
+}
+
+function resolveChartSub(num: string, labels?: Record<string, string>) {
+  return resolveSubject(num, labelSubjects(labels));
 }
 
 function clipText(s: string, max: number): string {
@@ -198,12 +203,12 @@ export function RelayFlowChart({
         ].map((col) =>
           col.items.map((id, idx) => {
             const y = yPos(idx, col.items.length);
-            const role = shortRole(id, labels);
-            const isSub = col.kind === 'b' || shown.some((c) => (col.kind === 'a' ? c.origin === id && c.origin_is_subject : c.target === id && c.target_is_subject));
+            const res = resolveChartSub(id, labels);
+            const isSub = res.isSubject || col.kind === 'b' || shown.some((c) => (col.kind === 'a' ? c.origin === id && c.origin_is_subject : c.target === id && c.target_is_subject));
             const hasShift = col.kind === 'b' && shown.some((c) => c.bridge === id && c.tower_shift);
             const active = shown.some((c) => c.id === selectedId && ((col.kind === 'a' && c.origin === id) || (col.kind === 'b' && c.bridge === id) || (col.kind === 'c' && c.target === id)));
-            const primary = role ? clipText(role, 20) : clipText(id, 18);
-            const secondary = role ? id : t('rl.external');
+            const primary = res.isSubject ? res.shortText : clipText(groupPhoneDigits(id), 18);
+            const secondary = res.isSubject && res.role ? clipText(res.role, 24) : t('rl.external');
             const isDark = col.kind === 'b';
             return (
               <g key={`${col.kind}-${id}`}>
@@ -359,10 +364,11 @@ export function SilenceSwimlanes({
           const y = topPad + i * laneH;
           const cy = y + laneH / 2;
           const isIn = focusWin ? focusWin.subjects.includes(tr.subject) : false;
-          const role = shortRole(tr.subject, labels);
+          const res = resolveChartSub(tr.subject, labels);
           const laneTicks = ctx ? (ctx.lanes[tr.subject] || []) : tr.ticks;
           return (
             <g key={tr.subject} style={{ opacity: focusWin && !isIn ? 0.52 : 1 }}>
+              <title>{res.fullText}</title>
               <rect
                 x={leftPad}
                 y={y + 4}
@@ -373,12 +379,12 @@ export function SilenceSwimlanes({
                 stroke={isIn ? 'var(--border)' : 'var(--border)'}
               />
               <line x1={leftPad} y1={cy - 1} x2={leftPad + plotW} y2={cy - 1} className="vz-grid" />
-              <text x={8} y={cy - 3} className="vz-lane" style={{ fontSize: 12 }}>
-                {clipText(role || tr.subject, 20)}
+              <text x={8} y={cy - 3} className="vz-lane mono" style={{ fontSize: 11.5 }}>
+                {res.shortText}
               </text>
-              {role && (
-                <text x={8} y={cy + 11} className="mono" style={{ fontSize: 11, fill: 'var(--ink-3)' }}>
-                  {tr.subject}
+              {res.role && (
+                <text x={8} y={cy + 11} style={{ fontSize: 10.5, fill: 'var(--ink-3)' }}>
+                  {clipText(res.role, 24)}
                 </text>
               )}
               {laneTicks.map((f, idx) => {
@@ -528,13 +534,13 @@ export function UpSetMatrix({
       <svg className="vz-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={t('ovl.chartLabel')}>
         {subjects.map((sub, rIdx) => {
           const cy = gridTop + rIdx * rowH + rowH / 2;
-          const role = shortRole(sub, labels);
+          const res = resolveChartSub(sub, labels);
           return (
             <g key={sub}>
+              <title>{res.fullText}</title>
               <rect x={leftPad} y={gridTop + rIdx * rowH} width={plotW} height={rowH} fill={rIdx % 2 === 0 ? 'var(--surface-2)' : 'transparent'} rx={6} />
-              <text x={8} y={cy + 4} className="vz-lane" style={{ fontSize: 12 }}>
-                {role ? `${clipText(role, 11)} · ` : ''}
-                <tspan className="mono" style={{ fontWeight: 500 }}>{sub}</tspan>
+              <text x={8} y={cy + 4} className="vz-lane mono" style={{ fontSize: 11.5 }}>
+                {res.shortText}
               </text>
             </g>
           );
@@ -673,14 +679,15 @@ export function TerritoryMatrix({
       <svg className="vz-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={t('ter.chartLabel')}>
         {subjects.map((sub, cIdx) => {
           const cx = leftPad + (cIdx + 0.5) * colW;
-          const role = shortRole(sub, labels);
+          const res = resolveChartSub(sub, labels);
           return (
             <g key={sub}>
+              <title>{res.fullText}</title>
               <text x={cx} y={18} textAnchor="middle" className="vz-lane" style={{ fontSize: 12 }}>
-                {clipText(role || `Sub ${cIdx + 1}`, 12)}
+                {res.isSubject ? res.code : `Sub ${cIdx + 1}`}
               </text>
               <text x={cx} y={33} textAnchor="middle" className="mono" style={{ fontSize: 10, fill: 'var(--ink-3)' }}>
-                {`...${sub.slice(-4)}`}
+                {res.grouped}
               </text>
             </g>
           );

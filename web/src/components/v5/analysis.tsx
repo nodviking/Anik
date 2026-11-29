@@ -124,6 +124,8 @@ export function V5AnalysisHome({ caseId, files, subjects }: Ctx) {
             <Link
               to={urlFor('common')}
               className="an-card"
+              data-anik-ref={p.lead_hub?.number ? `num:${p.lead_hub.number.replace(/\D/g, '')}` : 'tool:common'}
+              data-anik-label={p.lead_hub ? `${p.lead_hub.number} (${p.lead_hub.events})` : t('an.leadHub')}
               {...annotatableProps({
                 kind: 'chart-mark',
                 selectorKey: `hub-lead:hub:${p.lead_hub?.number || 'summary'}`,
@@ -160,6 +162,8 @@ export function V5AnalysisHome({ caseId, files, subjects }: Ctx) {
             <Link
               to={urlFor('devices')}
               className="an-card"
+              data-anik-ref={p.lead_sim?.imei ? `imei:${p.lead_sim.imei}` : 'tool:devices'}
+              data-anik-label={p.lead_sim ? `${p.lead_sim.first_val} -> ${p.lead_sim.second_val}` : t('an.leadSim')}
               {...annotatableProps({
                 kind: 'chart-mark',
                 selectorKey: `hub-lead:sim:${p.lead_sim?.imei || 'summary'}`,
@@ -202,6 +206,8 @@ export function V5AnalysisHome({ caseId, files, subjects }: Ctx) {
             <Link
               to={p.lead_relay ? urlFor('relay') : urlFor('colocation')}
               className="an-card"
+              data-anik-ref={p.lead_relay ? `num:${p.lead_relay.bridge.replace(/\D/g, '')}` : 'tool:colocation'}
+              data-anik-label={p.lead_relay ? `${p.lead_relay.origin} -> ${p.lead_relay.bridge} -> ${p.lead_relay.target}` : t('an.leadColoc')}
               {...annotatableProps({
                 kind: 'chart-mark',
                 selectorKey: `hub-lead:relay:${p.lead_relay?.bridge || 'coloc'}`,
@@ -312,12 +318,12 @@ export function V5AnalysisHome({ caseId, files, subjects }: Ctx) {
           {/* Row 3: More tools */}
           <h2 className="an-section-h">{t('an.moreTools')}</h2>
           <div className="an-more">
-            <Link to={urlFor('territory')} className="an-card">
+            <Link to={urlFor('territory')} className="an-card" data-anik-ref="tool:territory" data-anik-label={t('aq.territory')}>
               <div className="an-card-k"><span><span className="dot" />{t('aq.territory')}<span className="an-badge-new">{t('an.newTag')}</span></span></div>
               <p className="small" style={{ margin: 0, color: 'var(--ink-2)' }}>{headline(cards.territory?.headline) || t('sub.territory')}</p>
             </Link>
 
-            <Link to={urlFor('contacts')} className="an-card">
+            <Link to={urlFor('contacts')} className="an-card" data-anik-ref="tool:contacts" data-anik-label={t('aq.contacts')}>
               <div className="an-card-k"><span><span className="dot" />{t('aq.contacts')}</span></div>
               {(p.top_contacts || []).length > 0 ? (
                 <div style={{ display: 'grid', gap: 6 }}>
@@ -346,13 +352,13 @@ export function V5AnalysisHome({ caseId, files, subjects }: Ctx) {
               ) : <p className="small muted" style={{ margin: 0 }}>{t('an.common.needTwo')}</p>}
             </Link>
 
-            <Link to={urlFor('overlap')} className="an-card">
+            <Link to={urlFor('overlap')} className="an-card" data-anik-ref="tool:overlap" data-anik-label={t('aq.overlap')}>
               <div className="an-card-k"><span><span className="dot" />{t('aq.overlap')}<span className="an-badge-new">{t('an.newTag')}</span></span></div>
               <div className="an-card-fig"><strong>{fmtNum(p.shared_count || 0)}</strong><span>{t('ovl.sharedCount').toLowerCase()}</span></div>
               <p className="small muted" style={{ margin: 0 }}>{headline(cards.overlap?.headline) || t('an.empty.overlap')}</p>
             </Link>
 
-            <Link to={urlFor('night')} className="an-card">
+            <Link to={urlFor('night')} className="an-card" data-anik-ref="tool:night" data-anik-label={t('aq.night')}>
               <div className="an-card-k"><span><span className="dot" />{t('aq.night')}</span></div>
               {(p.night_hours || []).length > 0 && (
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 38 }} aria-hidden="true">
@@ -366,38 +372,38 @@ export function V5AnalysisHome({ caseId, files, subjects }: Ctx) {
               <p className="small muted" style={{ margin: 0 }}>{headline(cards.night?.headline) || t('an.empty.night')}</p>
             </Link>
 
-            <Link to={urlFor('colocation')} className="an-card">
+            <Link to={urlFor('colocation')} className="an-card" data-anik-ref="tool:colocation" data-anik-label={t('aq.colocation')}>
               <div className="an-card-k"><span><span className="dot" />{t('aq.colocation')}</span></div>
               <div className="an-card-fig"><strong>{fmtNum(cards.colocation?.rows || 0)}</strong><span>{t('an.unit.meetings')}</span></div>
               {p.coloc_latest && <p className="small muted" style={{ margin: 0 }}>Latest: {tagOf(p.coloc_latest.a)} & {tagOf(p.coloc_latest.b)} ({p.coloc_latest.cell})</p>}
             </Link>
 
-            <Link to={urlFor('common')} className="an-card">
+            <Link to={urlFor('common')} className="an-card" data-anik-ref="tool:common" data-anik-label={t('an.contactNetwork')}>
               <div className="an-card-k"><span><span className="dot" />{t('an.contactNetwork')}</span></div>
               <div className="an-card-fig"><strong>{fmtNum(p.shared_count || 0)}</strong><span>{t('an.unit.shared')}</span></div>
               <p className="small muted" style={{ margin: 0 }}>{headline(cards.common?.headline)}</p>
             </Link>
 
-            <Link to={urlFor('silence')} className="an-card">
+            <Link to={urlFor('silence')} className="an-card" data-anik-ref="tool:silence" data-anik-label={t('aq.silence')}>
               <div className="an-card-k"><span><span className="dot" />{t('aq.silence')}<span className="an-badge-new">{t('an.newTag')}</span></span></div>
               <div className="an-card-fig"><strong>{fmtNum(cards.silence?.rows || 0)}</strong><span>{t('an.unit.windows')}</span></div>
               <p className="small muted" style={{ margin: 0 }}>{headline(cards.silence?.headline) || t('an.empty.silence')}</p>
             </Link>
 
-            <Link to={`/cases/${caseId}/records?tab=days`} className="an-card">
+            <Link to={`/cases/${caseId}/records?tab=days`} className="an-card" data-anik-ref={`text:${fmtNum((p.daily || []).length)} days activity timeline`} data-anik-label={t('an.activityTimeline')}>
               <div className="an-card-k"><span><span className="dot" />{t('an.activityTimeline')}</span></div>
               <SparkLine values={p.daily || []} />
               <p className="small muted" style={{ margin: 0 }}>{fmtNum((p.daily || []).length)} days with records</p>
             </Link>
 
-            <Link to={urlFor('patterns')} className="an-card">
+            <Link to={urlFor('patterns')} className="an-card" data-anik-ref="tool:patterns" data-anik-label={t('aq.patterns')}>
               <div className="an-card-k"><span><span className="dot" />{t('aq.patterns')}</span></div>
               <div className="an-card-fig"><strong>{fmtNum(cards.patterns?.rows || 0)}</strong><span>{t('an.unit.patterns')}</span></div>
               <p className="small muted" style={{ margin: 0 }}>{headline(cards.patterns?.headline) || t('an.empty.patterns')}</p>
             </Link>
 
             {p.has_ipdr && (
-              <Link to={urlFor('ipdr')} className="an-card">
+              <Link to={urlFor('ipdr')} className="an-card" data-anik-ref="tool:cgnat" data-anik-label={t('aq.ipdr')}>
                 <div className="an-card-k"><span><span className="dot" />{t('aq.ipdr')}</span></div>
                 <div className="an-card-fig"><strong>{fmtNum(cards.cgnat?.rows || 0)}</strong><span>{t('an.unit.sessions')}</span></div>
                 <p className="small muted" style={{ margin: 0 }}>{headline(cards.cgnat?.headline)}</p>
@@ -629,16 +635,16 @@ export function V5Question({ caseId, files, subjects, tool }: Ctx & { tool: stri
       {ex && <ExplainPanel caseId={caseId} view={eff} onClose={() => setEx(false)} />}
       {eff === 'contacts' ? <Contacts caseId={caseId} files={files} />
         : eff === 'common' ? <Common caseId={caseId} files={files} subjects={subjects} />
-        : eff === 'devices' ? <Devices caseId={caseId} files={files} />
-        : eff === 'night' ? <Night caseId={caseId} files={files} />
-        : eff === 'ipdr' ? <Ipdr caseId={caseId} files={files} />
-        : eff === 'colocation' ? <Colocation caseId={caseId} files={files} />
-        : eff === 'patterns' ? <Patterns caseId={caseId} files={files} />
-        : eff === 'relay' ? <RelayView caseId={caseId} files={files} subjects={subjects} />
-        : eff === 'silence' ? <SilenceView caseId={caseId} files={files} subjects={subjects} />
-        : eff === 'overlap' ? <OverlapView caseId={caseId} files={files} subjects={subjects} />
-        : eff === 'territory' ? <TerritoryView caseId={caseId} files={files} subjects={subjects} />
-        : <Empty text={t('an.noTool')} />}
+          : eff === 'devices' ? <Devices caseId={caseId} files={files} />
+            : eff === 'night' ? <Night caseId={caseId} files={files} />
+              : eff === 'ipdr' ? <Ipdr caseId={caseId} files={files} />
+                : eff === 'colocation' ? <Colocation caseId={caseId} files={files} />
+                  : eff === 'patterns' ? <Patterns caseId={caseId} files={files} />
+                    : eff === 'relay' ? <RelayView caseId={caseId} files={files} subjects={subjects} />
+                      : eff === 'silence' ? <SilenceView caseId={caseId} files={files} subjects={subjects} />
+                        : eff === 'overlap' ? <OverlapView caseId={caseId} files={files} subjects={subjects} />
+                          : eff === 'territory' ? <TerritoryView caseId={caseId} files={files} subjects={subjects} />
+                            : <Empty text={t('an.noTool')} />}
     </AnalyseFrame>
   );
 }
@@ -681,6 +687,8 @@ function Colocation({ caseId, files }: { caseId: string; files: V5File[] }) {
           <tbody>{d.moments.map((m, i) => (
             <tr
               key={i}
+              data-anik-ref={`tower:${m.cell}`}
+              data-anik-label={`${m.a} & ${m.b} @ ${m.cell}`}
               {...annotatableProps({
                 kind: 'row',
                 selectorKey: `coloc:${m.a}:${m.b}:${m.cell}:${m.at_a}`,
@@ -770,12 +778,10 @@ function Contacts({ caseId, files }: { caseId: string; files: V5File[] }) {
         {(['list', 'graph', 'ratio', 'patterns'] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t(`ct.${k}` as Key)}</button>)}
       </div>
       {tab === 'list' && <Result q={q} empty="an.empty.contacts">{(d) => (
-        <div className="tablewrap"><table><thead><tr><th>{t('ct.number')}</th><th className="num">{t('ct.events')}</th><th className="num">{t('ct.calls')}</th><th className="num">{t('ct.sms')}</th><th className="num">{t('ct.time')}</th><th className="num">{t('ct.inout')}</th><th className="num">{t('ct.night')}</th><th>{t('ct.span')}</th></tr></thead>
-          <tbody>{d.contacts.map((c, _i, all) => (
+        <div className="tablewrap"><table><thead><tr><th>{t('ct.number')}</th><th className="num">{t('ct.events')}</th><th className="num">{t('ct.calls')}</th><th className="num">{t('ct.sms')}</th><th className="num">{t('ct.time')}</th><th className="num">{t('ct.inout')}</th><th className="num">{t('ct.night')}</th><th>{t('ct.first')}</th><th>{t('ct.last')}</th></tr></thead>
+          <tbody>{d.contacts.map((c) => (
             <tr
               key={c.number}
-              data-anik-ref={`num:${c.number}`}
-              data-anik-label={c.number}
               {...annotatableProps({
                 kind: 'row',
                 selectorKey: `contact:${s.subject || 'all'}:${c.number}`,
@@ -783,8 +789,8 @@ function Contacts({ caseId, files }: { caseId: string; files: V5File[] }) {
                 citations: citesToCitations([c.cite_first, c.cite_last]),
               })}
             >
-              <td className="mono">{c.number}</td><td className="num bar-cell"><span className="cell-bar" style={{ width: `${Math.round((c.events / Math.max(1, ...all.map((x) => x.events))) * 100)}%` }} aria-hidden="true" /><span className="cell-v">{c.events}</span></td><td className="num">{c.calls}</td><td className="num">{c.sms}</td><td className="num">{fmtDur(c.seconds)}</td><td className="num">{c.in}:{c.out}</td><td className="num">{c.night}</td>
-              <td className="span-cell" title={`${fmtTs(c.first)} → ${fmtTs(c.last)}`}><span className="nowrap">{fmtTs(c.first).slice(0, 5)} → {fmtTs(c.last).slice(0, 10)}</span><span className="cite-hover"><CiteLink c={c.cite_first} names={nm} caseId={caseId} /> <CiteLink c={c.cite_last} names={nm} caseId={caseId} /></span></td>
+              <td className="mono">{c.number}</td><td className="num">{c.events}</td><td className="num">{c.calls}</td><td className="num">{c.sms}</td><td className="num">{fmtDur(c.seconds)}</td><td className="num">{c.in}:{c.out}</td><td className="num">{c.night}</td>
+              <td><span className="small">{fmtTs(c.first)}</span><br /><CiteLink c={c.cite_first} names={nm} caseId={caseId} /></td><td><span className="small">{fmtTs(c.last)}</span><br /><CiteLink c={c.cite_last} names={nm} caseId={caseId} /></td>
             </tr>
           ))}</tbody></table></div>
       )}</Result>}
@@ -807,6 +813,8 @@ function Contacts({ caseId, files }: { caseId: string; files: V5File[] }) {
           <tbody>{d.numbers.map((n) => (
             <tr
               key={n.number}
+              data-anik-ref={`num:${n.number.replace(/\D/g, '')}`}
+              data-anik-label={`${n.number} (${n.total})`}
               {...annotatableProps({
                 kind: 'row',
                 selectorKey: `contact-ratio:${s.subject || 'all'}:${n.number}`,
@@ -859,6 +867,8 @@ function Common({ caseId, files, subjects }: Ctx) {
           <tbody>{d.numbers.map((n) => (
             <tr
               key={n.number}
+              data-anik-ref={`num:${n.number.replace(/\D/g, '')}`}
+              data-anik-label={`${n.number} (${n.events})`}
               {...annotatableProps({
                 kind: 'row',
                 selectorKey: `common:${n.number}`,
@@ -1108,6 +1118,8 @@ export function V5Map({ caseId, files, subjects }: { caseId: string; files: V5Fi
                                 const active = cur === n;
                                 return (
                                   <button key={`${x.cell}-${x.first}-${i}`} type="button" onClick={() => { setPlaying(false); setCur(n); }}
+                                    data-anik-ref={`tower:${x.cell}`}
+                                    data-anik-label={`#${n} ${x.place || x.cell}`}
                                     {...annotatableProps({
                                       kind: 'tower',
                                       selectorKey: `stop:${subject}:${x.cell}:${n}`,
@@ -1132,6 +1144,8 @@ export function V5Map({ caseId, files, subjects }: { caseId: string; files: V5Fi
                             <div
                               key={tw.cell}
                               style={{ padding: '8px 4px', borderBottom: '1px solid var(--border)' }}
+                              data-anik-ref={`tower:${tw.cell}`}
+                              data-anik-label={`${tw.place || tw.cell} (${tw.cell})`}
                               {...annotatableProps({
                                 kind: 'tower',
                                 selectorKey: `tower:${tw.cell}`,
@@ -1248,6 +1262,8 @@ function Devices({ caseId, files }: { caseId: string; files: V5File[] }) {
       {rows.map((r) => (
         <li
           key={r[key]}
+          data-anik-ref={key === 'imei' ? `imei:${r.imei}` : `num:${r.number.replace(/\D/g, '')}`}
+          data-anik-label={r[key]}
           {...annotatableProps({
             kind: 'row',
             selectorKey: `dev:${key}:${r.number}:${r.imei}:${r.first}`,
@@ -1293,6 +1309,8 @@ function Night({ caseId, files }: { caseId: string; files: V5File[] }) {
                   key={h.hour}
                   title={`${String(h.hour).padStart(2, '0')}:00 · ${h.events}`}
                   style={{ flex: 1, height: `${(100 * h.events) / max}%`, background: night(h.hour) ? 'var(--accent)' : 'var(--border-strong)' }}
+                  data-anik-ref={`hour:${h.hour}`}
+                  data-anik-label={`${String(h.hour).padStart(2, '0')}:00 (${h.events})`}
                   {...annotatableProps({
                     kind: 'chart-mark',
                     selectorKey: `night-hour:${s.subject || 'all'}:${h.hour}`,
@@ -1306,6 +1324,8 @@ function Night({ caseId, files }: { caseId: string; files: V5File[] }) {
               <tbody>{d.pairs.map((p, i) => (
                 <tr
                   key={i}
+                  data-anik-ref={`num:${p.number.replace(/\D/g, '')}`}
+                  data-anik-label={`${p.subject} -> ${p.number} (${p.events})`}
                   {...annotatableProps({
                     kind: 'row',
                     selectorKey: `night-pair:${p.subject}:${p.number}`,
@@ -1350,6 +1370,8 @@ function Ipdr({ caseId, files }: { caseId: string; files: V5File[] }) {
             <tbody>{d.sessions.map((x, i) => (
               <tr
                 key={i}
+                data-anik-ref={x.dest_ip ? `ip:${x.dest_ip}` : `ip:${x.private_ip}`}
+                data-anik-label={`${x.subscriber} -> ${x.dest_ip || x.private_ip}`}
                 {...annotatableProps({
                   kind: 'row',
                   selectorKey: `ipdr-sess:${x.subscriber}:${x.start}:${x.dest_ip}:${x.dest_port}`,
@@ -1368,6 +1390,8 @@ function Ipdr({ caseId, files }: { caseId: string; files: V5File[] }) {
           <tbody>{d.shared.map((x) => (
             <tr
               key={x.ip}
+              data-anik-ref={`ip:${x.ip}`}
+              data-anik-label={`${x.ip} (${x.subscribers} subscribers)`}
               {...annotatableProps({
                 kind: 'row',
                 selectorKey: `ipdr-cgnat:${x.ip}`,

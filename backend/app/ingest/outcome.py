@@ -143,8 +143,8 @@ def report_xlsx(case_id: str, title: str, lang: str = "en") -> bytes:
         ws.append([h["conclusion"], dr["conclusion"]])
     ws.append([])
     ws.append([h["subjects"]])
-    for x in d["subjects"]:
-        ws.append([x["value"], x["kind"], x["label"]])
+    for idx, x in enumerate(d["subjects"]):
+        ws.append([_subject_line(x, idx), x["value"], x["kind"], x["label"]])
     wf = wb.create_sheet(h["sheets"][1])
     wf.append(h["files"])
     for f in d["files"]:
@@ -197,6 +197,33 @@ H: dict[str, dict[str, str]] = {
 PDF_ROWS = 50
 
 
+def _group55(val: str) -> str:
+    s = "".join(ch for ch in (val or "") if ch.isdigit())
+    if len(s) == 12 and s.startswith("91") and s[2] in "6789":
+        s = s[2:]
+    if len(s) == 11 and s.startswith("0") and s[1] in "6789":
+        s = s[1:]
+    return f"{s[:5]} {s[5:]}" if len(s) == 10 else (val or "")
+
+
+def _subject_line(x: dict[str, Any], index: int = 0) -> str:
+    import re as _re
+    lbl = str(x.get("label") or "").strip()
+    val = str(x.get("value") or "").strip()
+    m = _re.match(r"^(?:Suspect|Subject)\s+([A-Za-z0-9]+)", lbl, _re.I)
+    if m:
+        code = f"S{m[1]}" if m[1].isdigit() else m[1][:4].upper()
+    elif _re.match(r"^(?:Complainant|Victim)\b", lbl, _re.I):
+        code = "V"
+    elif x.get("kind") == "imei":
+        code = f"IMEI {val[-4:]}"
+    else:
+        code = f"S{index + 1}"
+    role = lbl or ("Complainant" if code == "V" else "")
+    grouped = _group55(val)
+    return f"{code} · {grouped} · {role}" if role else f"{code} · {grouped}"
+
+
 def _when(v: str) -> str:
     from .custody import _when as w
     return w(v)
@@ -241,8 +268,8 @@ def report_pdf(case_id: str, title: str, by: str, lang: str = "en") -> bytes:
     para(h["summary"], 13, True)
     para(h["summary_line"].format(rows=f"{sm['rows']:,}", files=len(sm["per_file"]), first=_when(str(sm["first"] or "")), last=_when(str(sm["last"] or ""))))
     para(h["subjects"], 13, True)
-    for x in d["subjects"]:
-        para(f"{x['value']}  {x['label'] or ''}", gap=0.5)
+    for idx, x in enumerate(d["subjects"]):
+        para(_subject_line(x, idx), gap=0.5)
     para(h["files"], 13, True)
     pdf.set_font("Noto", "", 7)
     with pdf.table(col_widths=(60, 34, 14, 40, 32), text_align="LEFT", line_height=3.5) as t:

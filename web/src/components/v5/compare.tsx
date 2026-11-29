@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Empty, ErrorState, PageHead, Skeleton } from '../ui';
 import { v5, type V5File } from '../../lib/v5';
 import { fmtTs } from './v5ui';
+import { SubjectLabel, resolveSubject, subjectOptionText } from '../SubjectLabel';
 import { AnalyseFrame, MarginHeaderActions } from '../AnalyseFrame';
 import { annotatableProps } from '../MarginAnnotator';
 import { t, useLang, type Key } from '../../i18n';
@@ -25,7 +26,7 @@ export function V5Compare({ caseId, files, subjects }: { caseId: string; files: 
   const run = () => setAsked(sides.map((s) => (mode === 'files' ? { files: s.files } : mode === 'subjects' ? { subject: s.subject } : { from: s.from, to: s.to })));
   const label = (i: number) => {
     const s = sides[i];
-    return mode === 'files' ? s.files.map((id) => imported.find((f) => f.id === id)?.name).join(', ') : mode === 'subjects' ? s.subject : t('range', { a: s.from, b: s.to });
+    return mode === 'files' ? s.files.map((id) => imported.find((f) => f.id === id)?.name).join(', ') : mode === 'subjects' ? (s.subject ? resolveSubject(s.subject, subjects).fullText : '') : t('range', { a: s.from, b: s.to });
   };
   return (
     <AnalyseFrame>
@@ -49,7 +50,7 @@ export function V5Compare({ caseId, files, subjects }: { caseId: string; files: 
                 {imported.map((f) => <label key={f.id} className="check small"><input type="checkbox" checked={s.files.includes(f.id)} onChange={() => upd(i, { files: s.files.includes(f.id) ? s.files.filter((x) => x !== f.id) : [...s.files, f.id] })} /> <span className="trunc" data-data>{f.name}</span></label>)}
               </div>
             )}
-            {mode === 'subjects' && <select className="input" aria-label={t('scope.subject')} value={s.subject} onChange={(e) => upd(i, { subject: e.target.value })}><option value="">{t('scope.anySubject')}</option>{subjects.map((x) => <option key={x.value} value={x.value}>{x.value}{x.label ? ` (${x.label})` : ''}</option>)}</select>}
+            {mode === 'subjects' && <select className="input" aria-label={t('scope.subject')} value={s.subject} onChange={(e) => upd(i, { subject: e.target.value })}><option value="">{t('scope.anySubject')}</option>{subjects.map((x) => <option key={x.value} value={x.value}>{subjectOptionText(x, subjects)}</option>)}</select>}
             {mode === 'dates' && <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><label className="small">{t('flt.from')}<input type="date" className="input" value={s.from} onChange={(e) => upd(i, { from: e.target.value })} /></label><label className="small">{t('flt.to')}<input type="date" className="input" value={s.to} onChange={(e) => upd(i, { to: e.target.value })} /></label></div>}
           </fieldset>
         ))}
@@ -62,7 +63,7 @@ export function V5Compare({ caseId, files, subjects }: { caseId: string; files: 
         <section style={{ marginTop: 16 }}>
           <h2>{t('cp.differences')}</h2>
           {q.data.differences.length ? <ul>{q.data.differences.map((x) => <li key={x.metric}>{t(`cp.m.${x.metric}` as Key)}: {x.values.map((v, i) => `${label(i) || t('cp.side', { n: i + 1 })} ${v}`).join(' · ')}</li>)}</ul> : <p className="muted">{t('cp.noDiff')}</p>}
-          {q.data.only_in.map((nums, i) => nums.length > 0 && <p key={i} className="small">{t('cp.onlyIn', { side: label(i) || t('cp.side', { n: i + 1 }) })}: <span className="mono">{nums.join(', ')}</span></p>)}
+          {q.data.only_in.map((nums, i) => nums.length > 0 && <p key={i} className="small">{t('cp.onlyIn', { side: label(i) || t('cp.side', { n: i + 1 }) })}: <span className="row" style={{ gap: 6, flexWrap: 'wrap', display: 'inline-flex' }}>{nums.slice(0, 30).map((n) => <SubjectLabel key={n} value={n} subjects={subjects} variant="chip" />)}</span></p>)}
           <div className="tablewrap"><table>
             <thead><tr><th>{t('cp.metric')}</th>{q.data.sides.map((_, i) => <th key={i}>{label(i) || t('cp.side', { n: i + 1 })}</th>)}</tr></thead>
             <tbody>
@@ -70,11 +71,11 @@ export function V5Compare({ caseId, files, subjects }: { caseId: string; files: 
               <tr {...annotatableProps({ kind: 'row', selectorKey: `compare:${mode}:range`, label: t('cp.range') })}><th>{t('cp.range')}</th>{q.data.sides.map((s, i) => <td key={i} className="small">{t('range', { a: fmtTs(s.first), b: fmtTs(s.last) })}</td>)}</tr>
               <tr {...annotatableProps({ kind: 'row', selectorKey: `compare:${mode}:inout`, label: t('cp.inout') })}><th>{t('cp.inout')}</th>{q.data.sides.map((s, i) => <td key={i} className="num">{s.in_out}</td>)}</tr>
               <tr {...annotatableProps({ kind: 'row', selectorKey: `compare:${mode}:night`, label: t('cp.m.night') })}><th>{t('cp.m.night')}</th>{q.data.sides.map((s, i) => <td key={i} className="num">{s.night}</td>)}</tr>
-              <tr {...annotatableProps({ kind: 'row', selectorKey: `compare:${mode}:top`, label: t('cp.top') })}><th>{t('cp.top')}</th>{q.data.sides.map((s, i) => <td key={i} className="mono small">{s.top.slice(0, 5).map((x) => `${x.number} (${x.events})`).join(', ')}</td>)}</tr>
+              <tr {...annotatableProps({ kind: 'row', selectorKey: `compare:${mode}:top`, label: t('cp.top') })}><th>{t('cp.top')}</th>{q.data.sides.map((s, i) => <td key={i} className="small"><span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{s.top.slice(0, 5).map((x) => <span key={x.number} className="nowrap"><SubjectLabel value={x.number} subjects={subjects} variant="chip" /> ({x.events})</span>)}</span></td>)}</tr>
             </tbody>
           </table></div>
           <h2>{t('cp.shared')}</h2>
-          <p>{t('cp.commonNumbers', { n: q.data.common_numbers.length })}: <span className="mono small">{q.data.common_numbers.slice(0, 40).join(', ')}</span></p>
+          <p>{t('cp.commonNumbers', { n: q.data.common_numbers.length })}: <span className="row" style={{ gap: 8, flexWrap: 'wrap', display: 'inline-flex' }}>{q.data.common_numbers.slice(0, 40).map((n) => <SubjectLabel key={n} value={n} subjects={subjects} variant="chip" />)}</span></p>
           <p>{t('cp.commonTowers', { n: q.data.common_towers.length })}: <span className="mono small">{q.data.common_towers.slice(0, 40).join(', ')}</span></p>
           <p>{t('cp.commonImeis', { n: q.data.common_imeis.length })}: <span className="mono small">{q.data.common_imeis.slice(0, 40).join(', ')}</span></p>
         </section>

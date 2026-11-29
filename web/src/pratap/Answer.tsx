@@ -4,9 +4,12 @@
 // questions. Record values are shown as text (data-data), never as HTML.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowUpRight, Check, Copy } from 'lucide-react';
 import { t, useLang } from '../i18n';
-import type { Cell, PAnswer, ProofRow, PTable } from './api';
+import { v5, type Subject } from '../lib/v5';
+import { SubjectLabel, SubjectRichText, resolveSubject } from '../components/SubjectLabel';
+import type { Cell, PAnswer, PSection, ProofRow, PTable } from './api';
 
 const recordsLink = (caseId: string, p: ProofRow) => `/cases/${caseId}/records?files=${encodeURIComponent(p.file_id)}${p.line ? `&line=${p.line}` : ''}`;
 
@@ -19,25 +22,28 @@ function Cite({ caseId, p }: { caseId: string; p: ProofRow }) {
   );
 }
 
-function Bars({ points, kind }: { points: { label: string; value: number }[]; kind: string }) {
+function Bars({ points, kind, subjects }: { points: { label: string; value: number }[]; kind: string; subjects: Subject[] }) {
   const max = Math.max(...points.map((x) => x.value), 1);
   const unit = kind === 'hour' ? t('pr.axisHour') : kind === 'day' ? t('pr.axisDay') : '';
   return (
     <figure className="bars pr-bars" aria-label={t('ask.chart')}>
       {unit && <figcaption className="small muted">{unit} · {t('pr.axisRecords')}</figcaption>}
-      {points.slice(0, 31).map((x) => (
-        <div key={x.label} className="bar-row" data-anik-ref={kind === 'hour' ? `hour:${parseInt(x.label, 10)}` : kind === 'day' ? `day:${x.label}` : undefined}
-             data-anik-label={x.label}>
-          <span className="bar-label mono small" data-data>{x.label}</span>
-          <span className="bar-track"><span className="bar-fill" style={{ width: `${Math.max(2, (100 * x.value) / max)}%` }} /></span>
-          <span className="num small">{x.value}</span>
-        </div>
-      ))}
+      {points.slice(0, 31).map((x) => {
+        const res = resolveSubject(x.label, subjects);
+        return (
+          <div key={x.label} className="bar-row" data-anik-ref={kind === 'hour' ? `hour:${parseInt(x.label, 10)}` : kind === 'day' ? `day:${x.label}` : undefined}
+               data-anik-label={x.label}>
+            <span className="bar-label mono small" data-data title={res.fullText}>{res.isSubject ? res.shortText : x.label}</span>
+            <span className="bar-track"><span className="bar-fill" style={{ width: `${Math.max(2, (100 * x.value) / max)}%` }} /></span>
+            <span className="num small">{x.value}</span>
+          </div>
+        );
+      })}
     </figure>
   );
 }
 
-function Table({ table, caseId, max = 10 }: { table: PTable; caseId: string; max?: number }) {
+function Table({ table, caseId, subjects, max = 10 }: { table: PTable; caseId: string; subjects: Subject[]; max?: number }) {
   const [all, setAll] = useState(false);
   const rows = all ? table.rows : table.rows.slice(0, max);
   const barCol = table.bar;
@@ -53,6 +59,9 @@ function Table({ table, caseId, max = 10 }: { table: PTable; caseId: string; max
               return <td key={j} className="num">{cell.cite && caseId ? <Link className="plain" to={recordsLink(caseId, cell.cite)} title={t('pr.openRow')}>{cell.value}</Link> : cell.value}</td>;
             }
             if (j === barCol) return <td key={j} className="num bar-cell"><span className="cell-bar" style={{ width: `${Math.round((Number(v) / top) * 100)}%` }} aria-hidden="true" /><span className="cell-v">{v}</span></td>;
+            if (typeof v === 'string' && /(?:\+?91[\s-]?)?[6-9]\d{9}/.test(v)) {
+              return <td key={j} className="small"><SubjectRichText text={v} subjects={subjects} /></td>;
+            }
             return <td key={j} className={typeof v === 'number' ? 'num' : 'small'} data-data>{v ?? ''}</td>;
           })}</tr>
         ))}</tbody>
@@ -86,7 +95,7 @@ function Places({ a }: { a: PAnswer }) {
   );
 }
 
-function Links({ a }: { a: PAnswer }) {
+function Links({ a, subjects }: { a: PAnswer; subjects: Subject[] }) {
   const l = a.links;
   if (!l || !l.nodes.length) return null;
   const R = 70, W = 320, H = 180;
@@ -95,23 +104,72 @@ function Links({ a }: { a: PAnswer }) {
     <figure className="pr-links" aria-label={t('pr.linksLabel')}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('pr.linksLabel')}>
         {l.edges.map((e) => { const p = pos.get(e.a)!, q = pos.get(e.b)!; return <g key={e.a + e.b}><line x1={p.x} y1={p.y} x2={q.x} y2={q.y} className="pr-edge" strokeWidth={1 + Math.min(6, e.n / 2)} /><text x={(p.x + q.x) / 2} y={(p.y + q.y) / 2} className="pr-edge-n">{e.n}</text></g>; })}
-        {l.nodes.map((n) => { const p = pos.get(n.id)!; return <g key={n.id} data-anik-ref={`num:${n.id.replace(/\D/g, '')}`} data-anik-label={n.id}><circle cx={p.x} cy={p.y} r="7" className="pr-node" /><text x={p.x} y={p.y - 11} className="pr-node-t" textAnchor="middle">{n.id.slice(-4)}</text></g>; })}
+        {l.nodes.map((n) => {
+          const p = pos.get(n.id)!;
+          const res = resolveSubject(n.id, subjects);
+          return <g key={n.id} data-anik-ref={`num:${n.id.replace(/\D/g, '')}`} data-anik-label={res.fullText}><title>{res.fullText}</title><circle cx={p.x} cy={p.y} r="7" className="pr-node" /><text x={p.x} y={p.y - 11} className="pr-node-t" textAnchor="middle">{res.isSubject ? res.code : res.grouped}</text></g>;
+        })}
       </svg>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+        {l.nodes.map((n) => <SubjectLabel key={n.id} value={n.id} subjects={subjects} variant="chip" />)}
+      </div>
     </figure>
+  );
+}
+
+const TECH_LABEL_RE = /(tac|snr|rbi|luhn|sha|ipv[46]|prefix|interface|compressed|expanded|imei|cell|lac|id|coordinates|ports?|span)/i;
+
+function Dossier({ sections, subjects }: { sections: PSection[]; subjects: Subject[] }) {
+  return (
+    <div className="pr-dossier">
+      {sections.map((s) => (
+        <div key={s.title} className="card pr-dossier-card">
+          <div className="pr-dossier-head">
+            <h4 data-data><SubjectRichText text={s.title} subjects={subjects} /></h4>
+            {s.badge && <span className="pr-badge" data-data>{s.badge}</span>}
+          </div>
+          <dl className="pr-kv">
+            {s.rows.map(([k, v]) => {
+              const mono = TECH_LABEL_RE.test(k) || /^[0-9a-f.:/ -]{6,}$/i.test(v);
+              const hasPhone = /(?:\+?91[\s-]?)?[6-9]\d{9}/.test(v);
+              return (
+                <div key={k} className="pr-kv-row">
+                  <dt className="small muted">{k}</dt>
+                  <dd className={mono ? 'mono small' : 'small'} data-data>
+                    {hasPhone ? <SubjectRichText text={v} subjects={subjects} /> : v}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+      ))}
+    </div>
   );
 }
 
 export function Answer({ a, caseId, onAsk, onKeep, kept }: { a: PAnswer; caseId: string; onAsk: (q: string) => void; onKeep?: () => void; kept?: string }) {
   useLang();
+  const [copied, setCopied] = useState(false);
+  const filesQ = useQuery({ queryKey: [caseId, 'v5files'], queryFn: () => v5.files(caseId), enabled: !!caseId, staleTime: 60000 });
+  const subjects = filesQ.data?.subjects || [];
   const data = !['explain', 'nothing', 'clarify', 'refuse'].includes(a.layout);
   const by = a.how?.by === 'model' ? (a.how.provider === 'groq' ? t('pr.byGroq') : t('pr.byLocal')) : a.how?.by === 'glossary' ? t('pr.byGlossary')
+    : a.how?.by === 'decoder' ? t('pr.byDecoder') : a.how?.by === 'file_keeper' ? t('pr.byFileKeeper') : a.how?.by === 'marked' ? t('pr.byMarked')
     : a.how?.by === 'guard' ? t('ask.byGuard') : a.how?.model_error ? t('ask.byRulesFallback') : t('pr.byRules');
+  const mainAns = a.layout === 'yesno' ? a.answer.replace(/^(Yes|No|हाँ|नहीं)[.।]\s*/, '') : a.answer;
+  const copyAnswer = () => {
+    const parts = [a.answer, ...(a.sentences || []).slice(1)];
+    for (const s of a.sections || []) parts.push(`\n${s.title}`, ...s.rows.map(([k, v]) => `${k}: ${v}`));
+    void navigator.clipboard?.writeText(parts.join('\n')).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1400); });
+  };
   return (
     <div className={`pr-answer pr-${a.layout}`}>
       {a.layout === 'number' && a.big && <p className="pr-big" data-data>{a.big}</p>}
       {a.layout === 'yesno' && <p className={`pr-yes ${a.yesno ? 'y' : 'n'}`}>{a.yesno ? t('pr.yes') : t('pr.no')}</p>}
-      <p className="pr-line" data-data>{a.layout === 'yesno' ? a.answer.replace(/^(Yes|No|हाँ|नहीं)[.।]\s*/, '') : a.answer}</p>
-      {(a.sentences || []).slice(1).map((s) => <p key={s} className="pr-line" data-data>{s}</p>)}
+      <p className="pr-line" data-data><SubjectRichText text={mainAns} subjects={subjects} /></p>
+      {(a.sentences || []).slice(1).map((s) => <p key={s} className="pr-line" data-data><SubjectRichText text={s} subjects={subjects} /></p>)}
+      {a.sections && a.sections.length > 0 && <Dossier sections={a.sections} subjects={subjects} />}
       {(a.reading || []).map((r) => <p key={r} className="small pr-reading">{r}</p>)}
       {a.layout === 'clarify' && a.clarify && (
         <div className="row pr-choices" role="group" aria-label={a.clarify.question}>
@@ -128,20 +186,20 @@ export function Answer({ a, caseId, onAsk, onKeep, kept }: { a: PAnswer; caseId:
         </div>
       )}
       {a.source && <p className="small muted">{t('pr.source')} {a.source.label}</p>}
-      {a.layout === 'standout' && a.table && <Table table={a.table} caseId={caseId} max={12} />}
+      {a.layout === 'standout' && a.table && <Table table={a.table} caseId={caseId} subjects={subjects} max={12} />}
       {a.layout === 'standout' && a.closing && <p className="pr-closing">{a.closing}</p>}
       {a.layout === 'compare' && a.compare && (
         <div className="pr-compare">{a.compare.map((c) => (
-          <div key={c.title} className="card pr-compare-card"><h4 data-data>{c.title}</h4><dl>{c.rows.map(([k, v]) => <div key={k} className="row-between"><dt className="small muted">{k}</dt><dd className="num" data-data>{v}</dd></div>)}</dl></div>
+          <div key={c.title} className="card pr-compare-card"><h4 data-data><SubjectRichText text={c.title} subjects={subjects} /></h4><dl>{c.rows.map(([k, v]) => <div key={k} className="row-between"><dt className="small muted">{k}</dt><dd className="num" data-data>{v}</dd></div>)}</dl></div>
         ))}</div>
       )}
-      {a.chart && a.chart.points.length > 1 && <Bars points={a.chart.points} kind={a.chart.kind} />}
+      {a.chart && a.chart.points.length > 1 && <Bars points={a.chart.points} kind={a.chart.kind} subjects={subjects} />}
       {a.layout === 'place' && <Places a={a} />}
-      {a.layout === 'links' && <Links a={a} />}
-      {a.layout !== 'standout' && a.table && a.table.rows.length > 0 && <Table table={a.table} caseId={caseId} />}
+      {a.layout === 'links' && <Links a={a} subjects={subjects} />}
+      {a.layout !== 'standout' && a.table && a.table.rows.length > 0 && <Table table={a.table} caseId={caseId} subjects={subjects} />}
       {a.timeline && a.timeline.length > 0 && (
         <ol className="pr-timeline">{a.timeline.slice(0, 20).map((x, i) => (
-          <li key={i}><span className="mono small">{x.time}</span> <span data-data>{x.text}</span>{x.cell ? <span className="small muted"> · {x.cell}</span> : null} <Cite caseId={caseId} p={x.cite} /></li>
+          <li key={i}><span className="mono small">{x.time}</span> <span data-data><SubjectRichText text={x.text} subjects={subjects} /></span>{x.cell ? <span className="small muted"> · {x.cell}</span> : null} <Cite caseId={caseId} p={x.cite} /></li>
         ))}</ol>
       )}
       {(a.notes || []).map((n) => <p key={n} className="small pr-note">{n}</p>)}
@@ -150,7 +208,7 @@ export function Answer({ a, caseId, onAsk, onKeep, kept }: { a: PAnswer; caseId:
         <details className="details pr-proof" open={a.layout === 'yesno' || a.layout === 'number'}>
           <summary>{t('pr.howWeKnow')} <span className="small muted">({t('pr.rowsCount', { n: a.proof.count })})</span></summary>
           <ul className="pr-proof-rows">{a.proof.rows.slice(0, 8).map((p, i) => (
-            <li key={i}>{p.text ? <span data-data>{p.text} </span> : null}<Cite caseId={caseId} p={p} /></li>
+            <li key={i}>{p.text ? <span data-data><SubjectRichText text={p.text} subjects={subjects} /> </span> : null}<Cite caseId={caseId} p={p} /></li>
           ))}</ul>
           {a.coverage && <p className="small muted">{a.coverage}</p>}
         </details>
@@ -163,6 +221,10 @@ export function Answer({ a, caseId, onAsk, onKeep, kept }: { a: PAnswer; caseId:
         {(a.plan_words || []).length > 0 && <p className="small muted">{t('pr.plan')} {a.plan_words!.join('; ')}</p>}
       </details>
       <div className="row pr-actions">
+        <button type="button" className="btn small" onClick={copyAnswer}>
+          {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+          {copied ? t('sub.copied') : t('pr.copy')}
+        </button>
         {data && caseId && a.proof.records && Object.keys(a.proof.records).length > 0 && (
           <Link className="btn small" to={`/cases/${caseId}/records?${new URLSearchParams(a.proof.records)}`}><ArrowUpRight size={14} aria-hidden="true" />{t('ask.openRecords')}</Link>
         )}

@@ -8,6 +8,7 @@ import { Download, FilePlus } from 'lucide-react';
 import { Banner, Button, Empty, ErrorState, PageHead, Skeleton } from '../ui';
 import { v5Case, v5Outcome, type AskAnswer, type V5Finding } from '../../lib/v5';
 import { ScopeBar, UsedFiles } from './v5ui';
+import { SubjectLabel, SubjectRichText } from '../SubjectLabel';
 import type { V5File } from '../../lib/v5';
 import { getLang, t, useLang } from '../../i18n';
 
@@ -49,13 +50,13 @@ export function V5Ask({ caseId, files, subjects }: { caseId: string; files: V5Fi
           <p><strong data-data>{it.q}</strong></p>
           {it.err ? <Banner>{it.err}</Banner> : !it.a ? <Skeleton lines={2} /> : (
             <>
-              <p className="answer-line">{it.a.answer}</p>
-              {it.a.facts.length > 0 && <ol className="facts">{it.a.facts.map((f, k) => <li key={k}>{f.text} <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(f.cite.file_id)}${f.cite.line ? `&line=${f.cite.line}` : ''}`}><span data-data>{f.cite.file}</span>{f.cite.line ? `, ${t('rec.line')} ${f.cite.line}` : ''}</Link></li>)}</ol>}
+              <p className="answer-line"><SubjectRichText text={it.a.answer} subjects={subjects} /></p>
+              {it.a.facts.length > 0 && <ol className="facts">{it.a.facts.map((f, k) => <li key={k}><SubjectRichText text={f.text} subjects={subjects} /> <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(f.cite.file_id)}${f.cite.line ? `&line=${f.cite.line}` : ''}`}><span data-data>{f.cite.file}</span>{f.cite.line ? `, ${t('rec.line')} ${f.cite.line}` : ''}</Link></li>)}</ol>}
               {it.a.chart && <Bars items={it.a.chart} />}
               {it.a.table && it.a.table.rows.length > 0 && (
                 <details className="details"><summary>{t('ask.rows', { n: it.a.table.rows.length })}</summary>
                   <div className="tablewrap"><table><thead><tr>{it.a.table.cols.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
-                    <tbody>{it.a.table.rows.map((r, k) => <tr key={k}>{r.map((v, j) => <td key={j} className={typeof v === 'number' ? 'num' : 'small'} data-data>{v ?? ''}</td>)}</tr>)}</tbody></table></div>
+                    <tbody>{it.a.table.rows.map((r, k) => <tr key={k}>{r.map((v, j) => <td key={j} className={typeof v === 'number' ? 'num' : 'small'} data-data>{typeof v === 'string' && /^\d{10}$/.test(v.trim()) ? <SubjectLabel value={v} subjects={subjects} /> : (v ?? '')}</td>)}</tr>)}</tbody></table></div>
                 </details>
               )}
               <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
