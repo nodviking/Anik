@@ -26,7 +26,7 @@ MODEL = os.environ.get("ANIK_MODEL", "qwen3:8b")
 KEEP_ALIVE = os.environ.get("ANIK_KEEP_ALIVE", "30m")
 ROUTE_TIMEOUT_S = float(os.environ.get("ANIK_ROUTE_TIMEOUT_S", "45"))
 BANNED = ["culprit", "guilty", "criminal", "accused", "prime suspect", "mastermind", "kingpin", "proves", "दोषी", "अपराधी", "mujrim", "doshi"]
-CONTENT = re.compile(r"\b(said|told|talked about|discussed|threatened|the conversation|call content)\b", re.I)
+CONTENT = re.compile(r"\b(said|say|says|spoke|told|talked about|discussed|threatened|the conversation|call content)\b|kya kaha|क्या कहा|क्या बात हुई", re.I)
 REFUSALS = ("refuse", "cannot", "clarify")
 
 

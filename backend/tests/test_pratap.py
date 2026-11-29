@@ -306,3 +306,15 @@ def test_every_planted_fact_can_be_found_in_plain_words(demo_case: str) -> None:
         if want:
             blob = json.dumps([a["answer"], a.get("table"), a["proof"]["rows"]], ensure_ascii=False)
             assert want in blob, (f["id"], a["answer"])
+
+
+# ------------------------------------------------------------------------------------------------ evaluation set
+
+def test_evaluation_set_with_the_rule_planner(demo_case: str, raw: dict[str, pd.DataFrame]) -> None:
+    """All of tests/ai_eval/pratap_eval.json without a model: every refusal right, every count equal to the independent check."""
+    from .ai_eval import pratap_eval
+    res = pratap_eval.run(demo_case, raw, use_model=False)
+    assert res["questions"] >= 150
+    assert res["refusals_right"].split(" of ")[0] == res["refusals_right"].split(" of ")[1], res["misses"]
+    assert res["counts_exact"].split(" of ")[0] == res["counts_exact"].split(" of ")[1], res["misses"]
+    assert res["right"] == res["questions"], res["misses"]

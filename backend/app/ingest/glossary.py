@@ -114,7 +114,7 @@ def term_in(q: str) -> str | None:
 def howto_in(q: str) -> dict[str, Any] | None:
     low = q.lower()
     for h in data()["howto"]:
-        if any(m in low for m in h["match"]):
+        if any(all(w in low for w in m.split()) for m in h["match"]):
             return dict(h)
     return None
 

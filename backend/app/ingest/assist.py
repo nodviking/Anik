@@ -51,7 +51,7 @@ INTENTS: list[tuple[str, re.Pattern[str]]] = [
     ("silence", re.compile(r"radio[- ]?dark|collective silence|simultaneous (silence|inactivity)|silent together|ek saath (band|chup|shant)|सभी.*एक साथ.*(बंद|शांत)", re.I)),
     ("overlap", re.compile(r"\bupset\b|circle overlap|synchronized (hub|burst|call)|sync burst|सर्कल ओवरलैप", re.I)),
     ("territory", re.compile(r"\bterritory\b|usual tower|day.?night tower|shared (assets?|subnet|prefix)|इलाका|सामान्य टावर", re.I)),
-    ("ipdr", re.compile(r"\b\d{1,3}(\.\d{1,3}){3}\b|[0-9a-f]{1,4}(:[0-9a-f]{0,4}){3,7}|\bip\b|आईपी|cgnat|shared (ip|address)", re.I)),
+    ("ipdr", re.compile(r"\b\d{1,3}(\.\d{1,3}){3}\b|[0-9a-f]{1,4}(:[0-9a-f]{0,4}){3,7}|\bips?\b|आईपी|cgnat|shared (ip|address)", re.I)),
     ("services", re.compile(r"\bapps?\b|whatsapp|telegram|service indicator|port 443|destination port|\bapn\b|ऐप", re.I)),
     ("devices", re.compile(r"imei|imie|handset|phone (change|badl)|(sim|phone|mobile|handset) (change|badl|swap)|chang(e[ds]?|ing)\s+(\w+\s+)?(sim|phone|handset|mobile)|"
                            r"फ़ोन बदल|फोन बदल|सिम बदल|हैंडसेट|device|badl|(new|another|second|different) (sim|handset)|nay[ai] sim|नई सिम|दूसरी सिम", re.I)),

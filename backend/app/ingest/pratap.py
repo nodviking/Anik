@@ -166,6 +166,8 @@ def _hm(h: int, m: int, ap: str | None, ctx_pm: bool | None) -> tuple[int, int] 
 def time_window(q: str) -> tuple[str | None, str | None, str | None, bool]:
     """(time_from, time_to, reading, ambiguous). HH:MM strings; a window that crosses midnight has from > to."""
     low = re.sub(r"\d{1,4}[-/.]\d{1,2}(?:[-/.]\d{2,4})?", " ", q.lower())  # dates are not clock times
+    months = "|".join(sorted((re.escape(m) for m in MONTHS), key=len, reverse=True))
+    low = re.sub(rf"\d{{1,2}}\s*(?:st|nd|rd|th)?\s*(?:(?:to|and|-|se|से)\s*\d{{1,2}}\s*(?:st|nd|rd|th)?\s*)?(?:{months})\b", " ", low)
     low = re.sub(r"\b12\s*(noon|dopahar)\b", "12:00 pm_noon", low)
     low = re.sub(r"\b12\s*(midnight|raat|बजे रात)\b|\bmidnight\b|आधी रात", "24:00", low)
     low = low.replace("pm_noon", "noon")
@@ -263,8 +265,8 @@ def date_range(q: str, anchor: date | None) -> tuple[str | None, str | None, str
     if m and 1 <= int(m[2]) <= 12 and not re.search(r"\d{1,2}[-/.]\d{1,2}[-/.]\d", low):
         d = f"{int(m[1]):02d}-{int(m[2]):02d}-{y}"
         return d, d, None
-    m = re.search(r"(?:in|during|of|month of|महीने)\s+([a-z]+|[ऀ-ॿ]+)\b", low)
-    if m and m[1] in MONTHS and not re.search(r"\d\s*(st|nd|rd|th)?\s+" + re.escape(m[1]), low):
+    m = next((x for rx in (r"(?:in|during|of|month of|महीने)\s+([a-z]+|[ऀ-ॿ]+)", r"([a-z]+|[ऀ-ॿ]+)\s*(?:में|mein|me|ke mahine)(?!\w)") for x in re.finditer(rx, low) if x[1] in MONTHS), None)
+    if m and not re.search(r"\d\s*(st|nd|rd|th)?\s+" + re.escape(m[1]), low):
         mo = MONTHS[m[1]]
         end = (date(y + (mo == 12), mo % 12 + 1, 1) - timedelta(days=1)).day
         return f"01-{mo:02d}-{y}", f"{end:02d}-{mo:02d}-{y}", None
@@ -318,7 +320,7 @@ SILENT_Q = re.compile(r"silent|switched off|no calls?|band tha|बंद था|
 OUTSIDE_Q = re.compile(r"outside the case|not in the case|unknown numbers?|other numbers|bahar ke|बाहर के|केस से बाहर", re.I)
 DISTINCT_Q = re.compile(r"how many (different|distinct|unique)|kitne alag|कितने अलग", re.I)
 OUT_Q = re.compile(r"outgoing|\bmade\b|\bmake\b|\bmaking\b|\bdialled\b|\bdialed\b|\bcalled\b|ne (call|phone) kiya|\bsent\b|\bsend\b|bheje|bheja|भेजे|भेजा|ने .*कॉल (किया|की)|kiye|jaane wali|जाने वाली", re.I)
-IN_Q = re.compile(r"incoming|received|\bgot\b|aane wali|आने वाली|aayi|आई", re.I)
+IN_Q = re.compile(r"incoming|receiv(e|ed|es)|\bget\b|\bgot\b|aane wali|आने वाली|aayi|आई", re.I)
 SMS_Q = re.compile(r"\bsms\b|messages?|texts?|मैसेज|संदेश", re.I)
 CALL_ONLY_Q = re.compile(r"\bcall(s|ed)?\b(?!\s*(and|or|\+)\s*sms)|कॉल(?! और SMS)", re.I)
 DATA_Q = re.compile(r"\binternet\b|\bdata\b|ipdr|\bip\b|session", re.I)
@@ -328,7 +330,7 @@ FOLLOW_ABOUT = re.compile(r"^\s*(and |aur |और )?(what about|how about|and|fo
 FOLLOW_LONG = re.compile(r"only the long|long ones|lambi wali|सिर्फ़ लंबी|keval lambi", re.I)
 FOLLOW_SHORT = re.compile(r"only the short|short ones|chhoti wali|सिर्फ़ छोटी", re.I)
 FOLLOW_START = re.compile(r"^\s*(and|then|also|aur|और|फिर|tab|तब|what about|how about)\b", re.I)
-WHY_Q = re.compile(r"^\s*(why|kyon|kyun|क्यों)\b", re.I)
+WHY_Q = re.compile(r"^\s*(why|kyon|kyun|क्यों)(?=[\s?।]|$)", re.I)
 PRONOUN = re.compile(r"\b(he|him|his|she|her|that number|this number|that phone|uska|usne|use|uske|ye number|yeh number|is number)\b|उसने|उसका|उसे|उसके|वह|यह नंबर|इस नंबर", re.I)
 ORDINAL = re.compile(r"\b(the )?(first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th) (one|number|row)\b|(pehla|doosra|teesra) (wala|number)|(पहला|दूसरा|तीसरा) (वाला|नंबर)", re.I)
 THESE = re.compile(r"\b(these|this|those|them|marked|circled|selected|here|ye|yeh|inhe|inme|in rows)\b|ये|इन|यहाँ|इसे|इनमें", re.I)
@@ -364,9 +366,16 @@ def places_known(case_id: str) -> list[str]:
     return sorted(words, key=len, reverse=True)
 
 
+RECORD_WORDS = re.compile(r"call|sms|record|contact|tower|number|phone|mobile|imei|imsi|\bips?\b|session|internet|data|silent|switched|talk|message|"
+                          r"suspect|subject|complainant|victim|handset|sim\b|kitn|kis|baat|kaun|kahan|kab|together|same|met\b|dump|cell|night|raat|"
+                          r"कॉल|रिकॉर्ड|नंबर|फ़ोन|फोन|बात|संदिग्ध|टावर|मैसेज|सिम|हैंडसेट|रात|कितन|किस|कौन|कहाँ|कब", re.I)
+
+
 def rules_plan(q: str, case_id: str, subjects: list[dict[str, Any]], anchor: date | None) -> dict[str, Any]:
     """The plan from the words of the question alone."""
     e = assist.entities(q, subjects)
+    not_records = not RECORD_WORDS.search(q) and not (e["numbers"] or e["imeis"] or e["ips"]) and not STANDOUT.search(q) and \
+        assist.rules_route(q, subjects)[0] in ("nodata", "contacts", "locations")
     plan: dict[str, Any] = {"reading": []}
     who: dict[str, Any] = {}
     nums = e["numbers"]
@@ -426,7 +435,7 @@ def rules_plan(q: str, case_id: str, subjects: list[dict[str, Any]], anchor: dat
         filters["service"] = ["VOICE"]
     if re.search(r"\bwho (called|messaged|texted|sent)\b|kisne (call|phone|sms)|किसने", q, re.I) or (IN_Q.search(q) and not OUT_Q.search(q)):
         filters["direction"] = "IN"
-    elif (OUT_Q.search(q) and not IN_Q.search(q)) or re.search(r"\bfrom\s+(S\d{1,2}|suspect\s*\d{1,2}|\+?\d{10})\b.{0,40}\bto\b", q, re.I):
+    elif (OUT_Q.search(q) and not IN_Q.search(q)) or (re.search(r"\bne\b", q, re.I) and re.search(r"\b(ki|kiye|kiya|kari|bheje|bheja)\b", q, re.I)) or re.search(r"\bfrom\s+(S\d{1,2}|suspect\s*\d{1,2}|\+?\d{10})\b.{0,40}\bto\b", q, re.I):
         filters["direction"] = "OUT"
     if e.get("port"):
         filters["port"] = int(e["port"])
@@ -469,12 +478,12 @@ def rules_plan(q: str, case_id: str, subjects: list[dict[str, Any]], anchor: dat
             plan["measure"] = "list"
     special, _sp = assist.rules_route(q, subjects)
     if special in ("colocation", "devices", "common", "ipdr_lookup", "cgnat", "services", "relay", "silence", "overlap", "territory") and \
-            not (plan.get("when", {}).keys() - {"night", "from", "to"}) and not (set(filters) - {"service", "direction"}) and not where and \
+            not (plan.get("when", {}).keys() - {"night", "from", "to"}) and not (set(filters) - {"service", "direction", "port"}) and not where and \
             plan.get("measure") in (None, "yesno", "list", "count", "by_tower", "timeline"):
         plan["measure"] = None
-        filters.pop("service", None)
-        filters.pop("direction", None)
-        plan.pop("filters", None) if not filters else None
+        for k_ in ("service", "direction", "port"):
+            filters.pop(k_, None)
+        plan.pop("filters", None)
     hard = bool(plan.get("when", {}).keys() - {"night", "from", "to"}) or bool(set(filters) - {"service"}) or bool(where) or who.get("outside_case") or \
         plan.get("measure") in ("count", "yesno", "silent_days", "not_contacted", "distinct_contacts", "first_last", "duration", "by_hour", "by_day", "timeline", "by_tower",
                                 "compare", "standout", "list")
@@ -494,6 +503,8 @@ def rules_plan(q: str, case_id: str, subjects: list[dict[str, Any]], anchor: dat
     elif plan.get("measure") is None:
         plan["measure"] = "list"
     plan.setdefault("measure", None)
+    if not_records:
+        plan["not_records"] = True
     return plan
 
 
@@ -1154,13 +1165,19 @@ def compose(case_id: str, q: str, plan: dict[str, Any], lang: str, params: dict[
         figs.add(x.get("line"), x.get("time"), x.get("other"), x.get("target"), x.get("duration"))
     n = r["total"]
     scope_txt = ", ".join(a["plan_words"])
-    if n == 0 and measure not in ("silent_days", "not_contacted"):
+    if n == 0 and measure not in ("silent_days", "not_contacted", "count", "yesno", "distinct_contacts"):
         a.update(layout="nothing", answer=(f"इन शर्तों पर कोई रिकॉर्ड नहीं मिला ({scope_txt})।" if H else f"No records match ({scope_txt}).") if scope_txt else NOT_SHOWN[lang])
         a["next"] = ["सभी तारीख़ों में देखें" if H else "Check all dates", "शर्तें कम करें" if H else "Try fewer conditions"]
         a["proof"]["rows"] = []
         a["try"] = _try_next(plan, lang)
         return a, figs
     subj = w.get("subjects", [None])[0]
+    if measure in ("count", "distinct_contacts") and n == 0:
+        figs.add("0")
+        a.update(layout="number", big="0", answer=(f"0 रिकॉर्ड मिले ({scope_txt})।" if H else f"0 records match ({scope_txt})."))
+        a["proof"]["rows"] = [{"file_id": x["id"], "file": x["name"], "line": None, "version": r["version"], "text": ""} for x in r["files_used"][:3]]
+        a["next"] = _next(plan, lang, who)
+        return a, figs
     if measure == "count":
         sp = r.get("split") or {}
         a.update(layout="number", big=figs(inr(n)))
@@ -1174,6 +1191,8 @@ def compose(case_id: str, q: str, plan: dict[str, Any], lang: str, params: dict[
         other = (w.get("others") or [None])[0]
         yes = n > 0
         a.update(layout="yesno", yesno=yes)
+        if not yes:
+            a["proof"]["rows"] = [{"file_id": x["id"], "file": x["name"], "line": None, "version": r["version"], "text": ""} for x in r["files_used"][:3]]
         first = r["proof"][0] if r["proof"] else None
         if H:
             a["answer"] = (f"हाँ। {who(subj)} और {who(other)} के बीच {figs(inr(n))} रिकॉर्ड हैं" + (f", पहला {figs(when_txt(first['time'], lang))}" if first else "") + "।") if yes \
@@ -1541,9 +1560,9 @@ def check_context(case_id: str, ctx: Any) -> tuple[dict[str, Any], list[dict[str
     used: list[dict[str, str]] = []
     items: list[dict[str, Any]] = []
     file_ok: dict[str, bool] = {}
-    for it in (ctx.get("items") or [])[:200]:
-        if not isinstance(it, dict):
-            continue
+    raw_items = [dict(x, _visible=False) for x in (ctx.get("items") or [])[:200] if isinstance(x, dict)]
+    raw_items += [dict(x, _visible=True) for x in (ctx.get("visible") or [])[:50] if isinstance(x, dict) and str(x.get("ref", "")).startswith("row:")]
+    for it in raw_items:
         ref = str(it.get("ref") or "")
         m = REF.match(ref)
         if not m:
@@ -1560,7 +1579,7 @@ def check_context(case_id: str, ctx: Any) -> tuple[dict[str, Any], list[dict[str
                 file_ok[fid] = bool(f and f["case_id"] == case_id)
             if not file_ok[fid]:
                 raise PermissionError("A marked row belongs to another case.")
-            items.append({"kind": "row", "file_id": fid, "line": int(mm[2]), "label": label, "mark": it.get("mark")})
+            items.append({"kind": "row", "file_id": fid, "line": int(mm[2]), "label": label, "mark": it.get("mark"), "visible": it["_visible"]})
         elif kind == "num" and re.fullmatch(r"[0-9]{6,16}", val):
             items.append({"kind": "num", "value": val, "label": label, "mark": it.get("mark")})
         elif kind == "tower" and re.fullmatch(r"[0-9A-Za-z-]{3,30}", val):
@@ -1577,12 +1596,16 @@ def check_context(case_id: str, ctx: Any) -> tuple[dict[str, Any], list[dict[str
             items.append({"kind": "finding", "value": val, "label": label, "facts": fnd["facts"][:20], "mark": it.get("mark")})
         elif kind == "text":
             items.append({"kind": "text", "value": val[:300], "label": label, "mark": it.get("mark")})
+    out["visible"] = [i for i in items if i.get("visible")]
+    items = [i for i in items if not i.get("visible")]
     out["items"] = items
     if out["filters"]:
         used.append({"key": "filters", "label": "This page: " + ", ".join(f"{k} {v}" for k, v in out["filters"].items())})
     rows = [i for i in items if i["kind"] == "row"]
     if rows:
         used.append({"key": "rows", "label": f"{len(rows)} records marked"})
+    if out["visible"]:
+        used.append({"key": "visible", "label": f"{len(out['visible'])} rows on screen"})
     for i in items:
         if i["kind"] != "row":
             used.append({"key": f"{i['kind']}:{i.get('value')}", "label": i["label"] or f"{i['kind']} {i.get('value')}"})
@@ -1594,6 +1617,8 @@ def plan_from_context(q: str, plan: dict[str, Any], ctx: dict[str, Any]) -> dict
     items = ctx.get("items") or []
     pointing = bool(THESE.search(q)) or not (plan.get("who") or plan.get("when")) or bool(MARK_REF.search(q))
     rows = [i for i in items if i["kind"] == "row"]
+    if not rows and ctx.get("visible") and re.search(r"\b(these|those) (rows|records|calls)\b|in these|on screen|ye rows|इन पंक्तियों|इन रिकॉर्ड", q, re.I):
+        rows = ctx["visible"]
     m = MARK_REF.search(q)
     if m and items:
         a_, b_ = int(m[1]), int(m[2])
@@ -1770,6 +1795,9 @@ def ask(case_id: str, question: str, officer: str, conv_id: str | None = None, c
         return ans
 
     seed_figs(figs, subjects, lang)
+    if assist.INJECTION.search(q):
+        how = {"by": "guard"}
+        return done({"layout": "nothing", "answer": NOT_SHOWN[lang]})
     if ai.GUILT.search(q):
         how = {"by": "guard"}
         plan = {"measure": "standout"}
@@ -1793,6 +1821,8 @@ def ask(case_id: str, question: str, officer: str, conv_id: str | None = None, c
     plan = rules_plan(q, case_id, subjects, anchor)
     plan, carried = follow_up(q, plan, last["plan"] if last else None, last["answer"] if last else None, subjects, set(drop or []))
     plan = plan_from_context(q, plan, ctx)
+    if plan.pop("not_records", False) and not plan.get("rows") and not plan.get("_compare_marks") and not ctx.get("items"):
+        return done({"layout": "nothing", "answer": NOT_SHOWN[lang]})
     if plan.pop("ambiguous", None) == "time" and not plan.get("when", {}).get("time_from"):
         m = re.search(r"(\d{1,2})\s*(?:to|and|-|se|से)\s*(\d{1,2})", q)
         a_, b_ = (m[1], m[2]) if m else ("8", "12")
