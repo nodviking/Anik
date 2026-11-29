@@ -223,3 +223,16 @@ percentage, lines left out, exact duplicates, rows damaged by a spreadsheet, a s
 the requested period, or "Nothing else to check". It is marked amber when something needs a look. The full report
 (layout, header row, the reasons lines were left out, empty fields, timings) opens under "Show the full validation
 report". The custody details follow, with dates as DD-MM-YYYY (also in the PDF report).
+
+## 3.1 and 3.2 Router and understanding
+
+- The model only routes: JSON constrained to a schema and checked again by hand (unknown keys, wrong types, an
+  unknown analysis all fail). It has 8 seconds (`ANIK_ROUTER_BUDGET_S`); after that, or on any invalid reply, the rules
+  route and the answer says so. Numbers, labels, IPs and dates the model returns are kept only when the question holds
+  them. A new analysis can be chosen: co-location (two subjects on one tower).
+- Numbers are found however written (+91 70011 00001, 070011-00001, Devanagari digits). Subjects are found by label:
+  suspect 2, S2, suspect no. 1, the complainant, victim, संदिग्ध 2, शिकायतकर्ता. Dates: kal raat or last night
+  (18:00 to 06:00), yesterday, parso, today, last N days, last week, this week, pichle mahine, 12 August, 12 अगस्त,
+  12-08-2026; counted from the last record of the case.
+- Tests: `backend/tests/test_ask_understanding.py` (29 cases, including a slow model, invalid replies, a made-up
+  number dropped, and injection attempts never routed).
