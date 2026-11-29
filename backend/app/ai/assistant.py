@@ -91,8 +91,8 @@ def ollama_up() -> bool:
 
 
 GUILT = re.compile(r"\b(guilty|culprit|mastermind|kingpin|prime suspect|criminal|who did it|mujrim|doshi)\b|दोषी|मास्टरमाइंड|अपराधी", re.I)
-# Subscriber identity is never in call records: name, address or owner questions get "cannot", whatever the model says.
-IDENTITY = re.compile(r"\b(owner|address|subscriber name|whose (number|phone|sim))\b|\bname of\b|kiske naam|kiska (number|phone)|का पता|का नाम|किसके नाम|मालिक", re.I)
+# Subscriber identity is never in call records: postal/owner questions get "cannot", while technical network/IP addresses stay allowed.
+IDENTITY = re.compile(r"\b(owner|subscriber name|whose (number|phone|sim))\b|(?<!ip )(?<!ip-)(?<!mac )(?<!ipv4 )(?<!ipv6 )(?<!public )(?<!private )(?<!dest )(?<!source )(?<!destination )\baddress\b|\bname of\b|kiske naam|kiska (number|phone)|का पता|का नाम|किसके नाम|मालिक", re.I)
 # Questions about the reported hand over spot or the tower dumps need the dump tool, not the subjects' own CDRs.
 DUMP_Q = re.compile(r"hand ?-?over spot|tower dump|dumped cells?|kaun kaun tha", re.I)
 

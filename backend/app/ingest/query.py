@@ -869,23 +869,39 @@ def records(s: Scope, view: str = "normalised", offset: int = 0, limit: int = 10
     try:
         w, args = s.where()
         wr, rargs = s.where("r")
+        if known_set:
+            k_marks = ", ".join("?" for _ in known_set)
+            k_list = sorted(known_set)
+            subj_sql = f"count(DISTINCT target) FILTER (WHERE target IN ({k_marks}))"
+            subj_args = [*k_list]
+        else:
+            subj_sql = "count(DISTINCT target) FILTER (WHERE target IS NOT NULL AND length(trim(target)) > 0)"
+            subj_args = []
         sum_row = con.execute(
             f"""SELECT count(*),
-                       count(DISTINCT target) FILTER (WHERE target IS NOT NULL AND length(trim(target)) > 0),
+                       {subj_sql},
                        count(DISTINCT coalesce(nullif(trim(other), ''), nullif(trim(cast(dest_ip as varchar)), '')))
                          FILTER (WHERE (other IS NOT NULL AND length(trim(other)) > 0) OR dest_ip IS NOT NULL),
                        min(start), max(start),
                        coalesce(sum(duration) FILTER (WHERE service IN ('VOICE', 'VIDEO')), 0),
                        count(*) FILTER (WHERE start IS NOT NULL AND (hour(start) >= {s.night_start} OR hour(start) < {s.night_end}))
                 FROM {tsrc} WHERE {w}""",
-            args,
+            [*subj_args, *args],
         ).fetchone()
         total = int(sum_row[0]) if sum_row else 0
         night_count = int(sum_row[6]) if sum_row else 0
-        sub_vals_rows = con.execute(
-            f"SELECT target, count(*) c FROM {tsrc} WHERE {w} AND target IS NOT NULL AND length(trim(target)) > 0 GROUP BY 1 ORDER BY c DESC LIMIT 12",
-            args,
-        ).fetchall()
+        if known_set:
+            k_marks = ", ".join("?" for _ in known_set)
+            k_list = sorted(known_set)
+            sub_vals_rows = con.execute(
+                f"SELECT target, count(*) c FROM {tsrc} WHERE {w} AND target IN ({k_marks}) GROUP BY 1 ORDER BY c DESC LIMIT 12",
+                [*args, *k_list],
+            ).fetchall()
+        else:
+            sub_vals_rows = con.execute(
+                f"SELECT target, count(*) c FROM {tsrc} WHERE {w} AND target IS NOT NULL AND length(trim(target)) > 0 GROUP BY 1 ORDER BY c DESC LIMIT 12",
+                args,
+            ).fetchall()
         summary = {
             "records": total,
             "subjects": int(sum_row[1]) if sum_row else 0,

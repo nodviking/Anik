@@ -5,9 +5,11 @@ import { call, post } from '../lib/v5';
 export interface ProofRow { file_id: string; file?: string; line: number | null; version?: number; time?: string | null; text?: string; other?: string }
 export interface Cell { value: string; cite: ProofRow | null }
 export interface PTable { cols: { key: string; label: string }[]; rows: (string | number | null | Cell)[][]; bar?: number; cells?: boolean }
+export interface PSection { title: string; badge?: string; rows: [string, string][] }
 export interface PAnswer {
-  lang: 'en' | 'hi'; layout: 'number' | 'yesno' | 'ranked' | 'time' | 'place' | 'links' | 'compare' | 'timeline' | 'explain' | 'nothing' | 'clarify' | 'standout' | 'refuse';
+  lang: 'en' | 'hi'; layout: 'number' | 'yesno' | 'ranked' | 'time' | 'place' | 'links' | 'compare' | 'timeline' | 'explain' | 'nothing' | 'clarify' | 'standout' | 'refuse' | 'dossier';
   answer: string; big?: string; yesno?: boolean; sentences?: string[]; closing?: string;
+  sections?: PSection[];
   proof: { rows: ProofRow[]; count: number; records?: Record<string, string> | null };
   limits: string[]; next: string[]; notes?: string[]; coverage?: string; reading?: string[]; plan_words?: string[]; try?: string;
   table?: PTable | null; chart?: { kind: 'bar' | 'hour' | 'day'; points: { label: string; value: number }[] } | null;

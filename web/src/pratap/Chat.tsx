@@ -17,9 +17,9 @@ const SUGGEST: [RegExp, string[]][] = [
   [/\/analysis\/location/, ['pr.s.map1', 'pr.s.map2', 'pr.s.page']],
   [/\/findings/, ['pr.s.find1', 'pr.s.find2', 'pr.s.page']],
   [/\/analysis/, ['pr.s.an1', 'pr.s.standout', 'pr.s.page']],
-  [/\/evidence/, ['pr.s.ev1', 'pr.s.ev2', 'pr.s.page']],
+  [/\/evidence/, ['pr.s.ev1', 'pr.s.evIssues', 'pr.s.ev2']],
   [/\/(network|boards)/, ['pr.s.net1', 'pr.s.standout', 'pr.s.page']],
-  [/^\/cases\/[^/]+$/, ['pr.s.standout', 'pr.s.case1', 'pr.s.page']],
+  [/^\/cases\/[^/]+$/, ['pr.s.standout', 'pr.s.ev1', 'pr.s.case1']],
   [/./, ['pr.s.page', 'pr.s.imei', 'pr.s.howEvidence']],
 ];
 
@@ -202,6 +202,7 @@ export function Chat({ full = false }: { full?: boolean }) {
             </button>
           ))}
           <button type="button" className="btn small" onClick={() => void send(t('pr.s.page'))}><BookOpen size={14} aria-hidden="true" />{t('pr.explainPage')}</button>
+          {caseId && st.items.length > 0 && <button type="button" className="btn small primary" onClick={() => void send(t('pr.s.whatIsThis'))}>{t('pr.askAbout')}</button>}
           {caseId && st.items.length > 0 && <button type="button" className="btn small" onClick={() => setNote('')}><Save size={14} aria-hidden="true" />{t('pr.saveMarks')}</button>}
         </div>
         <label className="sr-only" htmlFor="pr-q">{t('ask.label')}</label>

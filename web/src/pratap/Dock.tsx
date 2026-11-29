@@ -67,13 +67,53 @@ export function PratapDock() {
 
 // ---------------------------------------------------------------- marks
 
-/** Every element with data-anik-ref inside the shape (page coordinates), outside Pratap's own panel. */
-export function hitTest(shape: Pick<Shape, 'kind' | 'pts'>): HTMLElement[] {
+export interface MarkedHit { ref: string; label: string; el: Element }
+
+/** Every element with data-anik-ref (including SVG groups) inside the shape, with smart DOM-text fallback if none match. */
+export function hitTestItems(shape: Pick<Shape, 'kind' | 'pts'>): MarkedHit[] {
   const sx = window.scrollX, sy = window.scrollY;
-  const els = Array.from(document.querySelectorAll<HTMLElement>('[data-anik-ref]')).filter((el) => !el.closest('.pr-panel'));
-  const boxes = els.map((el) => { const r = el.getBoundingClientRect(); return { ref: el.dataset.anikRef!, x: r.left + sx, y: r.top + sy, w: r.width, h: r.height, el }; }).filter((b) => b.w && b.h);
+  const els = Array.from(document.querySelectorAll('[data-anik-ref]')).filter((el) => !el.closest('.pr-panel'));
+  const boxes = els.map((el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      ref: el.getAttribute('data-anik-ref')!,
+      label: el.getAttribute('data-anik-label') || el.getAttribute('data-anik-ref')!,
+      x: r.left + sx, y: r.top + sy, w: r.width, h: r.height, el,
+    };
+  }).filter((b) => b.w > 0 && b.h > 0);
   const refs = pick(shape.kind, shape.pts, boxes);
-  return refs.map((r) => boxes.find((b) => b.ref === r)!.el);
+  if (refs.length > 0) {
+    return refs.map((r) => { const b = boxes.find((x) => x.ref === r)!; return { ref: b.ref, label: b.label, el: b.el }; });
+  }
+  // Fallback: extract compact visible text blocks from main workspace when circling unmarked elements
+  const root = document.querySelector('main, .main, [role="main"]') || document.body;
+  const cand = Array.from(root.querySelectorAll('tr, li, .an-card, .vital, .card, .panel > *, [data-data], h1, h2, h3'))
+    .filter((el) => !el.closest('.pr-panel, .pr-marks, nav'));
+  const fBoxes = cand.map((el, i) => {
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (txt.length < 3 || txt.length > 260) return null;
+    // Skip container elements that contain nested smaller matching blocks
+    if (cand.some((other) => other !== el && el.contains(other) && (other.textContent || '').trim().length >= 3)) return null;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return { ref: `text:${txt.slice(0, 260)}#${i}`, txt, label: txt.slice(0, 72), x: r.left + sx, y: r.top + sy, w: r.width, h: r.height, el };
+  }).filter((b): b is NonNullable<typeof b> => b !== null);
+  const fRefs = pick(shape.kind, shape.pts, fBoxes);
+  const seenTxt = new Set<string>();
+  const out: MarkedHit[] = [];
+  for (const r of fRefs) {
+    const b = fBoxes.find((x) => x.ref === r);
+    if (!b || seenTxt.has(b.txt)) continue;
+    seenTxt.add(b.txt);
+    out.push({ ref: `text:${b.txt.slice(0, 260)}`, label: b.label, el: b.el });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+/** Compatibility helper returning matched elements. */
+export function hitTest(shape: Pick<Shape, 'kind' | 'pts'>): Element[] {
+  return hitTestItems(shape).map((h) => h.el);
 }
 
 function MarkLayer() {
@@ -89,10 +129,10 @@ function MarkLayer() {
     if (!st.markMode || cur.length < 2) { setCur([]); return; }
     const n = (st.shapes.reduce((m, s) => Math.max(m, s.n), 0) || 0) + 1;
     const shape: Shape = { n, kind: st.markMode, pts: cur, path: shapePath(st.markMode, cur) };
-    const hits = hitTest(shape);
+    const hits = hitTestItems(shape);
     pratap.set({ shapes: [...st.shapes, shape] });
-    hits.forEach((el) => pratap.addItem({ ref: el.dataset.anikRef!, label: el.dataset.anikLabel || el.dataset.anikRef!, mark: n }));
-    const rows = hits.filter((el) => el.dataset.anikRef!.startsWith('row:')).length;
+    hits.forEach((h) => pratap.addItem({ ref: h.ref, label: h.label, mark: n }));
+    const rows = hits.filter((h) => h.ref.startsWith('row:')).length;
     setNote(hits.length ? (rows ? t('pr.markedRows', { n: rows, m: n }) : t('pr.markedItems', { n: hits.length, m: n })) : t('pr.markedNone'));
     setCur([]);
   };
@@ -117,30 +157,30 @@ function MarkLayer() {
 
 function AddToPratap() {
   useLang();
-  const [hover, setHover] = useState<{ el: HTMLElement; x: number; y: number } | null>(null);
-  const [menu, setMenu] = useState<{ el: HTMLElement; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<{ el: Element; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ el: Element; x: number; y: number } | null>(null);
   const [sel, setSel] = useState<{ text: string; x: number; y: number; where: string } | null>(null);
   const hideT = useRef<number>(0);
   useEffect(() => {
     const over = (e: MouseEvent) => {
-      const el = (e.target as HTMLElement).closest?.<HTMLElement>('[data-anik-ref]');
+      const el = (e.target as Element).closest?.('[data-anik-ref]');
       if (!el || el.closest('.pr-panel')) return;
       window.clearTimeout(hideT.current);
       const r = el.getBoundingClientRect();
       setHover({ el, x: Math.min(window.innerWidth - 140, r.right - 8), y: Math.max(4, r.top + 2) });
     };
     const out = (e: MouseEvent) => {
-      if ((e.relatedTarget as HTMLElement | null)?.closest?.('.pr-addbtn')) return;
+      if ((e.relatedTarget as Element | null)?.closest?.('.pr-addbtn')) return;
       hideT.current = window.setTimeout(() => setHover(null), 250);
     };
     const ctx = (e: MouseEvent) => {
-      const el = (e.target as HTMLElement).closest?.<HTMLElement>('[data-anik-ref]');
+      const el = (e.target as Element).closest?.('[data-anik-ref]');
       if (!el || el.closest('.pr-panel')) return;
       e.preventDefault();
       setMenu({ el, x: e.clientX, y: e.clientY });
     };
     const up = (e: MouseEvent) => {
-      if ((e.target as HTMLElement).closest?.('.pr-panel, .pr-selbtn, input, textarea')) return;
+      if ((e.target as Element).closest?.('.pr-panel, .pr-selbtn, input, textarea')) return;
       const s = window.getSelection();
       const text = s ? s.toString().trim() : '';
       if (text.length >= 2 && text.length <= 300 && s && s.rangeCount) {
@@ -157,7 +197,12 @@ function AddToPratap() {
     document.addEventListener('click', close);
     return () => { document.removeEventListener('mouseover', over); document.removeEventListener('mouseout', out); document.removeEventListener('contextmenu', ctx); document.removeEventListener('mouseup', up); document.removeEventListener('click', close); };
   }, []);
-  const add = (el: HTMLElement) => { pratap.addItem({ ref: el.dataset.anikRef!, label: el.dataset.anikLabel || el.dataset.anikRef! }); setHover(null); setMenu(null); };
+  const add = (el: Element) => {
+    const ref = el.getAttribute('data-anik-ref');
+    if (!ref) return;
+    pratap.addItem({ ref, label: el.getAttribute('data-anik-label') || ref });
+    setHover(null); setMenu(null);
+  };
   return (
     <>
       {hover && !menu && (

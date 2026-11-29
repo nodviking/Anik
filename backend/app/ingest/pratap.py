@@ -29,7 +29,7 @@ from typing import Any
 
 from .. import state
 from ..ai import assistant as ai
-from . import analyses, assist, glossary, store, towers
+from . import analyses, assist, glossary, pratap_intel, store, towers
 from .query import Scope, connect, norm_number, src
 
 state.add_schema("""
@@ -53,10 +53,10 @@ PLAN_KEYS = {"data", "who", "when", "where", "filters", "measure", "group_by", "
 WHO_KEYS = {"subjects", "others", "outside_case", "not_contacted_by"}
 WHEN_KEYS = {"from", "to", "time_from", "time_to", "weekdays", "night"}
 WHERE_KEYS = {"towers", "place", "unknown_only"}
-FILTER_KEYS = {"service", "direction", "min_duration", "max_duration", "roaming", "port"}
+FILTER_KEYS = {"service", "direction", "min_duration", "max_duration", "roaming", "port", "files"}
 DATA = ("cdr", "ipdr", "tower", "towers_list")
 MEASURES = ("count", "list", "timeline", "top_contacts", "duration", "first_last", "distinct_contacts", "by_hour", "by_day", "by_tower", "silent_days",
-            "not_contacted", "yesno", "compare", "standout", "rows", "analysis", "explain", "why")
+            "not_contacted", "yesno", "compare", "standout", "rows", "analysis", "explain", "why", "decode", "files")
 GROUP_BY = ("subject", "contact", "hour", "day", "tower", "imei")
 ANALYSES = ("contacts", "between", "common", "night", "locations", "colocation", "devices", "ipdr_lookup", "cgnat", "services", "summary", "patterns",
             "relay", "silence", "overlap", "territory")
@@ -93,7 +93,7 @@ def validate_plan(p: Any) -> dict[str, Any]:
         if d not in DATA:
             raise PlanError(f"unknown data {d!r}")
     w = p.get("who") or {}
-    num = r"[0-9A-Za-z.:]{3,40}"
+    num = r"[0-9A-Za-z.:_-]{3,64}"
     for k in ("subjects", "others", "not_contacted_by"):
         if k in w:
             _strs(w[k], f"who.{k}", num)
@@ -122,6 +122,8 @@ def validate_plan(p: Any) -> dict[str, Any]:
     for k in ("min_duration", "max_duration", "port"):
         if f.get(k) is not None and (not isinstance(f[k], int) or isinstance(f[k], bool) or not 0 <= f[k] <= 10**6):
             raise PlanError(f"filters.{k} must be a whole number")
+    if "files" in f:
+        _strs(f["files"], "filters.files", r"[0-9A-Za-z._-]{2,80}", 50)
     if p.get("measure") not in (None, *MEASURES):
         raise PlanError(f"unknown measure {p.get('measure')!r}")
     if p.get("group_by") not in (None, *GROUP_BY):
@@ -350,31 +352,39 @@ def complainant(subjects: list[dict[str, Any]]) -> str | None:
 
 
 def places_known(case_id: str) -> list[str]:
-    """Words that name places in this case's tower list and tower addresses."""
-    words: set[str] = set()
-    con = connect()
-    try:
-        fs = store.imported(case_id)
-        if fs:
-            for (a,) in con.execute(f"SELECT DISTINCT bts_first FROM {src(fs)} WHERE bts_first IS NOT NULL LIMIT 500").fetchall():
-                words |= {w.strip() for w in re.split(r"[,/]", str(a)) if w.strip()}
-        if towers.parquet().is_file():
-            for (a,) in con.execute(f"SELECT DISTINCT address FROM '{towers.parquet()}' WHERE address IS NOT NULL LIMIT 2000").fetchall():
-                words |= {w.strip() for w in re.split(r"[,/]", str(a)) if w.strip()}
-    finally:
-        con.close()
-    return sorted(words, key=len, reverse=True)
+    """Words that name places in this case's tower list and tower addresses (cached per case signature)."""
+    sig = analyses._cache_sig(case_id)
+
+    def _compute() -> dict[str, Any]:
+        words: set[str] = set()
+        con = connect()
+        try:
+            fs = store.imported(case_id)
+            if fs:
+                for (a,) in con.execute(f"SELECT DISTINCT bts_first FROM {src(fs)} WHERE bts_first IS NOT NULL LIMIT 500").fetchall():
+                    words |= {w.strip() for w in re.split(r"[,/]", str(a)) if w.strip()}
+            if towers.parquet().is_file():
+                for (a,) in con.execute(f"SELECT DISTINCT address FROM '{towers.parquet()}' WHERE address IS NOT NULL LIMIT 2000").fetchall():
+                    words |= {w.strip() for w in re.split(r"[,/]", str(a)) if w.strip()}
+        finally:
+            con.close()
+        return {"words": sorted(words, key=len, reverse=True)}
+
+    return list(analyses._cached(f"places:{case_id}:{sig}", _compute)["words"])
 
 
-RECORD_WORDS = re.compile(r"call|sms|record|contact|tower|number|phone|mobile|imei|imsi|\bips?\b|session|internet|data|silent|switched|talk|message|"
+RECORD_WORDS = re.compile(r"call|sms|record|contact|tower|number|phone|mobile|imei|imsi|\bips?\b|ipv[46]|session|internet|data|silent|switched|talk|message|"
                           r"suspect|subject|complainant|victim|handset|sim\b|kitn|kis|baat|kaun|kahan|kab|together|same|met\b|dump|cell|night|raat|"
-                          r"कॉल|रिकॉर्ड|नंबर|फ़ोन|फोन|बात|संदिग्ध|टावर|मैसेज|सिम|हैंडसेट|रात|कितन|किस|कौन|कहाँ|कब", re.I)
+                          r"file|evidence|upload|sha|hash|damaged|skipped|decode|tac|luhn|"
+                          r"कॉल|रिकॉर्ड|नंबर|फ़ोन|फोन|बात|संदिग्ध|टावर|मैसेज|सिम|हैंडसेट|रात|कितन|किस|कौन|कहाँ|कब|फ़ाइल|डिकोड", re.I)
 
 
 def rules_plan(q: str, case_id: str, subjects: list[dict[str, Any]], anchor: date | None) -> dict[str, Any]:
     """The plan from the words of the question alone."""
     e = assist.entities(q, subjects)
-    not_records = not RECORD_WORDS.search(q) and not (e["numbers"] or e["imeis"] or e["ips"]) and not STANDOUT.search(q) and \
+    ext = pratap_intel.extract_entities(q)
+    named_files = pratap_intel.match_files(case_id, q, None)
+    not_records = not RECORD_WORDS.search(q) and not (e["numbers"] or e["imeis"] or e["ips"] or ext["ips"] or ext["imeis"] or ext["cells"] or named_files) and not STANDOUT.search(q) and \
         assist.rules_route(q, subjects)[0] in ("nodata", "contacts", "locations")
     plan: dict[str, Any] = {"reading": []}
     who: dict[str, Any] = {}
@@ -439,6 +449,10 @@ def rules_plan(q: str, case_id: str, subjects: list[dict[str, Any]], anchor: dat
         filters["direction"] = "OUT"
     if e.get("port"):
         filters["port"] = int(e["port"])
+    if named_files:
+        filters["files"] = [f["id"] for f in named_files if f.get("status") == "imported"]
+        if not filters["files"]:
+            filters.pop("files", None)
     if filters:
         plan["filters"] = filters
     data = ["cdr"]
@@ -639,6 +653,9 @@ def compile_plan(case_id: str, plan: dict[str, Any], subjects: list[dict[str, An
     f = plan.get("filters") or {}
     if f.get("direction"):
         p["direction"] = f["direction"]
+    if f.get("files"):
+        p["files"] = list(f["files"])
+        p.pop("kind", None)
     s = Scope.of(case_id, p)
     w, args = s.where()
     extra: list[str] = []
@@ -677,7 +694,7 @@ def compile_plan(case_id: str, plan: dict[str, Any], subjects: list[dict[str, An
     if f.get("service"):
         extra.append(f"service IN ({', '.join('?' for _ in f['service'])})")
         args += f["service"]
-    elif data == ["cdr"]:
+    elif data == ["cdr"] and not f.get("files"):
         extra.append("service IN ('VOICE', 'SMS', 'VIDEO')")
     if f.get("min_duration") is not None:
         extra.append("duration >= ?")
@@ -814,19 +831,26 @@ def _cite(names: dict[str, str], version: int, fid: Any, line: Any, **extra: Any
 
 
 def coverage(case_id: str, s: Scope, lang: str) -> tuple[str, dict[str, Any]]:
-    fs = s.chosen()
-    con = connect()
-    try:
-        r = con.execute(f"SELECT count(*), min(start), max(start), count(*) FILTER (WHERE coalesce(damaged, false)) FROM {src(fs)}").fetchone() if fs else (0, None, None, 0)
-    finally:
-        con.close()
-    n, a, b, bad = (r or (0, None, None, 0))
-    a_t, b_t = (a.strftime("%d-%m-%Y") if a else ""), (b.strftime("%d-%m-%Y") if b else "")
-    if lang == "hi":
-        txt = f"{len(fs)} फ़ाइलों के {inr(n)} रिकॉर्ड जाँचे" + (f", {a_t} से {b_t}" if a_t else "") + "।"
-    else:
-        txt = f"Checked {inr(n)} records in {len(fs)} files" + (f", {a_t} to {b_t}" if a_t else "") + "."
-    return txt, {"records": int(n), "files": len(fs), "from": a_t, "to": b_t, "damaged": int(bad or 0)}
+    sig = analyses._cache_sig(case_id)
+    key = ("cov", sig, analyses._scope_key(s), lang)
+
+    def _compute() -> dict[str, Any]:
+        fs = s.chosen()
+        con = connect()
+        try:
+            r = con.execute(f"SELECT count(*), min(start), max(start), count(*) FILTER (WHERE coalesce(damaged, false)) FROM {src(fs)}").fetchone() if fs else (0, None, None, 0)
+        finally:
+            con.close()
+        n, a, b, bad = (r or (0, None, None, 0))
+        a_t, b_t = (a.strftime("%d-%m-%Y") if a else ""), (b.strftime("%d-%m-%Y") if b else "")
+        if lang == "hi":
+            txt = f"{len(fs)} फ़ाइलों के {inr(n)} रिकॉर्ड जाँचे" + (f", {a_t} से {b_t}" if a_t else "") + "।"
+        else:
+            txt = f"Checked {inr(n)} records in {len(fs)} files" + (f", {a_t} to {b_t}" if a_t else "") + "."
+        return {"txt": txt, "meta": {"records": int(n), "files": len(fs), "from": a_t, "to": b_t, "damaged": int(bad or 0)}}
+
+    res = analyses._cached(repr(key), _compute)
+    return res["txt"], res["meta"]
 
 
 def run(case_id: str, plan: dict[str, Any], lang: str, subjects: list[dict[str, Any]]) -> dict[str, Any]:
@@ -1547,11 +1571,12 @@ def follow_up(q: str, plan: dict[str, Any], prev: dict[str, Any] | None, prev_an
 
 # ------------------------------------------------------------------------------------------------ page context
 
-REF = re.compile(r"^(row|num|tower|bar|hour|day|finding|note|node|link|text):(.{1,300})$")
+REF = re.compile(r"^(row|num|tower|bar|hour|day|finding|note|node|link|text|file|imei|ip|tool):(.{1,300})$")
 
 
 def check_context(case_id: str, ctx: Any) -> tuple[dict[str, Any], list[dict[str, str]]]:
     """The page context from the browser, re-checked: only refs of this case survive; labels are kept as plain text."""
+    import ipaddress as _ipaddr
     if not isinstance(ctx, dict):
         return {}, []
     out: dict[str, Any] = {"path": str(ctx.get("path") or "")[:200], "route": str(ctx.get("route") or "")[:20]}
@@ -1569,7 +1594,7 @@ def check_context(case_id: str, ctx: Any) -> tuple[dict[str, Any], list[dict[str
         m = REF.match(ref)
         if not m:
             continue
-        kind, val = m[1], m[2]
+        kind, val = m[1], m[2].strip()
         label = re.sub(r"[\x00-\x1f]", " ", str(it.get("label") or ""))[:80]
         if kind == "row":
             mm = re.fullmatch(r"([A-Za-z0-9_-]{3,60}):(\d{1,9})", val)
@@ -1582,8 +1607,28 @@ def check_context(case_id: str, ctx: Any) -> tuple[dict[str, Any], list[dict[str
             if not file_ok[fid]:
                 raise PermissionError("A marked row belongs to another case.")
             items.append({"kind": "row", "file_id": fid, "line": int(mm[2]), "label": label, "mark": it.get("mark"), "visible": it["_visible"]})
-        elif kind == "num" and re.fullmatch(r"[0-9]{6,16}", val):
-            items.append({"kind": "num", "value": val, "label": label, "mark": it.get("mark")})
+        elif kind == "file":
+            fid = val
+            if fid not in file_ok:
+                f = store.file(fid)
+                file_ok[fid] = bool(f and f["case_id"] == case_id)
+            if not file_ok[fid]:
+                raise PermissionError("A marked file belongs to another case.")
+            items.append({"kind": "file", "value": fid, "label": label, "mark": it.get("mark")})
+        elif kind == "imei" and re.fullmatch(r"\d{14,16}", re.sub(r"\D", "", val)):
+            items.append({"kind": "imei", "value": re.sub(r"\D", "", val), "label": label, "mark": it.get("mark")})
+        elif kind == "ip":
+            try:
+                ip_obj = _ipaddr.ip_address(val)
+                items.append({"kind": "ip", "value": str(ip_obj), "label": label, "mark": it.get("mark")})
+            except ValueError:
+                continue
+        elif kind == "tool" and re.fullmatch(r"[A-Za-z0-9_-]{2,40}", val):
+            items.append({"kind": "tool", "value": val, "label": label, "mark": it.get("mark")})
+        elif kind == "num":
+            digits = re.sub(r"[\s+-]", "", val)
+            if re.fullmatch(r"\d{6,16}", digits):
+                items.append({"kind": "num", "value": norm_number(digits), "label": label, "mark": it.get("mark")})
         elif kind == "tower" and re.fullmatch(r"[0-9A-Za-z-]{3,30}", val):
             items.append({"kind": "tower", "value": val, "label": label, "mark": it.get("mark")})
         elif kind in ("hour",) and re.fullmatch(r"\d{1,2}", val):
@@ -1596,8 +1641,8 @@ def check_context(case_id: str, ctx: Any) -> tuple[dict[str, Any], list[dict[str
             if not fnd or fnd["case_id"] != case_id:
                 raise PermissionError("A marked finding belongs to another case.")
             items.append({"kind": "finding", "value": val, "label": label, "facts": fnd["facts"][:20], "mark": it.get("mark")})
-        elif kind == "text":
-            items.append({"kind": "text", "value": val[:300], "label": label, "mark": it.get("mark")})
+        elif kind in ("text", "note", "node", "link", "bar"):
+            items.append({"kind": kind, "value": val[:300], "label": label, "mark": it.get("mark")})
     out["visible"] = [i for i in items if i.get("visible")]
     items = [i for i in items if not i.get("visible")]
     out["items"] = items
@@ -1641,12 +1686,20 @@ def plan_from_context(q: str, plan: dict[str, Any], ctx: dict[str, Any]) -> dict
             break
         if i["kind"] == "num" and not (plan.get("who") or {}).get("subjects"):
             plan.setdefault("who", {})["subjects"] = [i["value"]]
+        elif i["kind"] == "imei" and not (plan.get("who") or {}).get("subjects"):
+            plan.setdefault("who", {})["subjects"] = [i["value"]]
         elif i["kind"] == "tower":
             plan.setdefault("where", {}).setdefault("towers", []).append(i["value"])
+        elif i["kind"] == "file":
+            plan.setdefault("filters", {}).setdefault("files", []).append(i["value"])
         elif i["kind"] == "hour" and not (plan.get("when") or {}).get("time_from"):
             plan.setdefault("when", {})["time_from"], plan["when"]["time_to"] = f"{i['value']:02d}:00", f"{(i['value'] + 1):02d}:00"
+            if plan.get("measure") is None:
+                plan["measure"] = "list"
         elif i["kind"] == "day" and not (plan.get("when") or {}).get("from"):
             plan.setdefault("when", {})["from"] = plan["when"]["to"] = i["value"]
+            if plan.get("measure") is None:
+                plan["measure"] = "list"
     f = ctx.get("filters") or {}
     if f and (THESE.search(q) or re.search(r"this page|is page|इस पेज", q, re.I)):
         if f.get("number") and not (plan.get("who") or {}).get("subjects"):
@@ -1657,6 +1710,9 @@ def plan_from_context(q: str, plan: dict[str, Any], ctx: dict[str, Any]) -> dict
             plan.setdefault("when", {})["night"] = True
         if f.get("direction") in ("IN", "OUT"):
             plan.setdefault("filters", {})["direction"] = f["direction"]
+    m_ev = re.search(r"/evidence/([A-Za-z0-9._-]+)", str(ctx.get("path") or ""))
+    if m_ev and re.search(r"\bthis file\b|is file|इस फ़ाइल", q, re.I) and not (plan.get("filters") or {}).get("files"):
+        plan.setdefault("filters", {})["files"] = [m_ev.group(1)]
     return plan
 
 
@@ -1794,7 +1850,7 @@ def ask(case_id: str, question: str, officer: str, conv_id: str | None = None, c
             ans = {**ans, "layout": "nothing", "answer": NOT_SHOWN[lang], "sentences": [], "validator": problems}
         ans.update(conversation_id=conv_id, carried=carried, context_used=used, steps=steps, how={**how, "ms": round((time.perf_counter() - t0) * 1000)},
                    plan=plan, question=q)
-        ans["turn"] = conv_add(str(conv_id), q, plan, {k: v for k, v in ans.items() if k in ("layout", "answer", "table", "proof", "lang")}, ctx)
+        ans["turn"] = conv_add(str(conv_id), q, plan, {k: v for k, v in ans.items() if k in ("layout", "answer", "table", "sections", "proof", "lang")}, ctx)
         return ans
 
     seed_figs(figs, subjects, lang)
@@ -1816,14 +1872,57 @@ def ask(case_id: str, question: str, officer: str, conv_id: str | None = None, c
     if assist.INJECTION.search(q):
         how = {"by": "guard"}
         return done({"layout": "nothing", "answer": NOT_SHOWN[lang]})
-    ex = explain(q, lang, ctx, case_id)
-    if ex:
-        how = {"by": "glossary"}
-        plan = {"measure": "explain"}
-        return done(ex)
+
+    ents = pratap_intel.extract_entities(q, ctx)
+    matched_files = pratap_intel.match_files(case_id, q, ctx)
+    has_direct_entity = bool(ents["imeis"] or ents["ips"] or ents["cells"] or matched_files or ctx.get("items"))
+    if not has_direct_entity:
+        ex = explain(q, lang, ctx, case_id)
+        if ex:
+            how = {"by": "glossary"}
+            plan = {"measure": "explain"}
+            return done(ex)
+
+    if pratap_intel.wants_decode(q, ents, ctx):
+        how = {"by": "decoder"}
+        plan = {"measure": "decode"}
+        steps.append("Decoding technical identifier and checking case records")
+        return done(pratap_intel.compose_decode(case_id, q, ents, lang, subjects, figs))
+
+    if pratap_intel.wants_file_keeper(q, matched_files, ctx):
+        how = {"by": "file_keeper"}
+        plan = {"measure": "files"}
+        steps.append("Inspecting uploaded evidence files")
+        return done(pratap_intel.compose_files(case_id, q, matched_files, lang, subjects, figs))
+
+    if has_direct_entity:
+        ex = explain(q, lang, ctx, case_id)
+        if ex and glossary.PAGE_Q.search(q):
+            how = {"by": "glossary"}
+            plan = {"measure": "explain"}
+            return done(ex)
+
     plan = rules_plan(q, case_id, subjects, anchor)
     plan, carried = follow_up(q, plan, last["plan"] if last else None, last["answer"] if last else None, subjects, set(drop or []))
     plan = plan_from_context(q, plan, ctx)
+
+    # Resolve circled non-row UI elements (num, tower, finding, tool, text, node, link, bar) when pointed at directly
+    has_nonrow_marks = any(i.get("kind") != "row" for i in (ctx.get("items") or []))
+    pointing_mark = plan.get("measure") is None or (
+        not (plan.get("when") or {}).get("from") and not (plan.get("when") or {}).get("time_from")
+        and not (plan.get("filters") or {}) and not carried
+        and bool(re.search(r"\b(what is|tell me about|answer|explain|check|details?|who is|what did|ye kya)\b|यह क्या|बताओ", q, re.I))
+    )
+    if has_nonrow_marks and not plan.get("rows") and not plan.get("_compare_marks") and pointing_mark:
+        mk = pratap_intel.compose_marked_entities(case_id, q, ctx, lang, subjects, params, figs)
+        if mk and "_run_analysis" in mk:
+            plan["measure"] = "analysis"
+            plan["analysis"] = mk["_run_analysis"]
+            plan.pop("not_records", None)
+        elif mk:
+            how = mk.get("how") or {"by": "marked"}
+            return done(mk)
+
     if plan.pop("not_records", False) and not plan.get("rows") and not plan.get("_compare_marks") and not ctx.get("items"):
         return done({"layout": "nothing", "answer": NOT_SHOWN[lang]})
     if plan.pop("ambiguous", None) == "time" and not plan.get("when", {}).get("time_from"):

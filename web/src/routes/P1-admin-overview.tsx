@@ -4,6 +4,7 @@ import { admin, officerName } from '../lib/api';
 import { Banner, Load, PageHead, Stats, useApi } from '../components/ui';
 import { fmtBytes, fmtDate, fmtDateTime } from '../lib/format';
 import { t, useLang } from '../i18n';
+import { MissingTerms } from '../pratap/MissingTerms';
 
 export default function AdminOverview() {
   useLang();
@@ -31,6 +32,7 @@ export default function AdminOverview() {
             </ul></section>
             <section className="span-6 panel"><h2 style={{ marginBottom: 8 }}>{t('pg.p1.6')}</h2><ul className="list-ruled">{[['/admin/units', t('adm1.6')], ['/admin/units', t('adm1.7')], ['/admin/roles', t('adm1.8')], ['/admin/retention', t('adm1.9')], ['/admin/backups', t('adm1.10')], ['/admin/system', t('adm1.11')]].map(([to, l]) => <li key={l} className="item"><Link to={to}>{l}</Link></li>)}</ul></section>
           </div>
+          <MissingTerms />
         </>
       );
     }}</Load>
