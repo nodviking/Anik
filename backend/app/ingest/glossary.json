@@ -1,0 +1,2145 @@
+{
+ "about": "ANIK glossary: one source for Pratap's explanations, the column hover cards and the page guides. English and Hindi. Add a term with id, short, en, hi, related and columns (lowercase words that appear in operator headers).",
+ "terms": [
+  {
+   "id": "cdr",
+   "short": "CDR",
+   "en": {
+    "full": "Call Detail Record",
+    "meaning": "One line for each call or SMS of a phone number, given by the telecom operator. It shows who called whom, when, for how long and from which tower.",
+    "example": "Line 14: 7001100001 called 7001800008 on 03-06-2026 at 12:05 PM for 2 min 10 sec."
+   },
+   "hi": {
+    "full": "कॉल डिटेल रिकॉर्ड",
+    "meaning": "किसी नंबर की हर कॉल या SMS की एक पंक्ति, जो टेलीकॉम ऑपरेटर देता है। इसमें किसने किसे, कब, कितनी देर और किस टावर से कॉल किया, यह होता है।",
+    "example": "पंक्ति 14: 7001100001 ने 03-06-2026 को दोपहर 12:05 बजे 7001800008 को 2 मिनट 10 सेकंड कॉल किया।"
+   },
+   "related": [
+    "ipdr",
+    "a_party",
+    "b_party",
+    "tower"
+   ],
+   "columns": []
+  },
+  {
+   "id": "ipdr",
+   "short": "IPDR",
+   "en": {
+    "full": "Internet Protocol Detail Record",
+    "meaning": "One line for each internet session of a phone: which IP address and port it used, from when to when. It does not show which website or what was sent.",
+    "example": "A session of 7001100001 on 12-08-2026 from 9:32 PM to 9:45 PM with public IP 106.0.0.10, port 40001."
+   },
+   "hi": {
+    "full": "इंटरनेट प्रोटोकॉल डिटेल रिकॉर्ड",
+    "meaning": "किसी फ़ोन के हर इंटरनेट सत्र की एक पंक्ति: कौन सा IP पता और पोर्ट, कब से कब तक। इसमें वेबसाइट या भेजी गई सामग्री नहीं होती।",
+    "example": "7001100001 का 12-08-2026 को रात 9:32 से 9:45 तक का सत्र, सार्वजनिक IP 106.0.0.10, पोर्ट 40001।"
+   },
+   "related": [
+    "public_ip",
+    "private_ip",
+    "port",
+    "cgnat"
+   ],
+   "columns": []
+  },
+  {
+   "id": "a_party",
+   "short": "A party",
+   "en": {
+    "full": "The phone the record belongs to (target number)",
+    "meaning": "The number whose records the operator sent. Every row of that file is about this phone.",
+    "example": "In 7001100001_1.csv every row has Target No 7001100001."
+   },
+   "hi": {
+    "full": "A पक्ष (लक्ष्य नंबर)",
+    "meaning": "वह नंबर जिसके रिकॉर्ड ऑपरेटर ने भेजे। उस फ़ाइल की हर पंक्ति इसी फ़ोन की है।",
+    "example": "7001100001_1.csv की हर पंक्ति में Target No 7001100001 है।"
+   },
+   "related": [
+    "b_party",
+    "msisdn"
+   ],
+   "columns": [
+    "target",
+    "a party",
+    "calling party",
+    "msisdn userid"
+   ]
+  },
+  {
+   "id": "b_party",
+   "short": "B party",
+   "en": {
+    "full": "The other number in the call or SMS",
+    "meaning": "The number on the other side: the one called, or the one who called.",
+    "example": "Row: Target 7001100001, B Party 7001800008, Call Type OUT, so 7001100001 called 7001800008."
+   },
+   "hi": {
+    "full": "B पक्ष (दूसरा नंबर)",
+    "meaning": "कॉल या SMS में दूसरी ओर का नंबर: जिसे कॉल किया गया, या जिसने कॉल किया।",
+    "example": "पंक्ति: Target 7001100001, B Party 7001800008, Call Type OUT, यानी 7001100001 ने 7001800008 को कॉल किया।"
+   },
+   "related": [
+    "a_party",
+    "mo",
+    "mt"
+   ],
+   "columns": [
+    "b party",
+    "called party"
+   ]
+  },
+  {
+   "id": "msisdn",
+   "short": "MSISDN",
+   "en": {
+    "full": "Mobile Station International Subscriber Directory Number",
+    "meaning": "The mobile phone number of a SIM, the number people dial.",
+    "example": "MSISDN 7001200002 is Suspect 2's number."
+   },
+   "hi": {
+    "full": "मोबाइल नंबर (MSISDN)",
+    "meaning": "किसी सिम का मोबाइल नंबर, जिसे लोग डायल करते हैं।",
+    "example": "MSISDN 7001200002 संदिग्ध 2 का नंबर है।"
+   },
+   "related": [
+    "a_party",
+    "imsi"
+   ],
+   "columns": [
+    "msisdn",
+    "mobile no",
+    "landline msisdn",
+    "contact no",
+    "alternate contact"
+   ]
+  },
+  {
+   "id": "imei",
+   "short": "IMEI",
+   "en": {
+    "full": "International Mobile Equipment Identity",
+    "meaning": "The ID of the phone handset, not of the SIM. If the SIM moves to another phone, the IMEI changes.",
+    "example": "7001200002 shows a new IMEI from 01-08-2026: the SIM went into another handset."
+   },
+   "hi": {
+    "full": "आईएमईआई (हैंडसेट पहचान)",
+    "meaning": "फ़ोन हैंडसेट की पहचान संख्या, सिम की नहीं। सिम दूसरे फ़ोन में जाए तो IMEI बदल जाता है।",
+    "example": "7001200002 में 01-08-2026 से नया IMEI दिखता है: सिम दूसरे हैंडसेट में गई।"
+   },
+   "related": [
+    "tac",
+    "imsi",
+    "handset_change",
+    "sim_change"
+   ],
+   "columns": [
+    "imei"
+   ]
+  },
+  {
+   "id": "imsi",
+   "short": "IMSI",
+   "en": {
+    "full": "International Mobile Subscriber Identity",
+    "meaning": "The ID stored inside the SIM card. It stays with the SIM even when the number is ported.",
+    "example": "IMSI 404600000039999 is the new SIM in Suspect 3's handset."
+   },
+   "hi": {
+    "full": "आईएमएसआई (सिम पहचान)",
+    "meaning": "सिम कार्ड के अंदर रखी पहचान संख्या। यह सिम के साथ रहती है।",
+    "example": "IMSI 404600000039999 संदिग्ध 3 के हैंडसेट में नई सिम है।"
+   },
+   "related": [
+    "imei",
+    "msisdn"
+   ],
+   "columns": [
+    "imsi"
+   ]
+  },
+  {
+   "id": "tac",
+   "short": "TAC",
+   "en": {
+    "full": "Type Allocation Code",
+    "meaning": "The first 8 digits of an IMEI. They tell the make and model of the handset.",
+    "example": "IMEI 35690000003001 starts with TAC 35690000."
+   },
+   "hi": {
+    "full": "टीएसी (मॉडल कोड)",
+    "meaning": "IMEI के पहले 8 अंक। इनसे हैंडसेट की कंपनी और मॉडल पता चलता है।",
+    "example": "IMEI 35690000003001 का TAC 35690000 है।"
+   },
+   "related": [
+    "imei"
+   ],
+   "columns": []
+  },
+  {
+   "id": "cell_id",
+   "short": "Cell ID",
+   "en": {
+    "full": "Cell identity",
+    "meaning": "The number of one sector of a tower. With LAC it marks where the phone was served from.",
+    "example": "Cell 21007 in CGI 404-70-1402-21007."
+   },
+   "hi": {
+    "full": "सेल आईडी",
+    "meaning": "टावर के एक सेक्टर का नंबर। LAC के साथ यह बताता है कि फ़ोन किस टावर क्षेत्र से जुड़ा था।",
+    "example": "CGI 404-70-1402-21007 में सेल 21007।"
+   },
+   "related": [
+    "cgi",
+    "lac",
+    "tower"
+   ],
+   "columns": []
+  },
+  {
+   "id": "lac",
+   "short": "LAC",
+   "en": {
+    "full": "Location Area Code",
+    "meaning": "A group of towers in one area. It is part of the CGI.",
+    "example": "LAC 1402 in CGI 404-70-1402-21007."
+   },
+   "hi": {
+    "full": "एलएसी (क्षेत्र कोड)",
+    "meaning": "एक इलाके के टावरों का समूह। यह CGI का हिस्सा है।",
+    "example": "CGI 404-70-1402-21007 में LAC 1402।"
+   },
+   "related": [
+    "cgi",
+    "cell_id"
+   ],
+   "columns": []
+  },
+  {
+   "id": "cgi",
+   "short": "CGI",
+   "en": {
+    "full": "Cell Global Identity",
+    "meaning": "The full address of a tower sector: country code, operator code, LAC and cell ID. It shows the tower area, not the exact spot of the phone.",
+    "example": "404-70-1402-21007: India (404), operator 70, LAC 1402, cell 21007."
+   },
+   "hi": {
+    "full": "सीजीआई (टावर का पूरा पता)",
+    "meaning": "टावर सेक्टर का पूरा पता: देश कोड, ऑपरेटर कोड, LAC और सेल आईडी। यह टावर का क्षेत्र बताता है, फ़ोन की सटीक जगह नहीं।",
+    "example": "404-70-1402-21007: भारत (404), ऑपरेटर 70, LAC 1402, सेल 21007।"
+   },
+   "related": [
+    "cell_id",
+    "lac",
+    "first_cell",
+    "tower"
+   ],
+   "columns": [
+    "cgi",
+    "cell global id",
+    "cgi ld"
+   ]
+  },
+  {
+   "id": "first_cell",
+   "short": "First cell",
+   "en": {
+    "full": "Tower at the start of the call",
+    "meaning": "The tower sector that served the phone when the call or session began.",
+    "example": "First CGI 404-70-1402-21001 at 9:40 PM."
+   },
+   "hi": {
+    "full": "पहला सेल",
+    "meaning": "कॉल या सत्र शुरू होते समय फ़ोन को सेवा देने वाला टावर सेक्टर।",
+    "example": "रात 9:40 बजे पहला CGI 404-70-1402-21001।"
+   },
+   "related": [
+    "last_cell",
+    "cgi"
+   ],
+   "columns": [
+    "first cgi",
+    "first cell"
+   ]
+  },
+  {
+   "id": "last_cell",
+   "short": "Last cell",
+   "en": {
+    "full": "Tower at the end of the call",
+    "meaning": "The tower sector that served the phone when the call ended. If it differs from the first cell, the phone moved during the call.",
+    "example": "First cell 21001, last cell 21004: the phone moved during the call."
+   },
+   "hi": {
+    "full": "आख़िरी सेल",
+    "meaning": "कॉल ख़त्म होते समय फ़ोन को सेवा देने वाला टावर सेक्टर। पहले सेल से अलग हो तो फ़ोन कॉल के दौरान चला।",
+    "example": "पहला सेल 21001, आख़िरी 21004: फ़ोन कॉल के दौरान चला।"
+   },
+   "related": [
+    "first_cell",
+    "silent_handover"
+   ],
+   "columns": [
+    "last cgi",
+    "last cell"
+   ]
+  },
+  {
+   "id": "tower",
+   "short": "Tower",
+   "en": {
+    "full": "Mobile tower (cell site)",
+    "meaning": "The mast with antennas that a phone connects to. One tower has several sectors, each with its own cell ID.",
+    "example": "Synthetic site 1, Vaishali Nagar, Ajmer."
+   },
+   "hi": {
+    "full": "टावर",
+    "meaning": "एंटीना वाला खंभा जिससे फ़ोन जुड़ता है। एक टावर में कई सेक्टर होते हैं, हर सेक्टर का अपना सेल आईडी।",
+    "example": "सिंथेटिक साइट 1, वैशाली नगर, अजमेर।"
+   },
+   "related": [
+    "cgi",
+    "sector",
+    "tower_dump",
+    "bts_location"
+   ],
+   "columns": []
+  },
+  {
+   "id": "bts_location",
+   "short": "Tower address",
+   "en": {
+    "full": "BTS location text from the operator",
+    "meaning": "The address or name of the tower site as the operator wrote it.",
+    "example": "First BTS Location: Vaishali Nagar, Ajmer."
+   },
+   "hi": {
+    "full": "टावर का पता",
+    "meaning": "ऑपरेटर द्वारा लिखा टावर साइट का पता या नाम।",
+    "example": "First BTS Location: वैशाली नगर, अजमेर।"
+   },
+   "related": [
+    "tower",
+    "lat_long"
+   ],
+   "columns": [
+    "bts location",
+    "cell desc",
+    "cell id name location",
+    "first cell desc",
+    "last cell desc"
+   ]
+  },
+  {
+   "id": "lat_long",
+   "short": "Tower position",
+   "en": {
+    "full": "Latitude and longitude of the tower",
+    "meaning": "Where the tower stands on the map. The phone can be anywhere in the tower's coverage, often hundreds of metres away.",
+    "example": "26.449900/74.639900 is site 1 in Ajmer."
+   },
+   "hi": {
+    "full": "टावर की स्थिति",
+    "meaning": "नक्शे पर टावर कहाँ है। फ़ोन टावर के कवरेज में कहीं भी हो सकता है, अक्सर सैकड़ों मीटर दूर।",
+    "example": "26.449900/74.639900 अजमेर की साइट 1 है।"
+   },
+   "related": [
+    "tower",
+    "azimuth"
+   ],
+   "columns": [
+    "lat long",
+    "latitude",
+    "longitude"
+   ]
+  },
+  {
+   "id": "tower_dump",
+   "short": "Tower dump",
+   "en": {
+    "full": "All records of one tower for a time",
+    "meaning": "Every phone that used one tower in a set time, given by the operator. Used to find who was near a place.",
+    "example": "Tower dump of 404-70-1402-21007 on 05-08-2026, 6:00 PM to 7:00 PM."
+   },
+   "hi": {
+    "full": "टावर डंप",
+    "meaning": "एक टावर से तय समय में जुड़े सभी फ़ोन के रिकॉर्ड। किसी जगह के पास कौन था, यह देखने के लिए।",
+    "example": "05-08-2026 शाम 6 से 7 बजे तक 404-70-1402-21007 का टावर डंप।"
+   },
+   "related": [
+    "tower",
+    "colocation"
+   ],
+   "columns": []
+  },
+  {
+   "id": "sector",
+   "short": "Sector",
+   "en": {
+    "full": "One face of a tower",
+    "meaning": "A tower is split into sectors, each pointing one way. Each sector has its own cell ID.",
+    "example": "Sector with azimuth 120 points south-east."
+   },
+   "hi": {
+    "full": "सेक्टर",
+    "meaning": "टावर कई हिस्सों में बँटा होता है, हर हिस्सा एक दिशा में। हर सेक्टर का अपना सेल आईडी।",
+    "example": "अज़िमथ 120 वाला सेक्टर दक्षिण-पूर्व की ओर है।"
+   },
+   "related": [
+    "azimuth",
+    "cell_id"
+   ],
+   "columns": []
+  },
+  {
+   "id": "azimuth",
+   "short": "Azimuth",
+   "en": {
+    "full": "Direction of a sector",
+    "meaning": "The compass direction a sector points to, in degrees from north.",
+    "example": "Azimuth 0 points north, 90 east."
+   },
+   "hi": {
+    "full": "अज़िमथ (दिशा)",
+    "meaning": "सेक्टर किस दिशा में है, उत्तर से डिग्री में।",
+    "example": "अज़िमथ 0 उत्तर, 90 पूर्व।"
+   },
+   "related": [
+    "sector"
+   ],
+   "columns": [
+    "azimuth"
+   ]
+  },
+  {
+   "id": "roaming",
+   "short": "Roaming",
+   "en": {
+    "full": "Phone outside its home circle",
+    "meaning": "The phone was used outside the telecom circle where the SIM was issued.",
+    "example": "Roaming circle: Delhi for a Rajasthan SIM."
+   },
+   "hi": {
+    "full": "रोमिंग",
+    "meaning": "फ़ोन अपने होम सर्किल से बाहर इस्तेमाल हुआ।",
+    "example": "राजस्थान सिम के लिए रोमिंग सर्किल: दिल्ली।"
+   },
+   "related": [
+    "circle"
+   ],
+   "columns": [
+    "roam",
+    "roaming"
+   ]
+  },
+  {
+   "id": "circle",
+   "short": "Circle",
+   "en": {
+    "full": "Telecom service area",
+    "meaning": "The state or region a SIM belongs to, like Rajasthan.",
+    "example": "Home circle: Rajasthan."
+   },
+   "hi": {
+    "full": "सर्किल",
+    "meaning": "सिम किस राज्य या क्षेत्र का है, जैसे राजस्थान।",
+    "example": "होम सर्किल: राजस्थान।"
+   },
+   "related": [
+    "roaming"
+   ],
+   "columns": [
+    "home circle",
+    "circle nw",
+    "icr operator"
+   ]
+  },
+  {
+   "id": "mo",
+   "short": "MO",
+   "en": {
+    "full": "Mobile Originated (outgoing)",
+    "meaning": "A call or SMS sent from the target phone.",
+    "example": "Call Type OUT or SMO."
+   },
+   "hi": {
+    "full": "MO (जाने वाली)",
+    "meaning": "लक्ष्य फ़ोन से की गई कॉल या भेजा गया SMS।",
+    "example": "Call Type OUT या SMO।"
+   },
+   "related": [
+    "mt",
+    "call_type"
+   ],
+   "columns": []
+  },
+  {
+   "id": "mt",
+   "short": "MT",
+   "en": {
+    "full": "Mobile Terminated (incoming)",
+    "meaning": "A call or SMS received by the target phone.",
+    "example": "Call Type IN or SMT."
+   },
+   "hi": {
+    "full": "MT (आने वाली)",
+    "meaning": "लक्ष्य फ़ोन पर आई कॉल या SMS।",
+    "example": "Call Type IN या SMT।"
+   },
+   "related": [
+    "mo",
+    "call_type"
+   ],
+   "columns": []
+  },
+  {
+   "id": "call_type",
+   "short": "Call type",
+   "en": {
+    "full": "Voice, SMS or data, incoming or outgoing",
+    "meaning": "What kind of record the row is and its direction.",
+    "example": "Call Type IN, Service Voice: an incoming voice call."
+   },
+   "hi": {
+    "full": "कॉल का प्रकार",
+    "meaning": "पंक्ति किस तरह की है और किस दिशा में: वॉइस, SMS या डेटा, आने वाली या जाने वाली।",
+    "example": "Call Type IN, Service Voice: आने वाली वॉइस कॉल।"
+   },
+   "related": [
+    "mo",
+    "mt",
+    "voice",
+    "sms",
+    "data"
+   ],
+   "columns": [
+    "call type",
+    "service type",
+    "call type in out"
+   ]
+  },
+  {
+   "id": "voice",
+   "short": "Voice",
+   "en": {
+    "full": "Voice call",
+    "meaning": "A normal phone call.",
+    "example": "Service Type: Voice."
+   },
+   "hi": {
+    "full": "वॉइस",
+    "meaning": "सामान्य फ़ोन कॉल।",
+    "example": "Service Type: Voice।"
+   },
+   "related": [
+    "call_type"
+   ],
+   "columns": []
+  },
+  {
+   "id": "sms",
+   "short": "SMS",
+   "en": {
+    "full": "Short Message Service",
+    "meaning": "A text message. Duration is 0.",
+    "example": "Service Type SMS, Duration 0."
+   },
+   "hi": {
+    "full": "एसएमएस",
+    "meaning": "टेक्स्ट मैसेज। इसकी अवधि 0 होती है।",
+    "example": "Service Type SMS, अवधि 0।"
+   },
+   "related": [
+    "call_type",
+    "smsc"
+   ],
+   "columns": []
+  },
+  {
+   "id": "data",
+   "short": "Data",
+   "en": {
+    "full": "Internet use",
+    "meaning": "A row about internet use, not a call.",
+    "example": "Service Type: Data."
+   },
+   "hi": {
+    "full": "डेटा",
+    "meaning": "इंटरनेट इस्तेमाल की पंक्ति, कॉल नहीं।",
+    "example": "Service Type: Data।"
+   },
+   "related": [
+    "ipdr"
+   ],
+   "columns": []
+  },
+  {
+   "id": "duration",
+   "short": "Duration",
+   "en": {
+    "full": "How long the call or session lasted",
+    "meaning": "Length in seconds in the file. ANIK shows it as minutes and seconds.",
+    "example": "Dur(s) 260 is 4 min 20 sec."
+   },
+   "hi": {
+    "full": "अवधि",
+    "meaning": "कॉल या सत्र कितनी देर चला। फ़ाइल में सेकंड में।",
+    "example": "Dur(s) 260 यानी 4 मिनट 20 सेकंड।"
+   },
+   "related": [
+    "call_time"
+   ],
+   "columns": [
+    "dur",
+    "duration"
+   ]
+  },
+  {
+   "id": "call_date",
+   "short": "Date",
+   "en": {
+    "full": "Date of the call or session",
+    "meaning": "The day the record happened, in Indian time (IST). ANIK shows DD-MM-YYYY.",
+    "example": "Call Date 12/08/2026 is 12-08-2026."
+   },
+   "hi": {
+    "full": "तारीख़",
+    "meaning": "रिकॉर्ड किस दिन का है, भारतीय समय (IST) में। ANIK DD-MM-YYYY दिखाता है।",
+    "example": "Call Date 12/08/2026 यानी 12-08-2026।"
+   },
+   "related": [
+    "call_time",
+    "ist"
+   ],
+   "columns": [
+    "date"
+   ]
+  },
+  {
+   "id": "call_time",
+   "short": "Time",
+   "en": {
+    "full": "Time of the call or session",
+    "meaning": "The time the record started, in IST. ANIK shows 12-hour time with AM or PM.",
+    "example": "Call Time 21:40:00 is 9:40 PM."
+   },
+   "hi": {
+    "full": "समय",
+    "meaning": "रिकॉर्ड शुरू होने का समय, IST में। ANIK 12 घंटे का समय AM या PM के साथ दिखाता है।",
+    "example": "Call Time 21:40:00 यानी रात 9:40।"
+   },
+   "related": [
+    "call_date",
+    "ist"
+   ],
+   "columns": [
+    "time",
+    "initiation time",
+    "termination time",
+    "time1"
+   ]
+  },
+  {
+   "id": "ist",
+   "short": "IST",
+   "en": {
+    "full": "Indian Standard Time",
+    "meaning": "All times in ANIK are Indian time, 5 hours 30 minutes ahead of UTC.",
+    "example": "21:40 IST is 9:40 PM in India."
+   },
+   "hi": {
+    "full": "आईएसटी",
+    "meaning": "ANIK में सभी समय भारतीय समय में हैं।",
+    "example": "21:40 IST यानी भारत में रात 9:40।"
+   },
+   "related": [
+    "call_time"
+   ],
+   "columns": []
+  },
+  {
+   "id": "public_ip",
+   "short": "Public IP",
+   "en": {
+    "full": "Internet address seen by websites",
+    "meaning": "The address the operator gives the phone on the internet. Many phones can share one public IP at the same time (CGNAT).",
+    "example": "Source Public IPv4 106.0.0.10."
+   },
+   "hi": {
+    "full": "सार्वजनिक IP",
+    "meaning": "इंटरनेट पर फ़ोन का पता जो ऑपरेटर देता है। एक ही समय कई फ़ोन एक सार्वजनिक IP साझा कर सकते हैं (CGNAT)।",
+    "example": "Source Public IPv4 106.0.0.10।"
+   },
+   "related": [
+    "private_ip",
+    "cgnat",
+    "port"
+   ],
+   "columns": [
+    "public ip",
+    "translated ip",
+    "ip address",
+    "pdp address ipv6",
+    "vowifi"
+   ]
+  },
+  {
+   "id": "private_ip",
+   "short": "Private IP",
+   "en": {
+    "full": "Address inside the operator network",
+    "meaning": "The address of the phone inside the operator's own network. It is not seen on the internet.",
+    "example": "Source Private IPV4 10.12.4.8."
+   },
+   "hi": {
+    "full": "निजी IP",
+    "meaning": "ऑपरेटर के अपने नेटवर्क में फ़ोन का पता। इंटरनेट पर नहीं दिखता।",
+    "example": "Source Private IPV4 10.12.4.8।"
+   },
+   "related": [
+    "public_ip",
+    "cgnat"
+   ],
+   "columns": [
+    "private ip",
+    "pdp address ipv4"
+   ]
+  },
+  {
+   "id": "cgnat",
+   "short": "CGNAT",
+   "en": {
+    "full": "Carrier Grade Network Address Translation",
+    "meaning": "The operator shares one public IP among many phones, telling them apart by port. To find one phone you need the IP, the port and the exact time.",
+    "example": "106.0.0.10 was shared by 650 subscribers on 12-08-2026."
+   },
+   "hi": {
+    "full": "सीजीएनएटी (साझा IP)",
+    "meaning": "ऑपरेटर एक सार्वजनिक IP कई फ़ोन में बाँटता है और पोर्ट से उन्हें अलग करता है। एक फ़ोन तक पहुँचने के लिए IP, पोर्ट और सटीक समय, तीनों चाहिए।",
+    "example": "12-08-2026 को 106.0.0.10 को 650 ग्राहकों ने साझा किया।"
+   },
+   "related": [
+    "public_ip",
+    "port"
+   ],
+   "columns": []
+  },
+  {
+   "id": "port",
+   "short": "Port",
+   "en": {
+    "full": "Number of a connection on an IP",
+    "meaning": "A number from 0 to 65535 that marks one connection on an IP address.",
+    "example": "Public port 40001."
+   },
+   "hi": {
+    "full": "पोर्ट",
+    "meaning": "0 से 65535 तक की संख्या जो एक IP पते पर एक कनेक्शन को पहचानती है।",
+    "example": "सार्वजनिक पोर्ट 40001।"
+   },
+   "related": [
+    "public_ip",
+    "cgnat",
+    "destination"
+   ],
+   "columns": [
+    "port",
+    "port1",
+    "port2"
+   ]
+  },
+  {
+   "id": "source",
+   "short": "Source",
+   "en": {
+    "full": "Where the connection came from",
+    "meaning": "The phone's side of an internet connection: its IP and port.",
+    "example": "Source IP 106.0.0.10, source port 40001."
+   },
+   "hi": {
+    "full": "स्रोत",
+    "meaning": "इंटरनेट कनेक्शन में फ़ोन की तरफ़: उसका IP और पोर्ट।",
+    "example": "Source IP 106.0.0.10, source port 40001।"
+   },
+   "related": [
+    "destination",
+    "port"
+   ],
+   "columns": [
+    "source ip",
+    "source port",
+    "source handset port",
+    "source public port",
+    "translated port"
+   ]
+  },
+  {
+   "id": "destination",
+   "short": "Destination",
+   "en": {
+    "full": "Where the connection went",
+    "meaning": "The server's side of an internet connection. The port hints at the kind of service, not the app.",
+    "example": "Destination port 443 (secure web)."
+   },
+   "hi": {
+    "full": "गंतव्य",
+    "meaning": "इंटरनेट कनेक्शन में सर्वर की तरफ़। पोर्ट सेवा के प्रकार का संकेत देता है, ऐप का नहीं।",
+    "example": "गंतव्य पोर्ट 443 (सुरक्षित वेब)।"
+   },
+   "related": [
+    "source",
+    "port"
+   ],
+   "columns": [
+    "destination"
+   ]
+  },
+  {
+   "id": "session_start",
+   "short": "Session start",
+   "en": {
+    "full": "When the internet session began",
+    "meaning": "Start time of an IPDR session or of a public IP allocation.",
+    "example": "Session Start Time 12-08-2026 9:32 PM."
+   },
+   "hi": {
+    "full": "सत्र शुरू",
+    "meaning": "IPDR सत्र या सार्वजनिक IP आवंटन शुरू होने का समय।",
+    "example": "Session Start Time 12-08-2026 रात 9:32।"
+   },
+   "related": [
+    "session_end",
+    "ipdr"
+   ],
+   "columns": [
+    "session start",
+    "event start time",
+    "start date of public ip",
+    "start time of public ip"
+   ]
+  },
+  {
+   "id": "session_end",
+   "short": "Session end",
+   "en": {
+    "full": "When the internet session ended",
+    "meaning": "End time of an IPDR session or of a public IP allocation.",
+    "example": "Session End Time 12-08-2026 9:45 PM."
+   },
+   "hi": {
+    "full": "सत्र ख़त्म",
+    "meaning": "IPDR सत्र या सार्वजनिक IP आवंटन ख़त्म होने का समय।",
+    "example": "Session End Time 12-08-2026 रात 9:45।"
+   },
+   "related": [
+    "session_start"
+   ],
+   "columns": [
+    "session end",
+    "end date of public ip",
+    "end time of public ip"
+   ]
+  },
+  {
+   "id": "data_volume",
+   "short": "Data volume",
+   "en": {
+    "full": "Bytes sent and received",
+    "meaning": "How much data went up (sent) and down (received) in the session.",
+    "example": "Uplink 2,048 bytes, downlink 18,400 bytes."
+   },
+   "hi": {
+    "full": "डेटा मात्रा",
+    "meaning": "सत्र में कितना डेटा भेजा (अपलिंक) और पाया (डाउनलिंक)।",
+    "example": "अपलिंक 2,048 बाइट, डाउनलिंक 18,400 बाइट।"
+   },
+   "related": [
+    "ipdr"
+   ],
+   "columns": [
+    "downlink",
+    "uplink",
+    "data volume",
+    "total vol"
+   ]
+  },
+  {
+   "id": "apn",
+   "short": "APN",
+   "en": {
+    "full": "Access Point Name",
+    "meaning": "The operator gateway name the phone used for internet, like jionet.",
+    "example": "APN jionet."
+   },
+   "hi": {
+    "full": "एपीएन",
+    "meaning": "इंटरनेट के लिए फ़ोन ने ऑपरेटर का कौन सा गेटवे नाम इस्तेमाल किया, जैसे jionet।",
+    "example": "APN jionet।"
+   },
+   "related": [
+    "gateway"
+   ],
+   "columns": [
+    "access point name",
+    "apn"
+   ]
+  },
+  {
+   "id": "rat",
+   "short": "RAT",
+   "en": {
+    "full": "Radio Access Technology",
+    "meaning": "Whether the phone was on 2G, 3G, 4G or 5G.",
+    "example": "RAT 4G."
+   },
+   "hi": {
+    "full": "आरएटी (नेटवर्क प्रकार)",
+    "meaning": "फ़ोन 2G, 3G, 4G या 5G पर था।",
+    "example": "RAT 4G।"
+   },
+   "related": [],
+   "columns": [
+    "rat",
+    "2g 4g 5g"
+   ]
+  },
+  {
+   "id": "gateway",
+   "short": "Gateway",
+   "en": {
+    "full": "Operator internet gateway",
+    "meaning": "The operator machine that connected the phone to the internet (PGW, GGSN).",
+    "example": "PGW IP address 10.0.0.1."
+   },
+   "hi": {
+    "full": "गेटवे",
+    "meaning": "ऑपरेटर की मशीन जिसने फ़ोन को इंटरनेट से जोड़ा (PGW, GGSN)।",
+    "example": "PGW IP 10.0.0.1।"
+   },
+   "related": [
+    "apn"
+   ],
+   "columns": [
+    "paco gw ip",
+    "pgw ip",
+    "ggsn"
+   ]
+  },
+  {
+   "id": "charging_id",
+   "short": "Charging ID",
+   "en": {
+    "full": "Billing ID of a session",
+    "meaning": "The operator's billing number for one internet session.",
+    "example": "Charging ID 81234567."
+   },
+   "hi": {
+    "full": "चार्जिंग आईडी",
+    "meaning": "एक इंटरनेट सत्र का ऑपरेटर बिलिंग नंबर।",
+    "example": "Charging ID 81234567।"
+   },
+   "related": [
+    "ipdr"
+   ],
+   "columns": [
+    "charging id"
+   ]
+  },
+  {
+   "id": "lrn",
+   "short": "LRN",
+   "en": {
+    "full": "Location Routing Number",
+    "meaning": "Shows which operator now serves the other number, useful when a number was ported.",
+    "example": "LRN 1234, AIR-RJ: the B party is on Airtel Rajasthan."
+   },
+   "hi": {
+    "full": "एलआरएन",
+    "meaning": "बताता है कि दूसरा नंबर अभी किस ऑपरेटर पर है, पोर्ट किए नंबर के लिए उपयोगी।",
+    "example": "LRN 1234, AIR-RJ: B पक्ष एयरटेल राजस्थान पर है।"
+   },
+   "related": [
+    "b_party"
+   ],
+   "columns": [
+    "lrn"
+   ]
+  },
+  {
+   "id": "smsc",
+   "short": "SMSC",
+   "en": {
+    "full": "SMS Centre",
+    "meaning": "The operator centre that passed on an SMS.",
+    "example": "SMSC No 919800000000."
+   },
+   "hi": {
+    "full": "एसएमएससी",
+    "meaning": "ऑपरेटर का केंद्र जिसने SMS आगे भेजा।",
+    "example": "SMSC No 919800000000।"
+   },
+   "related": [
+    "sms"
+   ],
+   "columns": [
+    "smsc",
+    "sms cent"
+   ]
+  },
+  {
+   "id": "call_forwarding",
+   "short": "Call forwarding",
+   "en": {
+    "full": "Number the call was forwarded to",
+    "meaning": "If the call was sent on to another number, that number.",
+    "example": "Call Fow No 9800000001."
+   },
+   "hi": {
+    "full": "कॉल फ़ॉरवर्डिंग",
+    "meaning": "अगर कॉल किसी दूसरे नंबर पर भेजी गई, वह नंबर।",
+    "example": "Call Fow No 9800000001।"
+   },
+   "related": [],
+   "columns": [
+    "call forwarding",
+    "call fow"
+   ]
+  },
+  {
+   "id": "msc",
+   "short": "MSC",
+   "en": {
+    "full": "Mobile Switching Centre",
+    "meaning": "The operator exchange that handled the call.",
+    "example": "MSC ID JPR01."
+   },
+   "hi": {
+    "full": "एमएससी",
+    "meaning": "ऑपरेटर का एक्सचेंज जिसने कॉल संभाली।",
+    "example": "MSC ID JPR01।"
+   },
+   "related": [
+    "trunk_group"
+   ],
+   "columns": [
+    "msc",
+    "switch id"
+   ]
+  },
+  {
+   "id": "trunk_group",
+   "short": "Trunk group",
+   "en": {
+    "full": "Line group between exchanges",
+    "meaning": "The group of lines the call used to enter or leave the exchange (IN TG, OUT TG).",
+    "example": "OUT TG RJBSNL1."
+   },
+   "hi": {
+    "full": "ट्रंक ग्रुप",
+    "meaning": "एक्सचेंज में कॉल आने या जाने के लिए लाइन समूह (IN TG, OUT TG)।",
+    "example": "OUT TG RJBSNL1।"
+   },
+   "related": [
+    "msc"
+   ],
+   "columns": [
+    "in tg",
+    "out tg"
+   ]
+  },
+  {
+   "id": "connection_type",
+   "short": "Connection type",
+   "en": {
+    "full": "Prepaid or postpaid",
+    "meaning": "Whether the SIM is prepaid or postpaid.",
+    "example": "TOC Pre: prepaid."
+   },
+   "hi": {
+    "full": "कनेक्शन प्रकार",
+    "meaning": "सिम प्रीपेड है या पोस्टपेड।",
+    "example": "TOC Pre: प्रीपेड।"
+   },
+   "related": [],
+   "columns": [
+    "toc",
+    "type of conn",
+    "pre post"
+   ]
+  },
+  {
+   "id": "subscriber_details",
+   "short": "Subscriber details",
+   "en": {
+    "full": "Customer details from the operator",
+    "meaning": "Name, address, email or other contacts from the customer form. ANIK does not use these to say who a person is; the IO checks them.",
+    "example": "Name of Person/Organization column in a subscriber sheet."
+   },
+   "hi": {
+    "full": "ग्राहक विवरण",
+    "meaning": "ग्राहक फ़ॉर्म से नाम, पता, ईमेल या अन्य संपर्क। ANIK इनसे किसी की पहचान तय नहीं करता; IO जाँचते हैं।",
+    "example": "ग्राहक शीट में Name of Person/Organization कॉलम।"
+   },
+   "related": [
+    "msisdn"
+   ],
+   "columns": [
+    "name of person",
+    "e mail",
+    "user id for internet"
+   ]
+  },
+  {
+   "id": "mac_id",
+   "short": "MAC ID",
+   "en": {
+    "full": "Hardware address of a device",
+    "meaning": "The network card ID of a device, sometimes given for Wi-Fi or broadband.",
+    "example": "Source MAC-ID 00:1A:2B:3C:4D:5E."
+   },
+   "hi": {
+    "full": "मैक आईडी",
+    "meaning": "किसी उपकरण के नेटवर्क कार्ड की पहचान।",
+    "example": "Source MAC-ID 00:1A:2B:3C:4D:5E।"
+   },
+   "related": [],
+   "columns": [
+    "mac id",
+    "mac"
+   ]
+  },
+  {
+   "id": "protocol",
+   "short": "Protocol",
+   "en": {
+    "full": "Type of internet traffic",
+    "meaning": "TCP or UDP, the way the data was sent.",
+    "example": "Protocol TCP."
+   },
+   "hi": {
+    "full": "प्रोटोकॉल",
+    "meaning": "डेटा भेजने का तरीका, TCP या UDP।",
+    "example": "Protocol TCP।"
+   },
+   "related": [],
+   "columns": [
+    "protocol"
+   ]
+  },
+  {
+   "id": "ip_type",
+   "short": "IP type",
+   "en": {
+    "full": "IPv4 or IPv6, static or dynamic",
+    "meaning": "Which kind of IP address the phone got.",
+    "example": "PDP-type IPv4."
+   },
+   "hi": {
+    "full": "IP प्रकार",
+    "meaning": "फ़ोन को किस तरह का IP पता मिला।",
+    "example": "PDP-type IPv4।"
+   },
+   "related": [
+    "public_ip"
+   ],
+   "columns": [
+    "ip type",
+    "pdp type",
+    "static dynamic"
+   ]
+  },
+  {
+   "id": "tethering",
+   "short": "Hotspot",
+   "en": {
+    "full": "Tethering or hotspot",
+    "meaning": "Whether the phone shared its internet with other devices.",
+    "example": "Tethering/Hotspot Indicator Y."
+   },
+   "hi": {
+    "full": "हॉटस्पॉट",
+    "meaning": "क्या फ़ोन ने अपना इंटरनेट दूसरे उपकरणों से साझा किया।",
+    "example": "Tethering/Hotspot Indicator Y।"
+   },
+   "related": [],
+   "columns": [
+    "tethering",
+    "hotspot"
+   ]
+  },
+  {
+   "id": "sim_type",
+   "short": "SIM type",
+   "en": {
+    "full": "Physical SIM or eSIM",
+    "meaning": "Whether the SIM is a card or an eSIM.",
+    "example": "SIM Type eSIM."
+   },
+   "hi": {
+    "full": "सिम प्रकार",
+    "meaning": "सिम कार्ड है या eSIM।",
+    "example": "SIM Type eSIM।"
+   },
+   "related": [
+    "imsi"
+   ],
+   "columns": [
+    "sim type",
+    "esim"
+   ]
+  },
+  {
+   "id": "serial_no",
+   "short": "Serial number",
+   "en": {
+    "full": "Row number in the operator file",
+    "meaning": "The operator's own counting of rows.",
+    "example": "SR.NO. 15."
+   },
+   "hi": {
+    "full": "क्रम संख्या",
+    "meaning": "ऑपरेटर की अपनी पंक्ति गिनती।",
+    "example": "SR.NO. 15।"
+   },
+   "related": [],
+   "columns": [
+    "sr no"
+   ]
+  },
+  {
+   "id": "sha256",
+   "short": "SHA-256",
+   "en": {
+    "full": "Secure hash of a file",
+    "meaning": "A fingerprint of the file worked out on receipt. If even one letter changes, the fingerprint changes, so it proves the file was not altered.",
+    "example": "993c75dd... for 10000001_10000002_0_1.csv."
+   },
+   "hi": {
+    "full": "SHA-256 (फ़ाइल का फ़िंगरप्रिंट)",
+    "meaning": "फ़ाइल मिलते ही निकाला गया फ़िंगरप्रिंट। एक अक्षर भी बदले तो यह बदल जाता है, इसलिए यह साबित करता है कि फ़ाइल नहीं बदली।",
+    "example": "10000001_10000002_0_1.csv के लिए 993c75dd...।"
+   },
+   "related": [
+    "custody",
+    "section63"
+   ],
+   "columns": []
+  },
+  {
+   "id": "dataset_version",
+   "short": "Dataset version",
+   "en": {
+    "full": "Version of the case data",
+    "meaning": "A number that goes up each time files are added or removed. Answers say which version they used.",
+    "example": "Answer from dataset version 3."
+   },
+   "hi": {
+    "full": "डेटासेट संस्करण",
+    "meaning": "हर बार फ़ाइल जुड़ने या हटने पर बढ़ने वाली संख्या। उत्तर बताते हैं कि किस संस्करण से बने।",
+    "example": "डेटासेट संस्करण 3 से उत्तर।"
+   },
+   "related": [
+    "sha256"
+   ],
+   "columns": []
+  },
+  {
+   "id": "custody",
+   "short": "Chain of custody",
+   "en": {
+    "full": "Record of who handled the evidence",
+    "meaning": "Who sent each file, when and how it was received, and every step after. ANIK keeps it with each file.",
+    "example": "Received from Nodal officer, Airtel, on 02-09-2026 by email."
+   },
+   "hi": {
+    "full": "कस्टडी की कड़ी",
+    "meaning": "हर फ़ाइल किसने भेजी, कब और कैसे मिली, और उसके बाद का हर कदम। ANIK यह हर फ़ाइल के साथ रखता है।",
+    "example": "02-09-2026 को एयरटेल के नोडल अधिकारी से ईमेल द्वारा प्राप्त।"
+   },
+   "related": [
+    "sha256",
+    "section63"
+   ],
+   "columns": []
+  },
+  {
+   "id": "section63",
+   "short": "Section 63 certificate",
+   "en": {
+    "full": "Certificate under Section 63, Bharatiya Sakshya Adhiniyam, 2023",
+    "meaning": "The certificate that electronic records came from a computer in regular, proper use and were not altered. Needed to use them as evidence in court. ANIK drafts it; the officer completes and signs it.",
+    "example": "The draft report ends with the Section 63 certificate page."
+   },
+   "hi": {
+    "full": "धारा 63 प्रमाणपत्र",
+    "meaning": "यह प्रमाणपत्र कि इलेक्ट्रॉनिक रिकॉर्ड नियमित और ठीक चल रहे कंप्यूटर से आए और बदले नहीं गए। अदालत में साक्ष्य के लिए ज़रूरी। ANIK मसौदा बनाता है; अधिकारी पूरा कर हस्ताक्षर करते हैं।",
+    "example": "मसौदा रिपोर्ट के अंत में धारा 63 प्रमाणपत्र का पन्ना है।"
+   },
+   "related": [
+    "sha256",
+    "custody"
+   ],
+   "columns": []
+  },
+  {
+   "id": "colocation",
+   "short": "Co-location",
+   "en": {
+    "full": "Two phones on the same tower at about the same time",
+    "meaning": "Two subjects' phones used the same tower within a few minutes. It means the same coverage area, not that they met.",
+    "example": "Suspect 1 and Suspect 4 on 404-70-1402-21007 on 05-08-2026, 9 minutes apart."
+   },
+   "hi": {
+    "full": "सह-उपस्थिति",
+    "meaning": "दो सब्जेक्ट के फ़ोन कुछ मिनटों के भीतर एक ही टावर पर। मतलब एक ही कवरेज क्षेत्र, मिलना नहीं।",
+    "example": "05-08-2026 को संदिग्ध 1 और संदिग्ध 4 404-70-1402-21007 पर, 9 मिनट के अंतर से।"
+   },
+   "related": [
+    "cotravel",
+    "tower_dump"
+   ],
+   "columns": []
+  },
+  {
+   "id": "cotravel",
+   "short": "Co-travel",
+   "en": {
+    "full": "Two phones moving the same way",
+    "meaning": "Two phones seen on the same towers one after another over time, as if travelling together.",
+    "example": "Both phones moved from site 1 to site 5 within 20 minutes."
+   },
+   "hi": {
+    "full": "सह-यात्रा",
+    "meaning": "दो फ़ोन समय के साथ एक के बाद एक उन्हीं टावरों पर, जैसे साथ यात्रा कर रहे हों।",
+    "example": "दोनों फ़ोन 20 मिनट में साइट 1 से साइट 5 गए।"
+   },
+   "related": [
+    "colocation"
+   ],
+   "columns": []
+  },
+  {
+   "id": "silent_handover",
+   "short": "Silent handover",
+   "en": {
+    "full": "Phone moves tower with no calls",
+    "meaning": "The phone appears on a new tower without any call in between, seen in internet or location updates.",
+    "example": "Last call on site 1, next session on site 3."
+   },
+   "hi": {
+    "full": "साइलेंट हैंडओवर",
+    "meaning": "बीच में कोई कॉल नहीं, फिर भी फ़ोन नए टावर पर दिखता है।",
+    "example": "आख़िरी कॉल साइट 1 पर, अगला सत्र साइट 3 पर।"
+   },
+   "related": [
+    "last_cell"
+   ],
+   "columns": []
+  },
+  {
+   "id": "dark_calls",
+   "short": "Dark calls",
+   "en": {
+    "full": "Internet calls not in the CDR",
+    "meaning": "Calls made through apps over the internet. They do not appear as calls in the CDR, only as internet sessions in the IPDR.",
+    "example": "An IPDR session at 9:40 PM while the CDR shows no call."
+   },
+   "hi": {
+    "full": "डार्क कॉल",
+    "meaning": "इंटरनेट पर ऐप से की गई कॉल। ये CDR में कॉल के रूप में नहीं, केवल IPDR में सत्र के रूप में दिखती हैं।",
+    "example": "रात 9:40 बजे IPDR सत्र, जबकि CDR में कोई कॉल नहीं।"
+   },
+   "related": [
+    "ipdr"
+   ],
+   "columns": []
+  },
+  {
+   "id": "common_numbers",
+   "short": "Common numbers",
+   "en": {
+    "full": "Numbers in touch with several subjects",
+    "meaning": "A number that two or more subjects called or messaged. The more subjects, the more central it is.",
+    "example": "7001800008 is in touch with all 6 suspects."
+   },
+   "hi": {
+    "full": "साझा नंबर",
+    "meaning": "वह नंबर जिससे दो या अधिक सब्जेक्ट ने संपर्क किया। जितने अधिक सब्जेक्ट, उतना केंद्रीय।",
+    "example": "7001800008 सभी 6 संदिग्धों के संपर्क में है।"
+   },
+   "related": [
+    "contacts",
+    "network"
+   ],
+   "columns": []
+  },
+  {
+   "id": "lead_hunter",
+   "short": "Lead Hunter",
+   "en": {
+    "full": "List of things worth checking",
+    "meaning": "ANIK's list of patterns from all analyses, ranked by how many records show them. Each lead must be checked by an officer.",
+    "example": "Lead: new IMEI on 7001200002 from 01-08-2026."
+   },
+   "hi": {
+    "full": "लीड हंटर",
+    "meaning": "सभी विश्लेषणों से जाँचने योग्य बातों की सूची। हर लीड अधिकारी को जाँचनी होती है।",
+    "example": "लीड: 01-08-2026 से 7001200002 पर नया IMEI।"
+   },
+   "related": [
+    "patterns"
+   ],
+   "columns": []
+  },
+  {
+   "id": "contacts",
+   "short": "Who talks to whom",
+   "en": {
+    "full": "Top contacts",
+    "meaning": "Numbers a phone called or messaged most, with counts of calls, SMS and talk time.",
+    "example": "7001100001 talked most with 7001200002."
+   },
+   "hi": {
+    "full": "कौन किससे बात करता है",
+    "meaning": "किसी फ़ोन ने सबसे ज़्यादा किन नंबरों से कॉल या SMS किया, गिनती और बात के समय के साथ।",
+    "example": "7001100001 ने सबसे ज़्यादा 7001200002 से बात की।"
+   },
+   "related": [
+    "common_numbers",
+    "network"
+   ],
+   "columns": []
+  },
+  {
+   "id": "network",
+   "short": "Network graph",
+   "en": {
+    "full": "Picture of who called whom",
+    "meaning": "Circles are numbers, lines join numbers that called or messaged each other. Thicker lines mean more contact.",
+    "example": "The hub 7001800008 sits in the middle with lines to all suspects."
+   },
+   "hi": {
+    "full": "नेटवर्क चित्र",
+    "meaning": "गोले नंबर हैं, रेखाएँ उन्हें जोड़ती हैं जिन्होंने एक दूसरे से संपर्क किया। मोटी रेखा मतलब ज़्यादा संपर्क।",
+    "example": "मुख्य नंबर 7001800008 बीच में, सभी संदिग्धों से रेखाएँ।"
+   },
+   "related": [
+    "contacts",
+    "common_numbers"
+   ],
+   "columns": []
+  },
+  {
+   "id": "night_activity",
+   "short": "Night activity",
+   "en": {
+    "full": "Calls and SMS at night",
+    "meaning": "Calls and SMS between 10 PM and 6 AM, counted per pair of numbers.",
+    "example": "Suspect 1 and Suspect 2: 16 calls at night."
+   },
+   "hi": {
+    "full": "रात की गतिविधि",
+    "meaning": "रात 10 बजे से सुबह 6 बजे तक की कॉल और SMS, हर नंबर जोड़ी के लिए।",
+    "example": "संदिग्ध 1 और संदिग्ध 2: रात में 16 कॉल।"
+   },
+   "related": [
+    "contacts"
+   ],
+   "columns": []
+  },
+  {
+   "id": "handset_change",
+   "short": "Handset change",
+   "en": {
+    "full": "Same number in a different phone",
+    "meaning": "One number seen with more than one IMEI: the SIM was put in another handset.",
+    "example": "7001200002 new IMEI from 01-08-2026."
+   },
+   "hi": {
+    "full": "हैंडसेट बदलना",
+    "meaning": "एक नंबर एक से अधिक IMEI के साथ: सिम दूसरे हैंडसेट में डाली गई।",
+    "example": "7001200002 में 01-08-2026 से नया IMEI।"
+   },
+   "related": [
+    "imei",
+    "sim_change"
+   ],
+   "columns": []
+  },
+  {
+   "id": "sim_change",
+   "short": "SIM change",
+   "en": {
+    "full": "Same phone with a different number",
+    "meaning": "One IMEI seen with more than one number: another SIM was put in the same handset.",
+    "example": "Suspect 3's handset carries 7001300099 from 15-08-2026."
+   },
+   "hi": {
+    "full": "सिम बदलना",
+    "meaning": "एक IMEI एक से अधिक नंबर के साथ: उसी हैंडसेट में दूसरी सिम डाली गई।",
+    "example": "संदिग्ध 3 के हैंडसेट में 15-08-2026 से 7001300099।"
+   },
+   "related": [
+    "imei",
+    "handset_change"
+   ],
+   "columns": []
+  },
+  {
+   "id": "relay",
+   "short": "Sequential relay",
+   "en": {
+    "full": "Call passed on within minutes",
+    "meaning": "A subject gets a call from one person and then calls another within a few minutes, again and again. It shows timing only, not what was said.",
+    "example": "Suspect 1 to Suspect 3 to Suspect 2, 8 times."
+   },
+   "hi": {
+    "full": "क्रमिक रिले",
+    "meaning": "एक सब्जेक्ट को किसी से कॉल आती है और वह कुछ मिनट में दूसरे को कॉल करता है, बार बार। यह केवल समय क्रम है, बातचीत नहीं।",
+    "example": "संदिग्ध 1 से संदिग्ध 3 से संदिग्ध 2, 8 बार।"
+   },
+   "related": [
+    "contacts"
+   ],
+   "columns": []
+  },
+  {
+   "id": "silence",
+   "short": "Collective silence",
+   "en": {
+    "full": "Several phones quiet together",
+    "meaning": "Two or more subjects have no calls, SMS or internet at the same time, longer than usual for them.",
+    "example": "4 subjects silent for 95 minutes on 10-08-2026."
+   },
+   "hi": {
+    "full": "सामूहिक चुप्पी",
+    "meaning": "दो या अधिक सब्जेक्ट के एक ही समय कोई कॉल, SMS या इंटरनेट नहीं, उनके सामान्य से ज़्यादा देर।",
+    "example": "10-08-2026 को 4 सब्जेक्ट 95 मिनट शांत।"
+   },
+   "related": [
+    "patterns"
+   ],
+   "columns": []
+  },
+  {
+   "id": "overlap",
+   "short": "Circle overlap",
+   "en": {
+    "full": "Which subjects share which contacts",
+    "meaning": "Shows exact groups of subjects who call the same outside numbers, and calls to them close in time.",
+    "example": "S1, S2 and S4 all call the courier number."
+   },
+   "hi": {
+    "full": "सर्कल ओवरलैप",
+    "meaning": "कौन से सब्जेक्ट समूह उन्हीं बाहरी नंबरों को कॉल करते हैं, और समय में पास की कॉल।",
+    "example": "S1, S2 और S4 सभी कूरियर नंबर को कॉल करते हैं।"
+   },
+   "related": [
+    "common_numbers"
+   ],
+   "columns": []
+  },
+  {
+   "id": "territory",
+   "short": "Territory matrix",
+   "en": {
+    "full": "Shared usual towers, handsets and IP ranges",
+    "meaning": "Compares each subject's usual day and night towers, handsets and IP ranges to show what they share.",
+    "example": "S2 and S3 share the IP range 49.36.21."
+   },
+   "hi": {
+    "full": "इलाका तालिका",
+    "meaning": "हर सब्जेक्ट के दिन और रात के सामान्य टावर, हैंडसेट और IP रेंज की तुलना।",
+    "example": "S2 और S3 की IP रेंज 49.36.21 साझा है।"
+   },
+   "related": [
+    "tower",
+    "imei"
+   ],
+   "columns": []
+  },
+  {
+   "id": "patterns",
+   "short": "Unusual patterns",
+   "en": {
+    "full": "Bursts, gaps and odd hours",
+    "meaning": "Rules that mark many calls in a short time, long silences, contacts only at night and many very short calls.",
+    "example": "7001100001 made 12 calls in 30 minutes before 9:40 PM on 12-08-2026."
+   },
+   "hi": {
+    "full": "असामान्य पैटर्न",
+    "meaning": "कम समय में कई कॉल, लंबी चुप्पी, केवल रात के संपर्क और बहुत छोटी कई कॉल पहचानने वाले नियम।",
+    "example": "12-08-2026 को रात 9:40 से पहले 30 मिनट में 7001100001 की 12 कॉल।"
+   },
+   "related": [
+    "silence",
+    "night_activity"
+   ],
+   "columns": []
+  },
+  {
+   "id": "subject",
+   "short": "Subject",
+   "en": {
+    "full": "A number or IMEI the case is about",
+    "meaning": "A phone the case is looking at, with a role: suspect, complainant or other. ANIK always shows the role with the label.",
+    "example": "S2, suspect: 7001200002."
+   },
+   "hi": {
+    "full": "सब्जेक्ट",
+    "meaning": "वह फ़ोन जिसकी केस में जाँच हो रही है, भूमिका के साथ: संदिग्ध, शिकायतकर्ता या अन्य।",
+    "example": "S2, संदिग्ध: 7001200002।"
+   },
+   "related": [
+    "bystander"
+   ],
+   "columns": []
+  },
+  {
+   "id": "bystander",
+   "short": "Bystander number",
+   "en": {
+    "full": "A number not in the case",
+    "meaning": "A number of someone not under investigation, for example in a tower dump. Masked by default.",
+    "example": "700******12 in the tower dump."
+   },
+   "hi": {
+    "full": "अन्य व्यक्ति का नंबर",
+    "meaning": "ऐसे व्यक्ति का नंबर जिसकी जाँच नहीं हो रही, जैसे टावर डंप में। डिफ़ॉल्ट रूप से छिपा।",
+    "example": "टावर डंप में 700******12।"
+   },
+   "related": [
+    "subject",
+    "tower_dump"
+   ],
+   "columns": []
+  },
+  {
+   "id": "observation",
+   "short": "Observation",
+   "en": {
+    "full": "Answer kept, not yet checked",
+    "meaning": "An answer saved for later. It is not a finding until an officer opens and ticks every cited row.",
+    "example": "Observation from the question about night calls."
+   },
+   "hi": {
+    "full": "अवलोकन",
+    "meaning": "बाद के लिए रखा उत्तर। जब तक अधिकारी हर उद्धृत पंक्ति खोलकर टिक न करें, यह निष्कर्ष नहीं।",
+    "example": "रात की कॉल वाले प्रश्न से अवलोकन।"
+   },
+   "related": [
+    "finding"
+   ],
+   "columns": []
+  },
+  {
+   "id": "finding",
+   "short": "Finding",
+   "en": {
+    "full": "Checked by an officer",
+    "meaning": "An observation whose every cited row an officer has opened and ticked. Only findings go into the report.",
+    "example": "Finding verified by Insp. Rajveer Shekhawat."
+   },
+   "hi": {
+    "full": "निष्कर्ष",
+    "meaning": "वह अवलोकन जिसकी हर उद्धृत पंक्ति अधिकारी ने खोलकर टिक की। केवल निष्कर्ष रिपोर्ट में जाते हैं।",
+    "example": "इंस्पेक्टर राजवीर शेखावत द्वारा सत्यापित निष्कर्ष।"
+   },
+   "related": [
+    "observation"
+   ],
+   "columns": []
+  },
+  {
+   "id": "status_imported",
+   "short": "Imported",
+   "en": {
+    "full": "File read and ready",
+    "meaning": "The file was read, checked and its rows are in the case.",
+    "example": "Status: Imported, 8,297 rows."
+   },
+   "hi": {
+    "full": "आयात हुई",
+    "meaning": "फ़ाइल पढ़ी गई, जाँची गई और उसकी पंक्तियाँ केस में हैं।",
+    "example": "स्थिति: आयात हुई, 8,297 पंक्तियाँ।"
+   },
+   "related": [
+    "status_review"
+   ],
+   "columns": []
+  },
+  {
+   "id": "status_review",
+   "short": "Needs review",
+   "en": {
+    "full": "File needs a person",
+    "meaning": "ANIK could not be sure of the columns or dates. An officer must check the mapping.",
+    "example": "Status: Needs review, column mapping."
+   },
+   "hi": {
+    "full": "समीक्षा चाहिए",
+    "meaning": "ANIK कॉलम या तारीख़ों पर निश्चित नहीं। अधिकारी को मैपिंग जाँचनी है।",
+    "example": "स्थिति: समीक्षा चाहिए, कॉलम मैपिंग।"
+   },
+   "related": [
+    "status_imported",
+    "status_failed"
+   ],
+   "columns": []
+  },
+  {
+   "id": "status_failed",
+   "short": "Failed",
+   "en": {
+    "full": "File could not be read",
+    "meaning": "The file is damaged or not a known layout. Ask the operator for a fresh copy.",
+    "example": "Status: Failed, damaged spreadsheet."
+   },
+   "hi": {
+    "full": "विफल",
+    "meaning": "फ़ाइल ख़राब है या पहचानी हुई बनावट नहीं। ऑपरेटर से नई प्रति माँगें।",
+    "example": "स्थिति: विफल, ख़राब स्प्रेडशीट।"
+   },
+   "related": [
+    "status_review"
+   ],
+   "columns": []
+  },
+  {
+   "id": "priority",
+   "short": "Priority",
+   "en": {
+    "full": "How urgent the case is",
+    "meaning": "High, medium or low priority, set by the IO.",
+    "example": "High priority."
+   },
+   "hi": {
+    "full": "प्राथमिकता",
+    "meaning": "केस कितना ज़रूरी है: उच्च, मध्यम या कम।",
+    "example": "उच्च प्राथमिकता।"
+   },
+   "related": [],
+   "columns": []
+  },
+  {
+   "id": "legal_hold",
+   "short": "Legal hold",
+   "en": {
+    "full": "Data must not be deleted",
+    "meaning": "The case data is kept even past the usual time because of a court or legal need.",
+    "example": "Legal hold on CR-2026-0301."
+   },
+   "hi": {
+    "full": "कानूनी रोक",
+    "meaning": "अदालत या कानूनी ज़रूरत के कारण केस का डेटा सामान्य समय के बाद भी रखा जाता है।",
+    "example": "CR-2026-0301 पर कानूनी रोक।"
+   },
+   "related": [],
+   "columns": []
+  }
+ ],
+ "pages": [
+  {
+   "id": "home",
+   "path": "/home",
+   "en": {
+    "title": "Home",
+    "what": "Your starting page: the case you worked on last, what needs you first, and numbers for your cases.",
+    "parts": [
+     "The top card opens the case you were working on.",
+     "Tiles count your cases, files waiting and findings to check.",
+     "Search finds any number, IMEI, IP or case."
+    ],
+    "next": "Open a case, or start a new one."
+   },
+   "hi": {
+    "title": "होम",
+    "what": "आपका शुरुआती पन्ना: पिछला केस, सबसे पहले क्या करना है, और आपके केस की गिनती।",
+    "parts": [
+     "ऊपर का कार्ड पिछला केस खोलता है।",
+     "टाइलें केस, बाकी फ़ाइलें और जाँचने वाले निष्कर्ष गिनती हैं।",
+     "खोज किसी भी नंबर, IMEI, IP या केस को ढूँढती है।"
+    ],
+    "next": "कोई केस खोलें या नया बनाएँ।"
+   }
+  },
+  {
+   "id": "cases",
+   "path": "/cases",
+   "en": {
+    "title": "Cases",
+    "what": "Every case you can open, with search and filters. Each case is a folder: evidence, records, analysis, board and findings.",
+    "parts": [
+     "Search by case number, title or FIR.",
+     "Filters narrow by status and priority.",
+     "New case starts the case wizard."
+    ],
+    "next": "Open a case, or press New case."
+   },
+   "hi": {
+    "title": "केस",
+    "what": "वे सभी केस जिन्हें आप खोल सकते हैं, खोज और फ़िल्टर के साथ। हर केस एक फ़ोल्डर है।",
+    "parts": [
+     "केस नंबर, शीर्षक या FIR से खोजें।",
+     "फ़िल्टर स्थिति और प्राथमिकता से छाँटते हैं।",
+     "नया केस विज़ार्ड शुरू करता है।"
+    ],
+    "next": "केस खोलें या नया केस दबाएँ।"
+   }
+  },
+  {
+   "id": "overview",
+   "path": "/cases/:caseId",
+   "en": {
+    "title": "Case overview",
+    "what": "A short picture of the case: subjects, files, date range, and a case summary.",
+    "parts": [
+     "Subjects are the numbers the case is about, each with a role.",
+     "Files shows how many are imported and how many wait.",
+     "Case summary lists checked findings first."
+    ],
+    "next": "Add evidence, or go to Records or Analyse."
+   },
+   "hi": {
+    "title": "केस सारांश",
+    "what": "केस की छोटी तस्वीर: सब्जेक्ट, फ़ाइलें, तारीख़ें और केस सारांश।",
+    "parts": [
+     "सब्जेक्ट वे नंबर हैं जिनकी जाँच हो रही है, भूमिका के साथ।",
+     "फ़ाइलें बताती हैं कितनी आयात हुईं और कितनी बाकी।",
+     "केस सारांश में जाँचे निष्कर्ष पहले।"
+    ],
+    "next": "साक्ष्य जोड़ें, या रिकॉर्ड या विश्लेषण पर जाएँ।"
+   }
+  },
+  {
+   "id": "evidence",
+   "path": "/cases/:caseId/evidence",
+   "en": {
+    "title": "Evidence",
+    "what": "Every file received for this case, with its operator, layout, rows, SHA-256 fingerprint and who sent it.",
+    "parts": [
+     "State shows if a file is imported, needs review or failed.",
+     "Data quality opens the check of each file.",
+     "Add files uploads new CDR, IPDR or tower dumps with custody details."
+    ],
+    "next": "Add files, or open Records to read the rows."
+   },
+   "hi": {
+    "title": "साक्ष्य",
+    "what": "इस केस की हर फ़ाइल, ऑपरेटर, बनावट, पंक्तियाँ, SHA-256 और भेजने वाले के साथ।",
+    "parts": [
+     "स्थिति बताती है फ़ाइल आयात हुई, समीक्षा चाहिए या विफल।",
+     "डेटा गुणवत्ता हर फ़ाइल की जाँच खोलती है।",
+     "फ़ाइलें जोड़ें से नई CDR, IPDR या टावर डंप कस्टडी विवरण के साथ।"
+    ],
+    "next": "फ़ाइलें जोड़ें, या पंक्तियाँ पढ़ने के लिए रिकॉर्ड खोलें।"
+   }
+  },
+  {
+   "id": "upload",
+   "path": "/cases/:caseId/evidence/upload",
+   "en": {
+    "title": "Add evidence",
+    "what": "Upload files from the operator. ANIK checks the layout, counts rows and records who sent them.",
+    "parts": [
+     "Drop files or choose them.",
+     "Fill who sent the file and when it was received.",
+     "The validation report lists anything wrong."
+    ],
+    "next": "Check the report, then open Records."
+   },
+   "hi": {
+    "title": "साक्ष्य जोड़ें",
+    "what": "ऑपरेटर की फ़ाइलें अपलोड करें। ANIK बनावट जाँचता है, पंक्तियाँ गिनता है और भेजने वाले को दर्ज करता है।",
+    "parts": [
+     "फ़ाइलें डालें या चुनें।",
+     "किसने भेजी और कब मिली, भरें।",
+     "जाँच रिपोर्ट गलतियाँ दिखाती है।"
+    ],
+    "next": "रिपोर्ट देखें, फिर रिकॉर्ड खोलें।"
+   }
+  },
+  {
+   "id": "records",
+   "path": "/cases/:caseId/records",
+   "en": {
+    "title": "Records",
+    "what": "Every row of every file. All files shows them in the same columns; one operator or file shows the columns exactly as received.",
+    "parts": [
+     "Presets and filters narrow the rows: night only, one number, a tower, dates.",
+     "Click a row to see it as received and in ANIK's columns.",
+     "CSV and Excel export what is on screen."
+    ],
+    "next": "Filter to what matters, then ask Pratap about the rows or export them."
+   },
+   "hi": {
+    "title": "रिकॉर्ड",
+    "what": "हर फ़ाइल की हर पंक्ति। सभी फ़ाइलें एक जैसे कॉलम में; एक ऑपरेटर या फ़ाइल ठीक वैसे कॉलम में जैसे मिली।",
+    "parts": [
+     "प्रीसेट और फ़िल्टर पंक्तियाँ छाँटते हैं: केवल रात, एक नंबर, एक टावर, तारीख़ें।",
+     "पंक्ति दबाकर उसे मूल रूप में और ANIK कॉलम में देखें।",
+     "CSV और Excel स्क्रीन वाली पंक्तियाँ निकालते हैं।"
+    ],
+    "next": "ज़रूरी पंक्तियाँ छाँटें, फिर प्रताप से पूछें या निर्यात करें।"
+   }
+  },
+  {
+   "id": "analysis",
+   "path": "/cases/:caseId/analysis",
+   "en": {
+    "title": "Analyse",
+    "what": "Cards for each analysis, each with one sentence of what it found and a small chart.",
+    "parts": [
+     "Who talks to whom, common numbers, night activity, handset and SIM changes, IPDR, patterns, co-location, compare files.",
+     "Each card opens the full view.",
+     "Explain says in plain words how to read a view."
+    ],
+    "next": "Open the card that fits your question."
+   },
+   "hi": {
+    "title": "विश्लेषण",
+    "what": "हर विश्लेषण का कार्ड, एक वाक्य और छोटे चार्ट के साथ।",
+    "parts": [
+     "कौन किससे बात करता है, साझा नंबर, रात की गतिविधि, हैंडसेट और सिम बदलाव, IPDR, पैटर्न, सह-उपस्थिति, फ़ाइल तुलना।",
+     "हर कार्ड पूरा दृश्य खोलता है।",
+     "समझाएँ सरल शब्दों में बताता है कि दृश्य कैसे पढ़ें।"
+    ],
+    "next": "अपने प्रश्न से मेल खाने वाला कार्ड खोलें।"
+   }
+  },
+  {
+   "id": "analysis_q",
+   "path": "/cases/:caseId/analysis/q/:tool",
+   "en": {
+    "title": "Analysis view",
+    "what": "One analysis in full: a table and chart built from the records, each row citing its file and line.",
+    "parts": [
+     "Files and Subject at the top choose what is counted.",
+     "Hover a row to see the file and line behind it.",
+     "Explain gives the meaning and the main facts."
+    ],
+    "next": "Add rows to Pratap, or keep a fact as an observation."
+   },
+   "hi": {
+    "title": "विश्लेषण दृश्य",
+    "what": "एक विश्लेषण पूरा: रिकॉर्ड से बनी तालिका और चार्ट, हर पंक्ति फ़ाइल और लाइन के साथ।",
+    "parts": [
+     "ऊपर फ़ाइलें और सब्जेक्ट चुनते हैं क्या गिना जाए।",
+     "पंक्ति पर रखें तो फ़ाइल और लाइन दिखती है।",
+     "समझाएँ अर्थ और मुख्य तथ्य देता है।"
+    ],
+    "next": "पंक्तियाँ प्रताप को दें, या तथ्य को अवलोकन के रूप में रखें।"
+   }
+  },
+  {
+   "id": "map",
+   "path": "/cases/:caseId/analysis/location",
+   "en": {
+    "title": "Map",
+    "what": "The towers that served one subject, in time order. A tower shows an area, not the exact spot of the phone.",
+    "parts": [
+     "Subject picks the phone; Compare with adds a second one.",
+     "Numbered stops follow time order; playback runs through them.",
+     "Rings mark two subjects on one tower within the co-location window."
+    ],
+    "next": "Pick a day of most movement, play it, or export the map for the report."
+   },
+   "hi": {
+    "title": "नक्शा",
+    "what": "एक सब्जेक्ट को सेवा देने वाले टावर, समय के क्रम में। टावर क्षेत्र दिखाता है, फ़ोन की सटीक जगह नहीं।",
+    "parts": [
+     "सब्जेक्ट फ़ोन चुनता है; तुलना दूसरा जोड़ती है।",
+     "क्रमांकित पड़ाव समय के क्रम में; प्लेबैक उन पर चलता है।",
+     "घेरे बताते हैं दो सब्जेक्ट एक टावर पर सह-उपस्थिति समय में।"
+    ],
+    "next": "सबसे ज़्यादा हलचल वाला दिन चुनें, चलाएँ, या रिपोर्ट के लिए नक्शा निर्यात करें।"
+   }
+  },
+  {
+   "id": "network",
+   "path": "/cases/:caseId/network",
+   "en": {
+    "title": "Contact network",
+    "what": "A picture of who called whom across the case.",
+    "parts": [
+     "Circles are numbers; lines join numbers in contact.",
+     "Thicker lines mean more calls and SMS.",
+     "Click a circle to see its contacts."
+    ],
+    "next": "Click the busiest number, or ask Pratap about a link."
+   },
+   "hi": {
+    "title": "संपर्क नेटवर्क",
+    "what": "पूरे केस में किसने किससे बात की, इसका चित्र।",
+    "parts": [
+     "गोले नंबर हैं; रेखाएँ संपर्क वाले नंबर जोड़ती हैं।",
+     "मोटी रेखा मतलब ज़्यादा कॉल और SMS।",
+     "गोला दबाकर उसके संपर्क देखें।"
+    ],
+    "next": "सबसे व्यस्त नंबर दबाएँ, या किसी रेखा के बारे में प्रताप से पूछें।"
+   }
+  },
+  {
+   "id": "boards",
+   "path": "/cases/:caseId/boards",
+   "en": {
+    "title": "Board",
+    "what": "A free board to lay out subjects, places and facts with lines between them, like a crime board.",
+    "parts": [
+     "Drag cards from the tray.",
+     "Each card keeps its citations.",
+     "Versions keep earlier layouts."
+    ],
+    "next": "Add the facts you checked and print the board."
+   },
+   "hi": {
+    "title": "बोर्ड",
+    "what": "सब्जेक्ट, जगहें और तथ्य जोड़ने का खुला बोर्ड, क्राइम बोर्ड की तरह।",
+    "parts": [
+     "ट्रे से कार्ड खींचें।",
+     "हर कार्ड अपने स्रोत रखता है।",
+     "संस्करण पुराने लेआउट रखते हैं।"
+    ],
+    "next": "जाँचे तथ्य जोड़ें और बोर्ड छापें।"
+   }
+  },
+  {
+   "id": "findings",
+   "path": "/cases/:caseId/findings",
+   "en": {
+    "title": "Findings and reports",
+    "what": "Observations kept from answers, findings an officer checked, and the draft report with the Section 63 certificate.",
+    "parts": [
+     "An observation becomes a finding only after every cited row is opened and ticked.",
+     "Only findings go into the report.",
+     "Export PDF and Excel in English or Hindi."
+    ],
+    "next": "Check observations, then export the report."
+   },
+   "hi": {
+    "title": "निष्कर्ष और रिपोर्ट",
+    "what": "उत्तरों से रखे अवलोकन, अधिकारी द्वारा जाँचे निष्कर्ष, और धारा 63 प्रमाणपत्र सहित मसौदा रिपोर्ट।",
+    "parts": [
+     "हर उद्धृत पंक्ति खोलकर टिक करने के बाद ही अवलोकन निष्कर्ष बनता है।",
+     "केवल निष्कर्ष रिपोर्ट में जाते हैं।",
+     "PDF और Excel अंग्रेज़ी या हिंदी में निकालें।"
+    ],
+    "next": "अवलोकन जाँचें, फिर रिपोर्ट निकालें।"
+   }
+  },
+  {
+   "id": "pratap",
+   "path": "/cases/:caseId/pratap",
+   "en": {
+    "title": "AI Inspector Pratap",
+    "what": "Ask anything about the uploaded records in English, Hindi or Hinglish. Every fact in an answer shows the file and line it came from.",
+    "parts": [
+     "Chips above the box show what Pratap is looking at; remove any of them.",
+     "Mark circles rows or towers on any page to ask about exactly those.",
+     "Open in Records shows the same rows."
+    ],
+    "next": "Ask a question, then keep the answer as an observation."
+   },
+   "hi": {
+    "title": "एआई इंस्पेक्टर प्रताप",
+    "what": "अपलोड किए रिकॉर्ड के बारे में अंग्रेज़ी, हिंदी या हिंग्लिश में कुछ भी पूछें। हर तथ्य फ़ाइल और लाइन दिखाता है।",
+    "parts": [
+     "बॉक्स के ऊपर चिप दिखाते हैं प्रताप क्या देख रहे हैं; कोई भी हटाएँ।",
+     "मार्क से किसी भी पन्ने पर पंक्तियाँ या टावर घेरें।",
+     "रिकॉर्ड में खोलें वही पंक्तियाँ दिखाता है।"
+    ],
+    "next": "प्रश्न पूछें, फिर उत्तर को अवलोकन के रूप में रखें।"
+   }
+  },
+  {
+   "id": "audit",
+   "path": "/admin/audit",
+   "en": {
+    "title": "Audit log",
+    "what": "Every action in ANIK, chained so that any change to the log is detected.",
+    "parts": [
+     "Each line says who did what and when.",
+     "Verify chain checks the whole log.",
+     "Filters narrow by officer, case or action."
+    ],
+    "next": "Verify the chain, or filter to one case."
+   },
+   "hi": {
+    "title": "ऑडिट लॉग",
+    "what": "ANIK का हर काम, कड़ी में जुड़ा ताकि लॉग में कोई बदलाव पकड़ा जाए।",
+    "parts": [
+     "हर पंक्ति बताती है किसने क्या और कब किया।",
+     "कड़ी जाँचें पूरा लॉग जाँचता है।",
+     "फ़िल्टर अधिकारी, केस या काम से छाँटते हैं।"
+    ],
+    "next": "कड़ी जाँचें, या एक केस तक छाँटें।"
+   }
+  },
+  {
+   "id": "help",
+   "path": "/help",
+   "en": {
+    "title": "Help",
+    "what": "Articles on every part of ANIK and the keyboard shortcuts.",
+    "parts": [
+     "Search the articles.",
+     "Replay the walkthrough.",
+     "Keyboard shortcuts list every key."
+    ],
+    "next": "Open an article, or ask Pratap."
+   },
+   "hi": {
+    "title": "सहायता",
+    "what": "ANIK के हर हिस्से पर लेख और कीबोर्ड शॉर्टकट।",
+    "parts": [
+     "लेख खोजें।",
+     "परिचय फिर से चलाएँ।",
+     "कीबोर्ड शॉर्टकट हर कुंजी दिखाते हैं।"
+    ],
+    "next": "लेख खोलें, या प्रताप से पूछें।"
+   }
+  }
+ ],
+ "howto": [
+  {
+   "id": "add_evidence",
+   "match": [
+    "how do i add evidence",
+    "add evidence",
+    "upload",
+    "add files",
+    "file kaise",
+    "फ़ाइल कैसे",
+    "साक्ष्य कैसे"
+   ],
+   "en": "Open the case, go to Evidence and press Add files. Choose the operator files, fill who sent them and when they were received, then press Upload. ANIK checks each file and shows a short report.",
+   "hi": "केस खोलें, साक्ष्य पर जाएँ और फ़ाइलें जोड़ें दबाएँ। ऑपरेटर की फ़ाइलें चुनें, किसने भेजी और कब मिली भरें, फिर अपलोड दबाएँ। ANIK हर फ़ाइल जाँचकर छोटी रिपोर्ट दिखाता है।"
+  },
+  {
+   "id": "export_report",
+   "match": [
+    "export report",
+    "make report",
+    "report kaise",
+    "रिपोर्ट कैसे",
+    "download report",
+    "pdf"
+   ],
+   "en": "Open Findings and reports. Check each observation by opening and ticking its cited rows. Then press Export PDF or Export Excel. Only checked findings go into the report.",
+   "hi": "निष्कर्ष और रिपोर्ट खोलें। हर अवलोकन की उद्धृत पंक्तियाँ खोलकर टिक करें। फिर PDF या Excel निकालें दबाएँ। केवल जाँचे निष्कर्ष रिपोर्ट में जाते हैं।"
+  },
+  {
+   "id": "mark",
+   "match": [
+    "how do i mark",
+    "circle",
+    "mark tool",
+    "घेरें",
+    "mark kaise"
+   ],
+   "en": "Press Mark in Pratap's panel, then draw a circle or box around rows, bars or towers. Each mark gets a number and becomes a chip. Ask about it, for example \"compare 1 and 2\".",
+   "hi": "प्रताप के पैनल में मार्क दबाएँ, फिर पंक्तियों, बार या टावरों के चारों ओर घेरा या बॉक्स बनाएँ। हर मार्क को नंबर मिलता है और वह चिप बनता है।"
+  }
+ ]
+}
