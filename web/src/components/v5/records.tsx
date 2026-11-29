@@ -154,7 +154,6 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
     return out;
   }, [sp, op, kind, subj, activeTod, subInfo, spNum, spTower]);
 
-  const groupTotal = d?.group_total ?? d?.total ?? 0;
 
   return (
     <AnalyseFrame>

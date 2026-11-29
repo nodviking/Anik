@@ -114,11 +114,11 @@ X: dict[str, dict[str, Any]] = {
     "en": {"sheets": ("Summary", "Files", "Findings", "Cited rows"), "case": "Case", "title": "Title", "intro": "Introduction", "conclusion": "Conclusion",
            "records": "Records", "first": "First record", "last": "Last record", "verified": "Verified findings", "subjects": "Subjects",
            "files": ["File", "Operator", "Layout", "Record type", "Rows", "SHA-256", "Status", "Received from", "Nodal officer", "Received on", "How received", "Reference"],
-           "findings": ["ID", "Finding", "Verified by", "Fact", "File", "Line"], "rows": ["File", "Line", "Operator", "Layout", "Header as received", "Row as received"]},
+           "findings": ["No.", "Finding", "Verified by", "Fact", "File", "Line"], "rows": ["File", "Line", "Operator", "Layout", "Header as received", "Row as received"]},
     "hi": {"sheets": ("सारांश", "फ़ाइलें", "निष्कर्ष", "उद्धृत पंक्तियाँ"), "case": "केस", "title": "शीर्षक", "intro": "परिचय", "conclusion": "निष्कर्ष टिप्पणी",
            "records": "रिकॉर्ड", "first": "पहला रिकॉर्ड", "last": "आख़िरी रिकॉर्ड", "verified": "सत्यापित निष्कर्ष", "subjects": "सब्जेक्ट",
            "files": ["फ़ाइल", "ऑपरेटर", "लेआउट", "रिकॉर्ड प्रकार", "पंक्तियाँ", "SHA-256", "स्थिति", "किससे प्राप्त", "नोडल अधिकारी", "प्राप्ति की तारीख", "कैसे प्राप्त", "संदर्भ"],
-           "findings": ["आईडी", "निष्कर्ष", "किसने सत्यापित किया", "तथ्य", "फ़ाइल", "लाइन"], "rows": ["फ़ाइल", "लाइन", "ऑपरेटर", "लेआउट", "जैसा मिला वैसा हेडर", "जैसी मिली वैसी पंक्ति"]},
+           "findings": ["क्रमांक", "निष्कर्ष", "किसने सत्यापित किया", "तथ्य", "फ़ाइल", "लाइन"], "rows": ["फ़ाइल", "लाइन", "ऑपरेटर", "लेआउट", "जैसा मिला वैसा हेडर", "जैसी मिली वैसी पंक्ति"]},
 }
 
 
@@ -153,9 +153,9 @@ def report_xlsx(case_id: str, title: str, lang: str = "en") -> bytes:
                    _when(pv.get("received_on", "")), pv.get("medium", ""), pv.get("reference", "")])
     wn = wb.create_sheet(h["sheets"][2])
     wn.append(h["findings"])
-    for f in d["findings"]:
+    for i, f in enumerate(d["findings"], 1):
         for x in f["facts"]:
-            wn.append([f["id"], f["text"], f["verified_by"], x["text"], x["cite"].get("file"), x["cite"].get("line")])
+            wn.append([i, f["text"], f["verified_by"], x["text"], x["cite"].get("file"), x["cite"].get("line")])
     wr = wb.create_sheet(h["sheets"][3])
     wr.append(h["rows"])
     for r in d["rows"]:
@@ -170,12 +170,31 @@ H: dict[str, dict[str, str]] = {
     "en": {"title": "Draft analysis report: {case}", "prepared": "Prepared by {by} on {at} IST. Draft: not for issue until reviewed.", "summary": "Case summary",
            "summary_line": "{rows} records in {files} files, from {first} to {last}.", "subjects": "Subjects", "files": "Evidence files", "file": "File",
            "op": "Operator and layout", "rows": "Rows", "sha": "SHA-256", "received": "Received from, on", "findings": "Verified findings", "none": "No finding has been verified yet.",
-           "verified": "Verified by {who} on {at}.", "source": "Source: {file}, line {line}", "cited": "Cited rows as received", "header": "Header as received", "row": "Row as received", "intro": "Introduction", "conclusion": "Conclusion"},
+           "verified": "Verified by {who} on {at}.", "source": "Source: {file}, line {line}", "cited": "Cited rows as received", "header": "Header as received", "row": "Row as received", "intro": "Introduction", "conclusion": "Conclusion",
+           "capped": "Showing {n} of {total} cited rows. See the Excel report for all rows.", "officer": "Officer: {name}, {designation} ({id})",
+           "cert": "Certificate under Section 63, Bharatiya Sakshya Adhiniyam, 2023 (draft)",
+           "cert_body": (
+               "I, {name}, {designation}, certify that the electronic records listed under Evidence files were produced from the computer system ANIK, which was in regular use for the analysis of call and internet records received from telecom operators. "
+               "During the period of use the system operated properly. "
+               "The records were received as stated against each file, their SHA-256 values were computed on receipt and are shown above, and they were not altered. "
+               "This certificate is a draft and must be reviewed, completed and signed before it is issued."
+           ),
+           "sign": "Signature: ____________________     Place: ____________________     Date: ____________________"},
     "hi": {"title": "मसौदा विश्लेषण रिपोर्ट: {case}", "prepared": "{by} द्वारा {at} IST पर तैयार। मसौदा: समीक्षा से पहले जारी नहीं।", "summary": "केस सारांश",
            "summary_line": "{files} फ़ाइलों में {rows} रिकॉर्ड, {first} से {last} तक।", "subjects": "सब्जेक्ट", "files": "साक्ष्य फ़ाइलें", "file": "फ़ाइल",
            "op": "ऑपरेटर और लेआउट", "rows": "पंक्तियाँ", "sha": "SHA-256", "received": "किससे, कब मिली", "findings": "सत्यापित निष्कर्ष", "none": "अभी कोई निष्कर्ष सत्यापित नहीं हुआ।",
-           "verified": "{who} द्वारा {at} को सत्यापित।", "source": "स्रोत: {file}, लाइन {line}", "cited": "जैसी मिलीं वैसी उद्धृत पंक्तियाँ", "header": "जैसा मिला वैसा हेडर", "row": "जैसी मिली वैसी पंक्ति", "intro": "परिचय", "conclusion": "निष्कर्ष टिप्पणी"},
+           "verified": "{who} द्वारा {at} को सत्यापित।", "source": "स्रोत: {file}, लाइन {line}", "cited": "जैसी मिलीं वैसी उद्धृत पंक्तियाँ", "header": "जैसा मिला वैसा हेडर", "row": "जैसी मिली वैसी पंक्ति", "intro": "परिचय", "conclusion": "निष्कर्ष टिप्पणी",
+           "capped": "{total} में से {n} उद्धृत पंक्तियाँ दिखाई गई हैं। सभी पंक्तियों के लिए Excel रिपोर्ट देखें।", "officer": "अधिकारी: {name}, {designation} ({id})",
+           "cert": "भारतीय साक्ष्य अधिनियम, 2023 की धारा 63 के अंतर्गत प्रमाणपत्र (मसौदा)",
+           "cert_body": (
+               "मैं, {name}, {designation}, प्रमाणित करता/करती हूँ कि साक्ष्य फ़ाइलें शीर्षक के अंतर्गत सूचीबद्ध इलेक्ट्रॉनिक अभिलेख कंप्यूटर प्रणाली ANIK से तैयार किए गए हैं, जो टेलीकॉम ऑपरेटरों से प्राप्त कॉल और इंटरनेट अभिलेखों के विश्लेषण के लिए नियमित उपयोग में थी। "
+               "उपयोग की अवधि में प्रणाली ठीक से कार्य कर रही थी। "
+               "अभिलेख प्रत्येक फ़ाइल के सामने लिखे अनुसार प्राप्त हुए, प्राप्ति पर उनके SHA-256 मान निकाले गए जो ऊपर दिए गए हैं, और उनमें कोई बदलाव नहीं किया गया। "
+               "यह प्रमाणपत्र मसौदा है और जारी करने से पहले इसकी समीक्षा, पूर्ति और हस्ताक्षर आवश्यक हैं।"
+           ),
+           "sign": "हस्ताक्षर: ____________________     स्थान: ____________________     तारीख: ____________________"},
 }
+PDF_ROWS = 50
 
 
 def _when(v: str) -> str:
@@ -199,7 +218,10 @@ def report_pdf(case_id: str, title: str, by: str, lang: str = "en") -> bytes:
     pdf.set_fallback_fonts(["NotoDeva"])
     pdf.set_text_shaping(True)
     pdf.set_title(h["title"].format(case=case_id))
-    pdf.set_author(by)
+    from ..auth.officers import DIRECTORY
+    off = DIRECTORY.get(by, {})
+    name, desig = off.get("name", by), off.get("designation", "")
+    pdf.set_author(name)
     pdf.add_page()
 
     def para(text: str, size: float = 10, bold: bool = False, gap: float = 1.5) -> None:
@@ -210,13 +232,14 @@ def report_pdf(case_id: str, title: str, by: str, lang: str = "en") -> bytes:
     dr = draft(case_id)
     para(h["title"].format(case=case_id), 16, True)
     para(dr["title"] or title, 11)
-    para(h["prepared"].format(by=by, at=time.strftime("%d-%m-%Y %H:%M")), 9)
+    para(h["prepared"].format(by=name, at=time.strftime("%d-%m-%Y %H:%M")), 9)
+    para(h["officer"].format(name=name, designation=desig, id=by), 9)
     sm = d["summary"]
     if dr["intro"]:
         para(h["intro"], 13, True)
         para(dr["intro"], 10)
     para(h["summary"], 13, True)
-    para(h["summary_line"].format(rows=f"{sm['rows']:,}", files=len(sm["per_file"]), first=sm["first"], last=sm["last"]))
+    para(h["summary_line"].format(rows=f"{sm['rows']:,}", files=len(sm["per_file"]), first=_when(str(sm["first"] or "")), last=_when(str(sm["last"] or ""))))
     para(h["subjects"], 13, True)
     for x in d["subjects"]:
         para(f"{x['value']}  {x['label'] or ''}", gap=0.5)
@@ -231,8 +254,8 @@ def report_pdf(case_id: str, title: str, by: str, lang: str = "en") -> bytes:
     para(h["findings"], 13, True)
     if not d["findings"]:
         para(h["none"])
-    for f in d["findings"]:
-        para(f"{f['id']}: {f['text']}", 11, True, 0.5)
+    for i, f in enumerate(d["findings"], 1):
+        para(f"{i}. {f['text']}", 11, True, 0.5)
         para(h["verified"].format(who=f["verified_by"], at=time.strftime("%d-%m-%Y %H:%M", time.localtime(f["verified_at"]))), 9)
         for x in f["facts"]:
             c = x["cite"]
@@ -241,8 +264,14 @@ def report_pdf(case_id: str, title: str, by: str, lang: str = "en") -> bytes:
         para(h["conclusion"], 13, True)
         para(dr["conclusion"], 10)
     para(h["cited"], 13, True)
-    for r in d["rows"]:
+    if len(d["rows"]) > PDF_ROWS:
+        para(h["capped"].format(n=PDF_ROWS, total=len(d["rows"])), 9, True)
+    for r in d["rows"][:PDF_ROWS]:
         para(f"{r['file']}, {h['source'].format(file='', line=r['line']).split(',')[-1].strip()} ({r['operator']} {r['layout']})", 9, True, 0.3)
         para(f"{h['header']}: {r['header'][:1500]}", 7, gap=0.3)
         para(f"{h['row']}: {r['raw'][:1500]}", 7, gap=2)
+    pdf.add_page()
+    para(h["cert"], 13, True)
+    para(h["cert_body"].format(name=name, designation=desig or by), 10, gap=6)
+    para(h["sign"], 9)
     return bytes(pdf.output())

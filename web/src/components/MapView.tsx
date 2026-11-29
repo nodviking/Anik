@@ -1,7 +1,7 @@
 // Offline map: MapLibre GL on the Protomaps basemap served by the unit server (/maps/corridor.pmtiles). No external
 // map service. With no archive installed the map says so and draws the case data on a plain background.
 // Towers are drawn as sector wedges of approximate coverage, never as pins that imply an exact position.
-import { t } from '../i18n';
+import { t, t as tr } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Map as MLMap, Marker, GeoJSONSource } from 'maplibre-gl';
@@ -109,7 +109,7 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
       d.onkeydown = (e) => { if (e.key === 'Enter') onTower?.(t.cell_id); };
       markers.current.push(labelled(new ml.Marker({ element: d, anchor: 'center' }), d).setLngLat([t.lon, t.lat]).addTo(m));
     }
-    for (const r of rings) { const d = document.createElement('div'); d.className = 'ring-mk'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'Same tower within the co-location window'); d.dataset.label = 'Same tower within the co-location window'; markers.current.push(labelled(new ml.Marker({ element: d }), d).setLngLat([r.lon, r.lat]).addTo(m)); }
+    for (const r of rings) { const d = document.createElement('div'); d.className = 'ring-mk'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', tr('map.meet')); d.dataset.label = tr('map.meet'); markers.current.push(labelled(new ml.Marker({ element: d }), d).setLngLat([r.lon, r.lat]).addTo(m)); }
     const renderStops = (arr: MapStop[], cmp: boolean) => {
       const byCell = new Map<string, MapStop[]>();
       for (const s of arr) {
@@ -199,10 +199,10 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
 
   return (
     <div className="mapbox" style={{ height }}>
-      <div ref={el} style={{ position: 'absolute', inset: 0 }} aria-label="Map of tower areas" />
+      <div ref={el} style={{ position: 'absolute', inset: 0 }} aria-label={t('map.label')} />
       <div className="map-caveat" title={t('map.wedge')}>{t('map.caveat')}</div>
-      {base && !base.tiles && <div className="map-banner" role="status">Map tiles not installed. Run <code>make maps</code>. Case data is drawn on a plain background.</div>}
-      {base && base.tiles && !base.fonts && <div className="map-banner" role="status">Map fonts not installed, so place names are hidden. Run <code>make maps</code>.</div>}
+      {base && !base.tiles && <div className="map-banner" role="status">{t('map.noTiles')}</div>}
+      {base && base.tiles && !base.fonts && <div className="map-banner" role="status">{t('map.noFonts')}</div>}
     </div>
   );
 }

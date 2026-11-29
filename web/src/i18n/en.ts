@@ -1328,4 +1328,8 @@ export const en = {
   'brd.styleCall': 'Calls or SMS',
   'brd.styleColoc': 'Same tower (dashed)',
   'brd.styleDevice': 'Same handset or IMEI',
+  'map.noTiles': 'Map background not installed. Tower dots are drawn on a plain background.',
+  'map.noFonts': 'Map place names not installed. Tower dots and stops are still shown.',
+  'map.label': 'Map of tower areas',
+  'map.meet': 'Same tower within the co-location window',
 };
