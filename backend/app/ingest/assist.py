@@ -54,7 +54,7 @@ INTENTS: list[tuple[str, re.Pattern[str]]] = [
     ("ipdr", re.compile(r"\b\d{1,3}(\.\d{1,3}){3}\b|[0-9a-f]{1,4}(:[0-9a-f]{0,4}){3,7}|\bip\b|आईपी|cgnat|shared (ip|address)", re.I)),
     ("services", re.compile(r"\bapps?\b|whatsapp|telegram|service indicator|port 443|destination port|\bapn\b|ऐप", re.I)),
     ("devices", re.compile(r"imei|imie|handset|phone (change|badl)|(sim|phone|mobile|handset) (change|badl|swap)|chang(e[ds]?|ing)\s+(\w+\s+)?(sim|phone|handset|mobile)|"
-                           r"फ़ोन बदल|फोन बदल|सिम बदल|हैंडसेट|device|badl", re.I)),
+                           r"फ़ोन बदल|फोन बदल|सिम बदल|हैंडसेट|device|badl|(new|another|second|different) (sim|handset)|nay[ai] sim|नई सिम|दूसरी सिम", re.I)),
     ("colocation", re.compile(r"same (tower|place|location|cell|area)|together|\bmet\b|meet|mile the|milne|ek saath|saath (the|mein)|एक ही (टावर|जगह)|साथ थे|मिले|co-?locat", re.I)),
     ("patterns", re.compile(r"unusual|odd|strange|suspicious pattern|anomal|switched off|silent|burst|many calls in|lagatar|bahut saare? call|असामान्य|ajeeb|लगातार", re.I)),
     ("between", re.compile(r"between|beech|बीच|calls? (with|to) \d|से (कितनी|कब)", re.I)),
@@ -269,9 +269,11 @@ def _in_question(v: Any, q: str) -> bool:
 
 def _call_model(system: str, question: str) -> tuple[dict[str, Any], str]:
     which = provider.load()["provider"]
-    if which == "groq":
-        m, _ = provider.groq_choose(system, _v5_schema(), question, BUDGET_S)
-        return m, which
+    if which == "groq":  # numbers, IMEIs, IMSIs and IPs never leave the machine: placeholders out, values back in
+        from .pratap import mask, unmask
+        sent, table = mask(question)
+        m, _ = provider.groq_choose(system, _v5_schema(), sent, BUDGET_S)
+        return unmask(m, table), which
     r = httpx.post(ai._local_only(ai.OLLAMA) + "/api/chat", timeout=BUDGET_S, json={
         "model": ai.MODEL, "think": False, "stream": False, "keep_alive": ai.KEEP_ALIVE, "format": _v5_schema(),
         "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 200},

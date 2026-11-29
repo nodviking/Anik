@@ -232,3 +232,7 @@ admin_api.mount(app, officer)
 from .routers import annotations as annotations_api  # noqa: E402
 
 annotations_api.mount(app, officer)
+
+from .routers import pratap as pratap_api  # noqa: E402
+
+pratap_api.mount(app, officer)

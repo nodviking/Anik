@@ -38,6 +38,7 @@ ROUTES: dict[str, dict[str, object]] = {
     "F24": {"path": "/cases/:caseId/analysis/overlap", "roles": ["IO", "AN", "SV", "RV"]},
     "F25": {"path": "/cases/:caseId/analysis/territory", "roles": ["IO", "AN", "SV", "RV"]},
     "G1": {"path": "/cases/:caseId/assistant", "roles": ["IO", "AN", "SV"]},
+    "G2": {"path": "/cases/:caseId/pratap", "roles": ["IO", "AN", "SV"]},
     "H0": {"path": "/boards", "roles": ["IO", "AN", "SV", "RV"]},
     "H1": {"path": "/cases/:caseId/boards", "roles": ["IO", "AN", "SV", "RV"]},
     "H2": {"path": "/cases/:caseId/boards/:boardId", "roles": ["IO", "AN", "SV", "RV"]},
