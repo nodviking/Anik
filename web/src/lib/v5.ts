@@ -183,3 +183,11 @@ export const towerList = {
   upload: async (file: File) => call<TowerUpload>(`/api/v5/towers/upload?${new URLSearchParams({ name: file.name })}`, { method: 'POST', body: await file.arrayBuffer() }),
   map: (token: string, mapping: Record<string, string | null>) => post<TowerMeta>('/api/v5/towers/map', { token, mapping }),
 };
+
+export interface TimelineEvent { at: string; kind: 'handset' | 'sim' | 'colocation' | 'burst'; number: string; other?: string; value?: string; minutes?: number; times?: number; events?: number; cite: Cite }
+export interface Timeline { days: { day: string; events: number }[]; first: string | null; last: string | null; events: TimelineEvent[] }
+export interface ActivityEvent { at: number; officer: string; event: string; file_id?: string; detail: Record<string, string | number> }
+export const v5Workspace = {
+  timeline: (caseId: string, body: Record<string, unknown>) => post<Timeline>(`/api/v5/cases/${encodeURIComponent(caseId)}/timeline`, body),
+  activity: (caseId: string) => call<{ events: ActivityEvent[] }>(`/api/v5/cases/${encodeURIComponent(caseId)}/activity`),
+};

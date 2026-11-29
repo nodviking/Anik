@@ -105,8 +105,8 @@ def plot(who: str) -> list[dict]:
     if who in ("S1", "S4"):  # 5. Suspect 1 and Suspect 4 on the same tower within 15 minutes
         out.append(ev(who, HUB if who == "S1" else POOL[3], MEET + timedelta(minutes=0 if who == "S1" else 9), MEET_CELL, svc="VOICE", direction="OUT"))
     if who == "S1":  # 7. a burst of calls in the half hour before the extortion message, then the message
-        for k in range(10):
-            out.append(ev(who, [HUB, S["S5"]][k % 2], EXTORTION - timedelta(minutes=29 - 3 * k), 0, svc="VOICE", direction="OUT"))
+        for k in range(15):
+            out.append(ev(who, [HUB, S["S5"]][k % 2], EXTORTION - timedelta(minutes=29 - 2 * k), 0, svc="VOICE", direction="OUT"))
         out.append(ev(who, V, EXTORTION, 0, svc="SMS", direction="OUT"))
     if who == "V":
         out.append(ev(who, S["S1"], EXTORTION, 1, svc="SMS", direction="IN"))

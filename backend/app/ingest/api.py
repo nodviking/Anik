@@ -4,6 +4,7 @@ compare and the IPDR lookup. Every route checks role and case membership; every 
 
 from __future__ import annotations
 
+import json
 import re
 import secrets
 import time
@@ -244,6 +245,35 @@ def mount(app: Any, officer: Any) -> None:
         r["ms"] = round((time.time() - t) * 1000)
         audit(o.id, "analysis.run", o.device, case=case_id, analysis=name, files=[f["id"] for f in r.get("files_used", [])], params={k: v for k, v in body.items() if k != "files"})
         return r
+
+    @router.post("/cases/{case_id}/timeline")
+    def case_timeline(case_id: str, body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "analysis.run", case_id)
+        try:
+            return analyses.timeline(query.Scope.of(case_id, body))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @router.get("/cases/{case_id}/activity")
+    def case_activity(case_id: str, limit: int = 40, o: Officer = Depends(officer)) -> dict[str, Any]:
+        """What was done in the case, newest first, for the activity panel. Auditors see it too (metadata only)."""
+        _need(o, "case.read", case_id)
+        from ..auditlog import AUDIT, _load
+        if not AUDIT:
+            _load()
+        out = []
+        for e in reversed(AUDIT):
+            try:
+                b = json.loads(e["body"])
+            except ValueError:
+                continue
+            if b.get("case") != case_id:
+                continue
+            out.append({"at": b.get("at"), "officer": b.get("officer"), "event": b.get("event"), "file_id": b.get("file_id"),
+                        "detail": {k: b[k] for k in ("analysis", "intent", "format", "lang", "finding", "rows", "line") if k in b}})
+            if len(out) >= max(1, min(limit, 200)):
+                break
+        return {"events": out}
 
     @router.get("/cases/{case_id}/summary")
     def case_summary(case_id: str, lang: str = "en", o: Officer = Depends(officer)) -> dict[str, Any]:

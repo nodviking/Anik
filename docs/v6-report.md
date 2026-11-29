@@ -298,3 +298,17 @@ missed a single SMS outside the first 500 contacts, "who will win" was routed to
 missed. The rules score is on questions written alongside the rules, so it is an upper bound; the model scores are the
 ones that carry over to new wording. A first unpaced Groq run hit its free tier rate limit on 7 questions; the rules
 answered those correctly, as designed.
+
+## 4.2 Shell and case workspace
+
+- A dark frame holds a narrow icon rail (Home, Cases, Search, New case, Settings, Help, the officer) and the warm grey
+  stage. Settings has two pill groups, "My settings" and "Unit administration", each with its own pages.
+- A case opens as a workspace: a round close button, the case title and number, and pill tabs Overview, Records,
+  Analyse, Map, Ask, Findings and report. The tabs keep the chosen dates, subject and files.
+- Overview: the subject strip (choose one to filter every tab), the case figures as big numbers with small units, the
+  next step, the investigation timeline (handset and SIM changes, the rarest co-locations, call bursts; each card
+  opens its row; the newest marked in lime) with period pills, then operators, FIR and team.
+- A collapsible activity panel on the right (what was done in the case, newest first; the choice is remembered) and
+  the date scrubber along the bottom: records per day, drag to choose a period, arrow keys move it, Escape clears it.
+  The period goes into the address and every tab uses it.
+- Layout checked at 1024, 1366, 1440 wide without sideways scroll; wide tables and the timeline scroll inside their card.

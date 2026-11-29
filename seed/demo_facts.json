@@ -21,7 +21,7 @@
   {"id": "ip_lookup", "plain": "Public IP 106.0.5.20, port 41234, at 12-08-2026 21:38:10 is Suspect 1.",
    "analysis": "ipdr_lookup", "params": {"ip": "106.0.5.20", "port": 41234, "at": "12-08-2026 21:38:10"}, "expect": {"subscribers": ["7001100001"]},
    "ask": "Who used IP 106.0.5.20 port 41234 at 12-08-2026 21:38:10?"},
-  {"id": "burst", "plain": "Suspect 1 makes 10 calls in the half hour before the extortion message of 12-08-2026 21:40.",
+  {"id": "burst", "plain": "Suspect 1 makes 15 calls in the half hour before the extortion message of 12-08-2026 21:40.",
    "analysis": "patterns", "params": {"subject": "7001100001"}, "expect": {"burst_number": "7001100001", "before": "2026-08-12 21:40:00", "min_events": 8},
    "ask": "Any unusual burst of calls by 7001100001?"}
  ]

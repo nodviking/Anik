@@ -432,3 +432,42 @@ def home(s: Scope) -> dict[str, Any]:
         except Exception as e:  # noqa: BLE001  one card failing does not hide the others
             out[k] = {"error": str(e)[:200]}
     return {"files_used": s.used(), "cards": out, "at": datetime.now().isoformat(timespec="seconds")}
+
+
+def timeline(s: Scope, limit_events: int = 24) -> dict[str, Any]:
+    """The case on one line: records per day (for the date scrubber) and the events worth a look, each cited: handset
+    and SIM changes, the rarest co-locations of two subjects (a pair seen together once matters more than neighbours
+    seen together daily), and call bursts. Facts only; the officer decides what they mean."""
+    con = connect()
+    try:
+        q, a = _base(s, "TRUE")
+        days = [{"day": str(r[0]), "events": int(r[1])} for r in con.execute(f"SELECT start::DATE d, count(*) FROM {q} GROUP BY 1 ORDER BY 1", a).fetchall()]
+    finally:
+        con.close()
+    ev: list[dict[str, Any]] = []
+    try:
+        d = devices(s)
+        for h in d["handset_changes"][:6]:
+            for i in h["imeis"][1:3]:
+                ev.append({"at": i["first"], "kind": "handset", "number": h["number"], "value": i["imei"], "cite": i["cite_first"]})
+        for sm in d["sim_changes"][:4]:
+            for n in sm["numbers"][1:3]:
+                ev.append({"at": n["first"], "kind": "sim", "number": n["number"], "value": sm["imei"], "cite": n["cite_first"]})
+    except (ValueError, KeyError):
+        pass
+    try:
+        co = colocation(s, limit=5000)
+        rare = sorted([p for p in co["pairs"] if p["moments"] <= 5], key=lambda p: p["moments"])[:3]
+        for p in rare:
+            m = next(x for x in co["moments"] if (x["a"], x["b"]) == (p["a"], p["b"]))
+            ev.append({"at": m["at_a"], "kind": "colocation", "number": m["a"], "other": m["b"], "value": m["cell"], "minutes": m["minutes"], "times": p["moments"], "cite": m["cite_a"]})
+    except (ValueError, KeyError):
+        pass
+    try:
+        for x in sorted([p for p in patterns(s)["patterns"] if p["rule"] == "burst"], key=lambda p: -int(p.get("events") or 0))[:3]:
+            ev.append({"at": x["to"], "kind": "burst", "number": x["number"], "events": x["events"], "cite": x.get("cite")})
+    except (ValueError, KeyError):
+        pass
+    ev = [e for e in ev if e.get("at") and e.get("cite")]
+    ev.sort(key=lambda e: str(e["at"]))
+    return {"files_used": s.used(), "days": days, "first": days[0]["day"] if days else None, "last": days[-1]["day"] if days else None, "events": ev[:limit_events]}
