@@ -415,6 +415,33 @@ def run(name: str, s: Scope, p: dict[str, Any]) -> dict[str, Any]:
     return fn(s, **kw)
 
 
+def _spark(k: str, r: dict[str, Any]) -> list[float]:
+    """A few numbers for the card's small chart, from the same result as its sentence."""
+    try:
+        if k == "contacts":
+            return [float(x["events"]) for x in r["contacts"][:8]]
+        if k == "common":
+            return [float(x["subjects"]) for x in r["numbers"][:8]]
+        if k == "night":
+            return [float(x["events"]) for x in r["by_hour"]]
+        if k == "devices":
+            return [float(r["handset_total"]), float(r["sim_total"])]
+        if k == "colocation":
+            return [float(x["moments"]) for x in r["pairs"][:8]]
+        if k == "patterns":
+            counts: dict[str, int] = {}
+            for x in r["patterns"]:
+                counts[x["rule"]] = counts.get(x["rule"], 0) + 1
+            return [float(v) for v in counts.values()]
+        if k == "cgnat":
+            return [float(x["subscribers"]) for x in r["shared"][:8]]
+        if k == "locations":
+            return [float(x["events"]) for x in r["sequence"][:12]]
+    except (KeyError, TypeError):
+        pass
+    return []
+
+
 def home(s: Scope) -> dict[str, Any]:
     """The analysis home: one sentence per question, on the same Files and Subjects selection."""
     out: dict[str, Any] = {}
@@ -428,7 +455,7 @@ def home(s: Scope) -> dict[str, Any]:
                 r = locations(Scope(**{**s.__dict__, "subject": None, "picked": s.picked}), subject=s.subject)
             else:
                 r = fn(Scope(**{**s.__dict__, "picked": s.picked}))
-            out[k] = {"headline": r["headline"], "rows": r["rows"]}
+            out[k] = {"headline": r["headline"], "rows": r["rows"], "spark": _spark(k, r)}
         except Exception as e:  # noqa: BLE001  one card failing does not hide the others
             out[k] = {"error": str(e)[:200]}
     return {"files_used": s.used(), "cards": out, "at": datetime.now().isoformat(timespec="seconds")}

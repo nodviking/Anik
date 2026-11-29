@@ -312,3 +312,29 @@ answered those correctly, as designed.
   the date scrubber along the bottom: records per day, drag to choose a period, arrow keys move it, Escape clears it.
   The period goes into the address and every tab uses it.
 - Layout checked at 1024, 1366, 1440 wide without sideways scroll; wide tables and the timeline scroll inside their card.
+
+## 4.3 Sign-in
+
+One split card on the dark frame: the form on the left (ANIK mark, language picker, the greeting heading the brief names, pill fields for
+Officer ID and password with show or hide, one pill button), an abstract forest and lime field on the right, no social
+buttons. The second factor keeps the same card. All text is in the catalogue.
+
+## 4.4 Pages
+
+- Home: a greeting, Continue on the case worked last (files, records, last work), four counts that open their lists,
+  and "Today in your cases" (the latest events).
+- Cases: the unit server's list with pills (All, Mine, Needing action), search by title, number or FIR, and a table:
+  title and number, crime head, files (and how many wait), records, observations to check, lead officer, last work.
+- Analyse: one card per question with its one sentence and a small chart of the same numbers. Two views added:
+  "Network of shared numbers" and the co-location and patterns views from 3.4.
+- Network: the subjects and the numbers they share; the hub (the number most subjects are in touch with) in lime;
+  choosing a number fills the side panel (who it is in touch with, how often, the source row); Explain on top.
+- Map: compare a second subject on the same map, co-location moments as lime rings with a count, one marker per tower,
+  the last 30 towers unless dates are chosen, Play on the scrubber steps through the days; without map tiles the case
+  data is drawn on a plain background with "Map background not installed".
+- Ask: suggested questions, cited cards, the model badge (3.3).
+- Findings and report: a checklist (observations to check first, then decided ones) beside a report editor (title,
+  introduction, verified findings to include, conclusion), saved on the unit server as you type, with a live preview.
+  The PDF and the Excel carry the draft and use the officer's language for headings, sheet and column names.
+- Settings: "My settings" and "Unit administration" as separate pill groups; the admin pages are plain tables.
+- Saathi: a quieter six step walkthrough on first sign-in (skip any time, replay from Help), in both languages.

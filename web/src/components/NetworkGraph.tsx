@@ -14,7 +14,7 @@ function seed(n: GNode, i: number, all: GNode[]) {
   const a = (Math.abs(h) % 360) * (Math.PI / 180), r = 80 + (Math.abs(h >> 8) % 420);
   return { x: Math.cos(a) * r + (i % 7), y: Math.sin(a) * r };
 }
-export interface GNode { id: string; kind: 'subject' | 'shared' | 'other'; label: string; count: number }
+export interface GNode { id: string; kind: 'subject' | 'shared' | 'other' | 'hub'; label: string; count: number }
 export interface GEdge { from: string; to: string; count: number }
 
 export function NetworkGraph({ nodes, edges, onSelect, height = 560, onReady }: { nodes: GNode[]; edges: GEdge[]; onSelect: (id: string | null) => void; height?: number | string; onReady?: (cy: cytoscape.Core) => void }) {
@@ -34,6 +34,7 @@ export function NetworkGraph({ nodes, edges, onSelect, height = 560, onReady }: 
         { selector: 'node', style: { width: 8, height: 8, 'background-color': ink3, label: '', 'font-family': 'JetBrains Mono', 'font-size': 11, color: ink, 'text-valign': 'bottom', 'text-margin-y': 4 } },
         { selector: 'node[kind = "subject"]', style: { width: 40, height: 40, 'background-color': ink, label: 'data(label)', color: surface, 'font-family': 'Inter', 'font-weight': 700, 'font-size': 16, 'text-valign': 'center', 'text-margin-y': 0 } },
         { selector: 'node[kind = "shared"]', style: { width: 18, height: 18, 'background-color': surface, 'border-width': 3, 'border-color': acc, label: 'data(label)' } },
+        { selector: 'node[kind = "hub"]', style: { width: 34, height: 34, 'background-color': cssVar('--lime'), 'border-width': 6, 'border-color': cssVar('--lime-soft'), label: 'data(label)', 'font-weight': 700 } },
         { selector: 'node.hover', style: { label: 'data(label)', 'text-background-color': surface, 'text-background-opacity': 1, 'text-background-padding': '2px', 'z-index': 10 } },
         { selector: 'node:selected', style: { 'border-width': 4, 'border-color': acc } },
         { selector: 'edge', style: { width: 'data(w)', 'line-color': border, 'curve-style': 'haystack', opacity: 0.85 } },

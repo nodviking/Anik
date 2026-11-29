@@ -1,12 +1,13 @@
 // v5 Ask, findings and draft report on any case. Answers cite file and line for every fact and say so when the
 // uploaded data does not show something. An answer can be kept as an observation; it becomes a finding only after
 // an officer opens and ticks every cited row. The draft report exports as PDF and Excel with the cited rows.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FilePlus } from 'lucide-react';
-import { Banner, Button, Empty, ErrorState, PageHead, Skeleton } from '../ui';
-import { v5Case, v5Outcome, type AskAnswer, type V5Finding } from '../../lib/v5';
+import { Check as Check2, Download, FilePlus, X } from 'lucide-react';
+import { Banner, Button, Empty, ErrorState, Field, PageHead, Skeleton } from '../ui';
+import { v5Case, v5Outcome, type AskAnswer, type ReportDraft, type V5Finding } from '../../lib/v5';
+import { officerName } from '../../lib/api';
 import { ScopeBar, UsedFiles } from './v5ui';
 import type { V5File } from '../../lib/v5';
 import { getLang, t, useLang } from '../../i18n';
@@ -111,21 +112,87 @@ export function V5Findings({ caseId }: { caseId: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
   const dl = async (fmt: 'pdf' | 'xlsx') => { setBusy(fmt); try { await v5Outcome.report(caseId, fmt, getLang()); } finally { setBusy(''); } };
+  const list = q.data || [];
+  const toCheck = list.filter((f) => f.status === 'observation');
+  const done = list.filter((f) => f.status !== 'observation');
   return (
     <div>
       <PageHead title={t('fd.title')} sub={t('fd.sub')} actions={<><Button icon={<Download size={16} />} disabled={!!busy} onClick={() => dl('xlsx')}>{t('fd.excel')}</Button>
-        <Button kind="primary" className="main" icon={<Download size={16} />} disabled={!!busy} onClick={() => dl('pdf')}>{t('fd.pdf')}</Button></>} />
-      {q.isLoading ? <Skeleton /> : q.error ? <ErrorState error={q.error} /> : !q.data?.length ? <Empty text={t('fd.none')} /> : (
-        <ul className="list-ruled">{q.data.map((f) => (
-          <li key={f.id} className="item" style={{ display: 'block' }}>
-            <p><strong>{f.id}</strong> · {t(`fd.status.${f.status}` as 'fd.status.observation')} · <span data-data>{f.text}</span></p>
-            {open === f.id ? <Check caseId={caseId} f={f} onDone={() => { setOpen(null); qc.invalidateQueries({ queryKey: [caseId, 'v5findings'] }); }} />
-              : f.status === 'observation' ? <Button small onClick={() => setOpen(f.id)}>{t('fd.check')}</Button>
-              : <p className="small muted">{t('fd.decided', { who: f.verified_by || '' })}</p>}
-          </li>
-        ))}</ul>
+        <Button kind="primary" icon={<Download size={16} />} disabled={!!busy} onClick={() => dl('pdf')}>{t('fd.pdf')}</Button></>} />
+      {q.isLoading ? <Skeleton /> : q.error ? <ErrorState error={q.error} /> : (
+        <div className="v6findings">
+          <section className="panel" aria-labelledby="chk-h">
+            <h2 id="chk-h">{t('fd.checklist')}</h2>
+            {!list.length ? <Empty text={t('fd.none')} /> : (
+              <ul className="v6check">
+                {[...toCheck, ...done].map((f) => (
+                  <li key={f.id} className={`v6check-item ${f.status}`}>
+                    <span className={`v6check-box ${f.status}`} aria-hidden="true">{f.status === 'finding' ? <Check2 size={14} /> : f.status === 'rejected' ? <X size={14} /> : null}</span>
+                    <div className="grow">
+                      <div className="tiny muted">{f.id} · {t(`fd.status.${f.status}` as 'fd.status.observation')}</div>
+                      <div data-data>{f.text}</div>
+                      {open === f.id ? <Check caseId={caseId} f={f} onDone={() => { setOpen(null); qc.invalidateQueries({ queryKey: [caseId, 'v5findings'] }); }} />
+                        : f.status === 'observation' ? <Button small onClick={() => setOpen(f.id)}>{t('fd.check')}</Button>
+                        : <p className="tiny muted">{t('fd.decided', { who: officerName(f.verified_by || '') })}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <ReportEditor caseId={caseId} verified={list.filter((f) => f.status === 'finding')} />
+        </div>
       )}
     </div>
+  );
+}
+
+/** The report draft: title, introduction, the verified findings to include and a conclusion, saved on the unit server as
+ * you type; the preview below is what the PDF and Excel carry, in the officer's language. */
+function ReportEditor({ caseId, verified }: { caseId: string; verified: V5Finding[] }) {
+  useLang();
+  const q = useQuery({ queryKey: [caseId, 'draft'], queryFn: () => v5Outcome.draft(caseId) });
+  const [d, setD] = useState<ReportDraft | null>(null);
+  const [state, setState] = useState<'saved' | 'saving' | ''>('');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => { if (q.data && !d) setD(q.data); }, [q.data, d]);
+  if (!d) return <Skeleton lines={4} />;
+  const change = (patch: Partial<ReportDraft>) => {
+    const n = { ...d, ...patch };
+    setD(n); setState('saving');
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(async () => { await v5Outcome.saveDraft(caseId, n); setState('saved'); }, 700);
+  };
+  const included = verified.filter((f) => !d.exclude.includes(f.id));
+  return (
+    <section className="v6report" aria-labelledby="rep-h">
+      <div className="panel">
+        <div className="row-between"><h2 id="rep-h">{t('rp.editor')}</h2><span className="tiny muted" aria-live="polite">{state === 'saving' ? t('rp.saving') : state === 'saved' ? t('rp.saved') : ''}</span></div>
+        <Field label={t('rp.title')} id="rp-title"><input id="rp-title" className="input" value={d.title} onChange={(e) => change({ title: e.target.value })} placeholder={t('rp.titleEx')} /></Field>
+        <Field label={t('rp.intro')} help={t('rp.introHelp')} id="rp-intro"><textarea id="rp-intro" className="input" rows={4} value={d.intro} onChange={(e) => change({ intro: e.target.value })} /></Field>
+        <fieldset className="v6include"><legend className="small">{t('rp.include')}</legend>
+          {!verified.length ? <p className="small muted">{t('rp.noVerified')}</p> : verified.map((f) => (
+            <label key={f.id} className="check small"><input type="checkbox" checked={!d.exclude.includes(f.id)} onChange={(e) => change({ exclude: e.target.checked ? d.exclude.filter((x) => x !== f.id) : [...d.exclude, f.id] })} />
+              <span><span className="mono">{f.id}</span> <span data-data>{f.text}</span></span></label>
+          ))}
+        </fieldset>
+        <Field label={t('rp.conclusion')} help={t('rp.conclusionHelp')} id="rp-concl"><textarea id="rp-concl" className="input" rows={3} value={d.conclusion} onChange={(e) => change({ conclusion: e.target.value })} /></Field>
+      </div>
+      <article className="panel v6preview" aria-label={t('rp.preview')}>
+        <div className="tiny muted">{t('rp.preview')}</div>
+        <h3 className="v6preview-t" data-data>{d.title || t('rp.untitled')}</h3>
+        <p className="tiny muted">{t('rp.draftNote')}</p>
+        {d.intro && <><h4>{t('rp.intro')}</h4><p data-data className="pre">{d.intro}</p></>}
+        <h4>{t('rp.findingsH', { n: included.length })}</h4>
+        {!included.length ? <p className="small muted">{t('rp.noVerified')}</p> : included.map((f) => (
+          <div key={f.id} className="v6preview-f"><p><strong>{f.id}</strong> <span data-data>{f.text}</span></p>
+            <ol className="facts small">{f.facts.map((x, i) => <li key={i}>{x.text} <span className="cite">{x.cite.file}, {t('rec.line')} {x.cite.line}</span></li>)}</ol>
+            <p className="tiny muted">{t('fd.decided', { who: officerName(f.verified_by || '') })}</p></div>
+        ))}
+        {d.conclusion && <><h4>{t('rp.conclusion')}</h4><p data-data className="pre">{d.conclusion}</p></>}
+        <p className="tiny muted">{t('rp.rowsNote')}</p>
+      </article>
+    </section>
   );
 }
 

@@ -1,13 +1,13 @@
 // v5 Analyse: the analysis home asks one question per card in plain words and answers it in one sentence; each card
 // opens the full tool. Files and Subject are chosen once at the top and every result says which files it used.
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, Lightbulb } from 'lucide-react';
 import { Button, Empty, ErrorState, PageHead, Skeleton } from '../ui';
 import { v5, type AnalysisResult, type Cite, type V5File } from '../../lib/v5';
 import { CiteLink, ScopeBar, UsedFiles, fmtDur, fmtTs, headline, useScope } from './v5ui';
-import { NetworkGraph } from '../NetworkGraph';
+import { NetworkGraph, type GEdge, type GNode } from '../NetworkGraph';
 import { getLang, t, useLang, type Key } from '../../i18n';
 
 const MapView = lazy(() => import('../MapView'));
@@ -18,6 +18,7 @@ export const QUESTIONS: { tool: string; q: Key; card: string }[] = [
   { tool: 'locations', q: 'aq.locations', card: 'locations' },
   { tool: 'devices', q: 'aq.devices', card: 'devices' },
   { tool: 'night', q: 'aq.night', card: 'night' },
+  { tool: 'network', q: 'aq.network', card: 'common' },
   { tool: 'colocation', q: 'aq.colocation', card: 'colocation' },
   { tool: 'patterns', q: 'aq.patterns', card: 'patterns' },
   { tool: 'ipdr', q: 'aq.ipdr', card: 'cgnat' },
@@ -39,7 +40,7 @@ function useBody(): Record<string, unknown> {
 export function V5AnalysisHome({ caseId, files, subjects }: Ctx) {
   useLang();
   const body = useBody();
-  const q = useQuery({ queryKey: [caseId, 'v5home', body], queryFn: () => v5.analyse<{ cards: Record<string, { headline?: AnalysisResult['headline']; rows?: number; error?: string }>; files_used: AnalysisResult['files_used'] }>(caseId, 'home', body) });
+  const q = useQuery({ queryKey: [caseId, 'v5home', body], queryFn: () => v5.analyse<{ cards: Record<string, { headline?: AnalysisResult['headline']; rows?: number; error?: string; spark?: number[] }>; files_used: AnalysisResult['files_used'] }>(caseId, 'home', body) });
   const s = useScope();
   const qs = s.sp.toString();
   return (
@@ -48,14 +49,15 @@ export function V5AnalysisHome({ caseId, files, subjects }: Ctx) {
       <ScopeBar files={files} subjects={subjects} />
       {q.isLoading ? <Skeleton /> : q.error ? <ErrorState error={q.error} retry={() => q.refetch()} /> : (
         <>
-          <div className="hm-tiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12, marginTop: 12 }}>
+          <div className="v6cards">
             {QUESTIONS.map(({ tool, q: key, card }) => {
               const c = card ? q.data?.cards[card] : undefined;
               const to = tool === 'compare' ? `/cases/${caseId}/analysis/compare?${qs}` : `/cases/${caseId}/analysis/q/${tool}?${qs}`;
               return (
-                <Link key={tool} to={to} className="hm-tile" style={{ display: 'block', padding: 16 }}>
-                  <p className="hm-tile-l"><strong>{t(key)}</strong> <ArrowUpRight size={14} aria-hidden="true" /></p>
-                  <p className="small">{tool === 'compare' ? t('aq.compareLine') : c?.error ? t('an.cardError') : c?.rows === 0 && !Object.keys(c?.headline?.values || {}).length ? t(`an.empty.${card}` as Key) : headline(c?.headline)}</p>
+                <Link key={tool} to={to} className="v6card plain">
+                  <span className="v6card-h"><span>{t(key)}</span><span className="roundbtn small" aria-hidden="true"><ArrowUpRight size={14} /></span></span>
+                  <span className="small v6card-s">{tool === 'compare' ? t('aq.compareLine') : c?.error ? t('an.cardError') : c?.rows === 0 && !Object.keys(c?.headline?.values || {}).length ? t(`an.empty.${card}` as Key) : headline(c?.headline)}</span>
+                  {c?.spark && c.spark.length > 1 && <Spark values={c.spark} />}
                 </Link>
               );
             })}
@@ -78,14 +80,26 @@ export function V5Question({ caseId, files, subjects, tool }: Ctx & { tool: stri
       {ex && <ExplainPanel caseId={caseId} view={tool} onClose={() => setEx(false)} />}
       {tool === 'contacts' ? <Contacts caseId={caseId} files={files} />
         : tool === 'common' ? <Common caseId={caseId} files={files} subjects={subjects} />
-        : tool === 'locations' ? <Locations caseId={caseId} files={files} />
+        : tool === 'locations' ? <Locations caseId={caseId} files={files} subjects={subjects} />
         : tool === 'devices' ? <Devices caseId={caseId} files={files} />
         : tool === 'night' ? <Night caseId={caseId} files={files} />
         : tool === 'ipdr' ? <Ipdr caseId={caseId} files={files} />
         : tool === 'colocation' ? <Colocation caseId={caseId} files={files} />
         : tool === 'patterns' ? <Patterns caseId={caseId} files={files} />
+        : tool === 'network' ? <Network caseId={caseId} files={files} subjects={subjects} />
         : <Empty text={t('an.noTool')} />}
     </div>
+  );
+}
+
+/** A card's small chart: bars of the same numbers as its sentence, scaled to the largest. */
+function Spark({ values }: { values: number[] }) {
+  const max = Math.max(...values, 1);
+  const w = 100 / values.length;
+  return (
+    <svg className="v6spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+      {values.map((v, i) => <rect key={i} x={i * w + w * 0.15} y={32 - Math.max(1.5, (30 * v) / max)} width={w * 0.7} height={Math.max(1.5, (30 * v) / max)} rx={1} />)}
+    </svg>
   );
 }
 
@@ -112,6 +126,51 @@ export function ExplainPanel({ caseId, view, onClose }: { caseId: string; view: 
         </aside>
       )}
     </>
+  );
+}
+
+type CommonRow = { number: string; subjects: number; who: string[]; events: number; per_subject: Record<string, number>; first: string; cite: Cite };
+/** The network of the subjects and the numbers they share: the busiest shared number (the hub) in lime; choose any
+ * number to see who it is in touch with, each with a source row. */
+function Network({ caseId, files, subjects }: Ctx) {
+  useLang();
+  const q = useRun<AnalysisResult & { numbers: CommonRow[] }>(caseId, 'common');
+  const [sel, setSel] = useState<string | null>(null);
+  const nm = names(files);
+  const lab = Object.fromEntries(subjects.map((x) => [x.value, (x.label || '').split(/[,(]/)[0].trim()]));
+  const graph = useMemo(() => {
+    const rows = (q.data?.numbers || []).slice(0, 30);
+    if (!rows.length) return null;
+    const hub = rows[0].number;
+    const subs = new Set(rows.flatMap((r) => r.who));
+    const tag = (v: string) => { const l = lab[v] || ''; const n = l.match(/\d+/)?.[0]; return l ? (n ? `${l[0]}${n}` : l[0]) : v.slice(-4); };
+    const nodes: GNode[] = [...subs].map((v) => ({ id: v, kind: 'subject', label: tag(v), count: 0 }));
+    for (const r of rows) nodes.push({ id: r.number, kind: r.number === hub ? 'hub' : 'shared', label: r.number, count: r.events });
+    const edges: GEdge[] = rows.flatMap((r) => r.who.map((w) => ({ from: w, to: r.number, count: r.per_subject?.[w] || 1 })));
+    return { nodes, edges, hub, rows };
+  }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Result q={q} empty="an.empty.common">{() => !graph ? null : (
+      <div className="v6net">
+        <NetworkGraph height={560} nodes={graph.nodes} edges={graph.edges} onSelect={setSel} />
+        <aside className="panel v6net-side" aria-live="polite">
+          {(() => {
+            const id = sel || graph.hub;
+            const r = graph.rows.find((x) => x.number === id);
+            if (!r) return <><h3 className="mono">{lab[id] || id}</h3><p className="small muted">{t('net.subject', { n: id })}</p></>;
+            return (
+              <>
+                <div className="tiny muted">{id === graph.hub ? t('net.hub') : t('net.shared')}</div>
+                <h3 className="mono" style={{ marginTop: 4 }}>{r.number}</h3>
+                <p className="small">{t('net.touch', { n: r.subjects, events: r.events })}</p>
+                <ul className="list-ruled small">{r.who.map((w) => <li key={w} className="item"><span className="grow">{lab[w] || w} <span className="mono tiny muted">{w}</span></span><span className="num">{r.per_subject?.[w] ?? ''}</span></li>)}</ul>
+                <CiteLink c={r.cite} names={nm} caseId={caseId} />
+              </>
+            );
+          })()}
+        </aside>
+      </div>
+    )}</Result>
   );
 }
 
@@ -219,28 +278,52 @@ function Common({ caseId, files, subjects }: Ctx) {
 }
 
 type Point = { at: string; cell: string; lat: number | null; lon: number | null; place: string | null; number: string; cite: Cite; service: string; other: string | null };
-function Locations({ caseId, files }: { caseId: string; files: V5File[] }) {
+type Seq = { cell: string; first: string; last: string; events: number; lat: number | null; lon: number | null; place: string | null; cite: Cite };
+type LocResult = AnalysisResult & { points: Point[]; sequence: Seq[]; placed: number; unknown_count?: number };
+function Locations({ caseId, files, subjects }: Ctx) {
   useLang();
   const s = useScope();
-  const q = useRun<AnalysisResult & { points: Point[]; sequence: { cell: string; first: string; last: string; events: number; lat: number | null; lon: number | null; place: string | null; cite: Cite }[]; placed: number }>(caseId, 'locations', {}, !!s.subject);
+  const cmp = s.sp.get('compare') || '';
+  const q = useRun<LocResult>(caseId, 'locations');
+  const q2 = useRun<LocResult>(caseId, 'locations', { subject: cmp }, !!cmp && !!s.subject);
+  const meet = useRun<AnalysisResult & { moments: { cell: string; a: string; b: string; at_a: string; minutes: number }[] }>(caseId, 'colocation', { subjects: [s.subject, cmp], subject: '' }, !!cmp && !!s.subject);
   const nm = names(files);
   if (!s.subject) return <Empty text={t('loc.pickSubject')} />;
+  // one marker per tower, numbered in the order of the last visit, so repeated visits do not pile up
+  const stopsOf = (d: LocResult | undefined) => {
+    const seq = (d?.sequence || []).filter((x) => x.lat != null && x.lon != null).slice(-30);
+    const last = new Map(seq.map((x) => [x.cell, x]));
+    return [...last.values()];
+  };
   return (
     <Result q={q} empty="an.empty.locations">{(d) => {
-      const placed = d.sequence.filter((x) => x.lat != null && x.lon != null);
+      const placed = stopsOf(d);
+      const other = stopsOf(q2.data);
+      const pos = Object.fromEntries([...d.sequence, ...(q2.data?.sequence || [])].filter((x) => x.lat != null).map((x) => [x.cell, [x.lat, x.lon] as [number, number]]));
+      const rings = [...new Set((meet.data?.moments || []).map((m) => m.cell))].filter((c) => pos[c]).map((c) => ({ lat: pos[c][0], lon: pos[c][1] }));
+      const all = [...placed, ...other];
       return (
         <>
-          {placed.length > 0 && (
+          <div className="row small" style={{ gap: 8, flexWrap: 'wrap', margin: '8px 0' }}>
+            <label className="row" style={{ gap: 6 }}>{t('loc.compare')}
+              <select className="input" style={{ width: 'auto' }} value={cmp} onChange={(e) => s.set('compare', e.target.value)}>
+                <option value="">{t('loc.noCompare')}</option>
+                {subjects.filter((x) => x.value !== s.subject).map((x) => <option key={x.value} value={x.value}>{x.value} {(x.label || '').split(/[,(]/)[0]}</option>)}
+              </select></label>
+            {cmp && meet.data && <span className="badge-pill lime">{t('loc.meetN', { n: meet.data.moments.length })}</span>}
+          </div>
+          {all.length > 0 && (
             <Suspense fallback={<Skeleton />}>
-              <MapView height={420} towers={[...new Map(placed.map((x) => [x.cell, { cell_id: x.cell, area: x.place || x.cell, lat: x.lat!, lon: x.lon! }])).values()]}
-                stops={placed.slice(0, 200).map((x, i) => ({ n: i + 1, lat: x.lat!, lon: x.lon!, label: `${fmtTs(x.first)} ${x.place || x.cell}`, cell: x.cell }))} />
+              <MapView height={460} towers={[...new Map(all.map((x) => [x.cell, { cell_id: x.cell, area: x.place || x.cell, lat: x.lat!, lon: x.lon! }])).values()]}
+                stops={placed.map((x, i) => ({ n: i + 1, lat: x.lat!, lon: x.lon!, label: `${fmtTs(x.first)} ${x.place || x.cell}`, cell: x.cell }))}
+                compare={other.map((x, i) => ({ n: i + 1, lat: x.lat!, lon: x.lon!, label: `${fmtTs(x.first)} ${x.place || x.cell}`, cell: x.cell }))} rings={rings} />
             </Suspense>
           )}
-          <p className="small muted">{t('loc.caveat')} {t('loc.placed', { n: d.placed, total: d.points.length })}</p>
-          {(d as { unknown_count?: number }).unknown_count ? <p className="small">{t('loc.unknown', { n: (d as { unknown_count?: number }).unknown_count ?? 0 })} <Link to="/reference/towers">{t('loc.importTowers')}</Link></p> : null}
+          <p className="small muted">{t('loc.caveat')} {t('loc.placed', { n: d.placed, total: d.points.length })} {d.sequence.length > 30 ? t('loc.last30') : ''}</p>
+          {d.unknown_count ? <p className="small">{t('loc.unknown', { n: d.unknown_count })} <Link to="/reference/towers">{t('loc.importTowers')}</Link></p> : null}
           <h3>{t('loc.sequence')}</h3>
           <div className="tablewrap"><table><thead><tr><th>#</th><th>{t('loc.cell')}</th><th>{t('loc.place')}</th><th>{t('ct.first')}</th><th>{t('ct.last')}</th><th className="num">{t('ct.events')}</th><th>{t('an.source')}</th></tr></thead>
-            <tbody>{d.sequence.slice(0, 300).map((x, i) => <tr key={i}><td>{i + 1}</td><td className="mono">{x.cell}</td><td className="small">{x.lat == null ? t('loc.posUnknown') : x.place || ''}</td><td className="small">{fmtTs(x.first)}</td><td className="small">{fmtTs(x.last)}</td><td className="num">{x.events}</td><td><CiteLink c={x.cite} names={nm} caseId={caseId} /></td></tr>)}</tbody></table></div>
+            <tbody>{d.sequence.slice(-300).map((x, i) => <tr key={i}><td>{i + 1}</td><td className="mono">{x.cell}</td><td className="small">{x.lat == null ? t('loc.posUnknown') : x.place || ''}</td><td className="small">{fmtTs(x.first)}</td><td className="small">{fmtTs(x.last)}</td><td className="num">{x.events}</td><td><CiteLink c={x.cite} names={nm} caseId={caseId} /></td></tr>)}</tbody></table></div>
         </>
       );
     }}</Result>

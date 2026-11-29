@@ -341,6 +341,38 @@ def mount(app: Any, officer: Any) -> None:
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
+    @router.get("/cases")
+    def case_list(o: Officer = Depends(officer)) -> dict[str, Any]:
+        """The cases this officer may open, with what each holds and when it was last worked on."""
+        from ..auditlog import AUDIT, _load
+        if not AUDIT:
+            _load()
+        touched: dict[str, float] = {}
+        for e in reversed(AUDIT):
+            try:
+                cid = json.loads(e["body"]).get("case")
+                at = json.loads(e["body"]).get("at")
+            except ValueError:
+                continue
+            if cid and cid not in touched:
+                touched[cid] = at or 0
+        out = []
+        for c in store.cases():
+            if not allowed(o, "case.read", c["id"]):
+                continue
+            fs = store.files(c["id"])
+            q = [f["quality"] for f in fs if f.get("quality")]
+            found = outcome.list_(c["id"])
+            members = store.members(c["id"])
+            b = c["body"]
+            out.append({"id": c["id"], "title": c["title"], "crime_head": b.get("crime_head"), "severity": b.get("severity"), "fir": b.get("fir"), "ps": b.get("ps"),
+                        "lead": next((m[0] for m in members if m[1] == "Lead IO"), c["created_by"]), "mine": any(m[0] == o.id for m in members),
+                        "files": len(fs), "rows": sum(x.get("rows", 0) for x in q), "waiting": sum(f["status"] in ("failed", "needs mapping") for f in fs),
+                        "observations": sum(x["status"] == "observation" for x in found), "findings": sum(x["status"] == "finding" for x in found),
+                        "created_at": c["created_at"], "last_at": touched.get(c["id"], c["created_at"])})
+        out.sort(key=lambda x: -x["last_at"])
+        return {"cases": out}
+
     @router.get("/home")
     def home(o: Officer = Depends(officer)) -> dict[str, Any]:
         """Home counts over the officer's cases on the unit server: cases needing action, observations to verify,
@@ -355,8 +387,30 @@ def mount(app: Any, officer: Any) -> None:
                 verify += len(obs)
             if obs or any(f["status"] in ("failed", "needs mapping") for f in fs):
                 need.add(c["id"])
-        last = max(mine, key=lambda c: c["created_at"], default=None)
-        return {"cases": len(mine), "need_action": len(need), "to_verify": verify, "processing": busy, "last": {"id": last["id"], "title": last["title"]} if last else None}
+        from ..auditlog import AUDIT, _load
+        if not AUDIT:
+            _load()
+        ids = {c["id"] for c in mine}
+        today: list[dict[str, Any]] = []
+        touched: dict[str, float] = {}
+        skip = {"records.viewed", "evidence.viewed", "analysis.run", "case.summary.viewed", "analysis.explained", "record.viewed"}
+        for e in reversed(AUDIT):
+            try:
+                b = json.loads(e["body"])
+            except ValueError:
+                continue
+            if b.get("case") not in ids:
+                continue
+            touched.setdefault(b["case"], b.get("at") or 0)
+            if b.get("event") in skip or len(today) >= 6:
+                continue
+            today.append({"at": b.get("at"), "officer": b.get("officer"), "event": b.get("event"), "case": b["case"]})
+            if len(today) >= 6 and len(touched) >= len(ids):
+                break
+        last = max(mine, key=lambda c: touched.get(c["id"], c["created_at"]), default=None)
+        lq = [f["quality"] for f in store.files(last["id"]) if f.get("quality")] if last else []
+        return {"cases": len(mine), "need_action": len(need), "to_verify": verify, "processing": busy, "today": today,
+                "last": {"id": last["id"], "title": last["title"], "rows": sum(x.get("rows", 0) for x in lq), "files": len(lq), "at": touched.get(last["id"], last["created_at"])} if last else None}
 
     @router.get("/cases/{case_id}/overview")
     def overview(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
@@ -413,6 +467,16 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(404, "No such observation.")
         return outcome.cited_rows(case_id, f["facts"])
 
+    @router.get("/cases/{case_id}/report/draft")
+    def report_draft(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "case.read", case_id)
+        return outcome.draft(case_id)
+
+    @router.post("/cases/{case_id}/report/draft")
+    def report_draft_save(case_id: str, body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "finding.create", case_id)
+        return outcome.save_draft(case_id, body, o.id)
+
     @router.get("/cases/{case_id}/report.{fmt}")
     def report(case_id: str, fmt: str, lang: str = "en", o: Officer = Depends(officer)) -> Response:
         _need(o, "records.export", case_id)
@@ -420,7 +484,7 @@ def mount(app: Any, officer: Any) -> None:
         if fmt == "pdf":
             data, mime = outcome.report_pdf(case_id, title, o.id, "hi" if lang == "hi" else "en"), "application/pdf"
         elif fmt == "xlsx":
-            data, mime = outcome.report_xlsx(case_id, title), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            data, mime = outcome.report_xlsx(case_id, title, "hi" if lang == "hi" else "en"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         else:
             raise HTTPException(404, "PDF or Excel only.")
         audit(o.id, "report.exported", o.device, case=case_id, format=fmt, bytes=len(data))

@@ -66,6 +66,22 @@ def decide(fid: str, by: str, verify: bool, checked: int, note: str) -> dict[str
     return get(fid) or {}
 
 
+def draft(case_id: str) -> dict[str, Any]:
+    """The officer's report draft: title, introduction, conclusion and the verified findings to include (all by default)."""
+    d: dict[str, Any] = state.kv_get(f"report_draft:{case_id}") or {}
+    return {"title": d.get("title") or "", "intro": d.get("intro") or "", "conclusion": d.get("conclusion") or "", "exclude": d.get("exclude") or [],
+            "saved_at": d.get("saved_at"), "saved_by": d.get("saved_by")}
+
+
+def save_draft(case_id: str, body: dict[str, Any], by: str) -> dict[str, Any]:
+    intro, concl = str(body.get("intro") or "")[:6000], str(body.get("conclusion") or "")[:6000]
+    d: dict[str, Any] = {"title": str(body.get("title") or "")[:200], "intro": intro, "conclusion": concl,
+         "exclude": [str(x) for x in (body.get("exclude") or [])][:200], "saved_at": time.time(), "saved_by": by}
+    state.kv_set(f"report_draft:{case_id}", d)
+    audit(by, "report.draft.saved", None, case=case_id, chars=len(intro) + len(concl))
+    return draft(case_id)
+
+
 def cited_rows(case_id: str, facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Each cited row exactly as received, with its file and line."""
     out = []
@@ -89,38 +105,59 @@ def _summary(case_id: str) -> dict[str, Any]:
     summ = analyses.summary(s)
     files = store.files(case_id)
     subs = store.subjects(case_id)
-    found = [f for f in list_(case_id) if f["status"] == "finding"]
+    ex = set(draft(case_id)["exclude"])
+    found = [f for f in list_(case_id) if f["status"] == "finding" and f["id"] not in ex]
     return {"summary": summ, "files": files, "subjects": subs, "findings": found, "rows": [r for f in found for r in cited_rows(case_id, f["facts"])]}
 
 
-def report_xlsx(case_id: str, title: str) -> bytes:
+X: dict[str, dict[str, Any]] = {
+    "en": {"sheets": ("Summary", "Files", "Findings", "Cited rows"), "case": "Case", "title": "Title", "intro": "Introduction", "conclusion": "Conclusion",
+           "records": "Records", "first": "First record", "last": "Last record", "verified": "Verified findings", "subjects": "Subjects",
+           "files": ["File", "Operator", "Layout", "Record type", "Rows", "SHA-256", "Status", "Received from", "Nodal officer", "Received on", "How received", "Reference"],
+           "findings": ["ID", "Finding", "Verified by", "Fact", "File", "Line"], "rows": ["File", "Line", "Operator", "Layout", "Header as received", "Row as received"]},
+    "hi": {"sheets": ("सारांश", "फ़ाइलें", "निष्कर्ष", "उद्धृत पंक्तियाँ"), "case": "केस", "title": "शीर्षक", "intro": "परिचय", "conclusion": "निष्कर्ष टिप्पणी",
+           "records": "रिकॉर्ड", "first": "पहला रिकॉर्ड", "last": "आख़िरी रिकॉर्ड", "verified": "सत्यापित निष्कर्ष", "subjects": "सब्जेक्ट",
+           "files": ["फ़ाइल", "ऑपरेटर", "लेआउट", "रिकॉर्ड प्रकार", "पंक्तियाँ", "SHA-256", "स्थिति", "किससे प्राप्त", "नोडल अधिकारी", "प्राप्ति की तारीख", "कैसे प्राप्त", "संदर्भ"],
+           "findings": ["आईडी", "निष्कर्ष", "किसने सत्यापित किया", "तथ्य", "फ़ाइल", "लाइन"], "rows": ["फ़ाइल", "लाइन", "ऑपरेटर", "लेआउट", "जैसा मिला वैसा हेडर", "जैसी मिली वैसी पंक्ति"]},
+}
+
+
+def report_xlsx(case_id: str, title: str, lang: str = "en") -> bytes:
+    """The draft report as Excel, sheet and column names in the officer's language; record values as received."""
     from openpyxl import Workbook
+    h = X.get(lang, X["en"])
     d = _summary(case_id)
+    dr = draft(case_id)
     wb = Workbook()
     ws = wb.active
-    ws.title = "Summary"
-    ws.append(["Case", case_id])
-    ws.append(["Title", title])
-    ws.append(["Records", d["summary"]["rows"]])
-    ws.append(["First record", d["summary"]["first"]])
-    ws.append(["Last record", d["summary"]["last"]])
-    ws.append(["Verified findings", len(d["findings"])])
+    ws.title = h["sheets"][0]
+    ws.append([h["case"], case_id])
+    ws.append([h["title"], dr["title"] or title])
+    if dr["intro"]:
+        ws.append([h["intro"], dr["intro"]])
+    ws.append([h["records"], d["summary"]["rows"]])
+    ws.append([h["first"], d["summary"]["first"]])
+    ws.append([h["last"], d["summary"]["last"]])
+    ws.append([h["verified"], len(d["findings"])])
+    if dr["conclusion"]:
+        ws.append([h["conclusion"], dr["conclusion"]])
     ws.append([])
-    ws.append(["Subjects"])
-    for s in d["subjects"]:
-        ws.append([s["value"], s["kind"], s["label"]])
-    wf = wb.create_sheet("Files")
-    wf.append(["File", "Operator", "Layout", "Record type", "Rows", "SHA-256", "Status", "Received from", "Received on", "How received"])
+    ws.append([h["subjects"]])
+    for x in d["subjects"]:
+        ws.append([x["value"], x["kind"], x["label"]])
+    wf = wb.create_sheet(h["sheets"][1])
+    wf.append(h["files"])
     for f in d["files"]:
         pv = f.get("provenance") or {}
-        wf.append([f["name"], f["operator"], f["layout"], f["kind"], (f["quality"] or {}).get("rows"), f["sha256"], f["status"], pv.get("sender", ""), pv.get("received_on", ""), pv.get("medium", "")])
-    wn = wb.create_sheet("Findings")
-    wn.append(["ID", "Finding", "Verified by", "Fact", "File", "Line"])
+        wf.append([f["name"], f["operator"], f["layout"], f["kind"], (f["quality"] or {}).get("rows"), f["sha256"], f["status"], pv.get("sender", ""), pv.get("nodal_officer", ""),
+                   _when(pv.get("received_on", "")), pv.get("medium", ""), pv.get("reference", "")])
+    wn = wb.create_sheet(h["sheets"][2])
+    wn.append(h["findings"])
     for f in d["findings"]:
         for x in f["facts"]:
             wn.append([f["id"], f["text"], f["verified_by"], x["text"], x["cite"].get("file"), x["cite"].get("line")])
-    wr = wb.create_sheet("Cited rows")
-    wr.append(["File", "Line", "Operator", "Layout", "Header as received", "Row as received"])
+    wr = wb.create_sheet(h["sheets"][3])
+    wr.append(h["rows"])
     for r in d["rows"]:
         wr.append([r["file"], r["line"], r["operator"], r["layout"], r["header"], r["raw"]])
     buf = io.BytesIO()
@@ -133,11 +170,11 @@ H: dict[str, dict[str, str]] = {
     "en": {"title": "Draft analysis report: {case}", "prepared": "Prepared by {by} on {at} IST. Draft: not for issue until reviewed.", "summary": "Case summary",
            "summary_line": "{rows} records in {files} files, from {first} to {last}.", "subjects": "Subjects", "files": "Evidence files", "file": "File",
            "op": "Operator and layout", "rows": "Rows", "sha": "SHA-256", "received": "Received from, on", "findings": "Verified findings", "none": "No finding has been verified yet.",
-           "verified": "Verified by {who} on {at}.", "source": "Source: {file}, line {line}", "cited": "Cited rows as received", "header": "Header as received", "row": "Row as received"},
+           "verified": "Verified by {who} on {at}.", "source": "Source: {file}, line {line}", "cited": "Cited rows as received", "header": "Header as received", "row": "Row as received", "intro": "Introduction", "conclusion": "Conclusion"},
     "hi": {"title": "मसौदा विश्लेषण रिपोर्ट: {case}", "prepared": "{by} द्वारा {at} IST पर तैयार। मसौदा: समीक्षा से पहले जारी नहीं।", "summary": "केस सारांश",
            "summary_line": "{files} फ़ाइलों में {rows} रिकॉर्ड, {first} से {last} तक।", "subjects": "सब्जेक्ट", "files": "साक्ष्य फ़ाइलें", "file": "फ़ाइल",
            "op": "ऑपरेटर और लेआउट", "rows": "पंक्तियाँ", "sha": "SHA-256", "received": "किससे, कब मिली", "findings": "सत्यापित निष्कर्ष", "none": "अभी कोई निष्कर्ष सत्यापित नहीं हुआ।",
-           "verified": "{who} द्वारा {at} को सत्यापित।", "source": "स्रोत: {file}, लाइन {line}", "cited": "जैसी मिलीं वैसी उद्धृत पंक्तियाँ", "header": "जैसा मिला वैसा हेडर", "row": "जैसी मिली वैसी पंक्ति"},
+           "verified": "{who} द्वारा {at} को सत्यापित।", "source": "स्रोत: {file}, लाइन {line}", "cited": "जैसी मिलीं वैसी उद्धृत पंक्तियाँ", "header": "जैसा मिला वैसा हेडर", "row": "जैसी मिली वैसी पंक्ति", "intro": "परिचय", "conclusion": "निष्कर्ष टिप्पणी"},
 }
 
 
@@ -170,10 +207,14 @@ def report_pdf(case_id: str, title: str, by: str, lang: str = "en") -> bytes:
         pdf.multi_cell(0, size * 0.5, str(text), new_x="LMARGIN", new_y="NEXT")
         pdf.ln(gap)
 
+    dr = draft(case_id)
     para(h["title"].format(case=case_id), 16, True)
-    para(title, 11)
+    para(dr["title"] or title, 11)
     para(h["prepared"].format(by=by, at=time.strftime("%d-%m-%Y %H:%M")), 9)
     sm = d["summary"]
+    if dr["intro"]:
+        para(h["intro"], 13, True)
+        para(dr["intro"], 10)
     para(h["summary"], 13, True)
     para(h["summary_line"].format(rows=f"{sm['rows']:,}", files=len(sm["per_file"]), first=sm["first"], last=sm["last"]))
     para(h["subjects"], 13, True)
@@ -196,6 +237,9 @@ def report_pdf(case_id: str, title: str, by: str, lang: str = "en") -> bytes:
         for x in f["facts"]:
             c = x["cite"]
             para(f"{x['text']}  [{h['source'].format(file=c.get('file'), line=c.get('line'))}]", 9, gap=0.8)
+    if dr["conclusion"]:
+        para(h["conclusion"], 13, True)
+        para(dr["conclusion"], 10)
     para(h["cited"], 13, True)
     for r in d["rows"]:
         para(f"{r['file']}, {h['source'].format(file='', line=r['line']).split(',')[-1].strip()} ({r['operator']} {r['layout']})", 9, True, 0.3)

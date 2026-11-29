@@ -121,6 +121,7 @@ export interface AskAnswer {
   table?: { cols: { key: string; label: string }[]; rows: (string | number | null)[][] } | null; chart?: { label: string; value: number }[] | null;
   records?: Record<string, string> | null; followups?: string[]; period?: string | null;
 }
+export interface ReportDraft { title: string; intro: string; conclusion: string; exclude: string[]; saved_at: number | null; saved_by: string | null }
 export interface V5Finding { id: string; case_id: string; text: string; facts: AskFact[]; source: string; status: 'observation' | 'finding' | 'rejected'; created_by: string; created_at: number; verified_by: string | null; verified_at: number | null }
 
 export const v5Outcome = {
@@ -131,6 +132,8 @@ export const v5Outcome = {
     return post<AskAnswer>(`/api/v5/cases/${encodeURIComponent(caseId)}/ask`, body);
   },
   findings: (caseId: string) => call<V5Finding[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings`),
+  draft: (caseId: string) => call<ReportDraft>(`/api/v5/cases/${encodeURIComponent(caseId)}/report/draft`),
+  saveDraft: (caseId: string, d: Partial<ReportDraft>) => post<ReportDraft>(`/api/v5/cases/${encodeURIComponent(caseId)}/report/draft`, d),
   save: (caseId: string, text: string, facts: AskFact[]) => post<V5Finding>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings`, { text, facts, source: 'assistant' }),
   rows: (caseId: string, fid: string) => post<{ file: string; line: number; header: string; raw: string }[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings/${fid}/rows`, {}),
   decide: (caseId: string, fid: string, verify: boolean, checked: number) => post<V5Finding>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings/${fid}/decide`, { verify, checked }),
@@ -141,7 +144,7 @@ export const v5Outcome = {
   },
 };
 
-export interface V5Home { cases: number; need_action: number; to_verify: number; processing: number; last: { id: string; title: string } | null }
+export interface V5Home { cases: number; need_action: number; to_verify: number; processing: number; last: { id: string; title: string; rows: number; files: number; at: number } | null; today: { at: number; officer: string; event: string; case: string }[] }
 export interface V5Overview { id: string; title: string; body: Record<string, string>; members: [string, string][]; subjects: Subject[]; files: number; imported: number; waiting: number; rows: number; first: string | null; last: string | null; operators: string[]; observations: number; findings: number }
 type SumFact = { text: string; cite: { file_id: string; file: string; line: number | null } };
 export interface CaseSummary {
@@ -191,3 +194,6 @@ export const v5Workspace = {
   timeline: (caseId: string, body: Record<string, unknown>) => post<Timeline>(`/api/v5/cases/${encodeURIComponent(caseId)}/timeline`, body),
   activity: (caseId: string) => call<{ events: ActivityEvent[] }>(`/api/v5/cases/${encodeURIComponent(caseId)}/activity`),
 };
+
+export interface CaseRow { id: string; title: string; crime_head?: string; severity?: string; fir?: string; ps?: string; lead: string; mine: boolean; files: number; rows: number; waiting: number; observations: number; findings: number; created_at: number; last_at: number }
+export const v5Cases = { list: () => call<{ cases: CaseRow[] }>('/api/v5/cases') };

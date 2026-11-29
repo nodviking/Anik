@@ -1,10 +1,10 @@
 // Case workspace parts: the activity panel (what was done in the case, newest first), the date scrubber (records per
 // day; drag across it to set the dates every tab uses) and the investigation timeline (events worth a look, each
 // cited). All read the unit server; the dates live in the page address (from, to) so they hold across tabs.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftRight, Repeat2, Smartphone, Users, X, Zap } from 'lucide-react';
+import { ArrowLeftRight, Pause, Play, Repeat2, Smartphone, Users, X, Zap } from 'lucide-react';
 import { Skeleton } from '../ui';
 import { v5Workspace, type ActivityEvent, type Timeline, type TimelineEvent } from '../../lib/v5';
 import { officerName } from '../../lib/api';
@@ -69,6 +69,20 @@ export function Scrubber({ caseId }: { caseId: string }) {
     days.forEach((d, i) => { if (d.day <= iso(to || days[days.length - 1]?.day || '')) b = i; });
     return a >= 0 && b >= a ? [a, b] as [number, number] : null;
   }, [drag, from, to, days]);
+  const [playing, setPlaying] = useState(false);
+  const selRef = useRef(sel);
+  selRef.current = sel;
+  useEffect(() => {
+    if (!playing || !days.length) return;
+    const id = setInterval(() => {
+      const cur = selRef.current;
+      if (!cur) { apply(0, 0); return; }
+      const w = cur[1] - cur[0];
+      if (cur[1] >= days.length - 1) { setPlaying(false); return; }
+      apply(cur[0] + 1, Math.min(days.length - 1, cur[1] + 1 + 0 * w));
+    }, 900);
+    return () => clearInterval(id);
+  }, [playing, days.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!days.length) return null;
   const at = (x: number) => { const r = box.current!.getBoundingClientRect(); return Math.max(0, Math.min(days.length - 1, Math.floor(((x - r.left) / r.width) * days.length))); };
   const apply = (a: number, b: number) => {
@@ -85,6 +99,7 @@ export function Scrubber({ caseId }: { caseId: string }) {
         {sel ? <>{t('scr.range', { a: dmy(days[sel[0]].day), b: dmy(days[sel[1]].day) })} <button type="button" className="btn text small" onClick={clear}>{t('scr.all')}</button></>
           : <span className="muted">{t('scr.hint')}</span>}
         <span className="row" style={{ gap: 4, marginLeft: 'auto' }}>
+          <button type="button" className="roundbtn small" aria-pressed={playing} aria-label={playing ? t('scr.pause') : t('scr.play')} title={playing ? t('scr.pause') : t('scr.play')} onClick={() => setPlaying(!playing)}>{playing ? <Pause size={14} /> : <Play size={14} />}</button>
           <button type="button" className="roundbtn small" aria-label={t('scr.prev')} onClick={() => step(-1)}>‹</button>
           <button type="button" className="roundbtn small" aria-label={t('scr.next')} onClick={() => step(1)}>›</button>
         </span>
