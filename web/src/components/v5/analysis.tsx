@@ -770,8 +770,8 @@ function Contacts({ caseId, files }: { caseId: string; files: V5File[] }) {
         {(['list', 'graph', 'ratio', 'patterns'] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t(`ct.${k}` as Key)}</button>)}
       </div>
       {tab === 'list' && <Result q={q} empty="an.empty.contacts">{(d) => (
-        <div className="tablewrap"><table><thead><tr><th>{t('ct.number')}</th><th className="num">{t('ct.events')}</th><th className="num">{t('ct.calls')}</th><th className="num">{t('ct.sms')}</th><th className="num">{t('ct.time')}</th><th className="num">{t('ct.inout')}</th><th className="num">{t('ct.night')}</th><th>{t('ct.first')}</th><th>{t('ct.last')}</th></tr></thead>
-          <tbody>{d.contacts.map((c) => (
+        <div className="tablewrap"><table><thead><tr><th>{t('ct.number')}</th><th className="num">{t('ct.events')}</th><th className="num">{t('ct.calls')}</th><th className="num">{t('ct.sms')}</th><th className="num">{t('ct.time')}</th><th className="num">{t('ct.inout')}</th><th className="num">{t('ct.night')}</th><th>{t('ct.span')}</th></tr></thead>
+          <tbody>{d.contacts.map((c, _i, all) => (
             <tr
               key={c.number}
               {...annotatableProps({
@@ -781,8 +781,8 @@ function Contacts({ caseId, files }: { caseId: string; files: V5File[] }) {
                 citations: citesToCitations([c.cite_first, c.cite_last]),
               })}
             >
-              <td className="mono">{c.number}</td><td className="num">{c.events}</td><td className="num">{c.calls}</td><td className="num">{c.sms}</td><td className="num">{fmtDur(c.seconds)}</td><td className="num">{c.in}:{c.out}</td><td className="num">{c.night}</td>
-              <td><span className="small">{fmtTs(c.first)}</span><br /><CiteLink c={c.cite_first} names={nm} caseId={caseId} /></td><td><span className="small">{fmtTs(c.last)}</span><br /><CiteLink c={c.cite_last} names={nm} caseId={caseId} /></td>
+              <td className="mono">{c.number}</td><td className="num bar-cell"><span className="cell-bar" style={{ width: `${Math.round((c.events / Math.max(1, ...all.map((x) => x.events))) * 100)}%` }} aria-hidden="true" /><span className="cell-v">{c.events}</span></td><td className="num">{c.calls}</td><td className="num">{c.sms}</td><td className="num">{fmtDur(c.seconds)}</td><td className="num">{c.in}:{c.out}</td><td className="num">{c.night}</td>
+              <td className="span-cell" title={`${fmtTs(c.first)} → ${fmtTs(c.last)}`}><span className="nowrap">{fmtTs(c.first).slice(0, 5)} → {fmtTs(c.last).slice(0, 10)}</span><span className="cite-hover"><CiteLink c={c.cite_first} names={nm} caseId={caseId} /> <CiteLink c={c.cite_last} names={nm} caseId={caseId} /></span></td>
             </tr>
           ))}</tbody></table></div>
       )}</Result>}
