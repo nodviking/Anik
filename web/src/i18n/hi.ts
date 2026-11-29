@@ -1035,4 +1035,6 @@ export const hi: Record<keyof typeof en, string> = {
   'ex.title': 'यह दृश्य क्या दिखाता है',
   'ex.close': 'बंद करें',
   'ex.note': 'इस दृश्य की पंक्तियों से लिखा गया। भरोसा करने से पहले हर उद्धृत पंक्ति जाँचें।',
+  'sum.button': 'केस सारांश',
+  'sum.print': 'प्रिंट करें',
 };

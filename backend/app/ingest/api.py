@@ -245,6 +245,13 @@ def mount(app: Any, officer: Any) -> None:
         audit(o.id, "analysis.run", o.device, case=case_id, analysis=name, files=[f["id"] for f in r.get("files_used", [])], params={k: v for k, v in body.items() if k != "files"})
         return r
 
+    @router.get("/cases/{case_id}/summary")
+    def case_summary(case_id: str, lang: str = "en", o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "analysis.run", case_id)
+        r = assist.case_summary(case_id, "hi" if lang == "hi" else "en")
+        audit(o.id, "case.summary.viewed", o.device, case=case_id, lang=r["lang"])
+        return r
+
     @router.post("/cases/{case_id}/explain/{view}")
     def explain(case_id: str, view: str, body: dict[str, Any], lang: str = "en", o: Officer = Depends(officer)) -> dict[str, Any]:
         _need(o, "analysis.run", case_id)

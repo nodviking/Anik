@@ -668,3 +668,53 @@ def explain(case_id: str, view: str, body: dict[str, Any], lang: str) -> dict[st
     return {"view": view, "how": how, "answer": out.get("head") or (out["facts"][0]["text"] if out["facts"] else NO_DATA[lang]), "facts": out["facts"],
             "files_used": out["files_used"], "lang": lang}
 
+
+
+# --------------------------------------------------------------------------------------------- case summary
+
+LEADS = ("common", "night", "devices", "colocation", "patterns")
+SUMMARY_T = {
+    "en": {"title": "Case summary", "data": "{rows} records in {files} files, {first} to {last}, from {ops}.", "verified": "Checked by an officer",
+           "unverified": "Not yet checked by an officer", "leads": "What the analyses show (not yet checked by an officer)", "none_verified": "No finding has been checked yet.",
+           "by": "Checked by {who} on {at}."},
+    "hi": {"title": "केस सारांश", "data": "{files} फ़ाइलों में {rows} रिकॉर्ड, {first} से {last} तक, {ops} से।", "verified": "अधिकारी द्वारा जाँचे गए",
+           "unverified": "अभी अधिकारी द्वारा नहीं जाँचे गए", "leads": "विश्लेषण क्या दिखाते हैं (अभी अधिकारी द्वारा नहीं जाँचा गया)", "none_verified": "अभी कोई निष्कर्ष जाँचा नहीं गया।",
+           "by": "{who} द्वारा {at} को जाँचा गया।"},
+}
+
+
+def case_summary(case_id: str, lang: str = "en") -> dict[str, Any]:
+    """One page for the officer: the data held, the findings an officer checked (with who and when), the observations
+    kept but not yet checked, and what each main analysis shows; everything not checked is labelled so. Facts only,
+    each cited; written from the case store, never by the model."""
+    from ..auth.officers import DIRECTORY
+    from . import outcome
+    h = SUMMARY_T.get(lang, SUMMARY_T["en"])
+    fs = store.imported(case_id)
+    q = [f["quality"] for f in fs if f.get("quality")]
+    first = min((x["first"] for x in q if x.get("first")), default=None)
+    last = max((x["last"] for x in q if x.get("last")), default=None)
+    ops = sorted({f["operator"] for f in fs if f.get("operator")})
+    data = h["data"].format(rows=f"{sum(x.get('rows', 0) for x in q):,}", files=len(fs), first=dmy(str(first or ""))[:10], last=dmy(str(last or ""))[:10],
+                            ops=", ".join(ops) or "-")
+    found = outcome.list_(case_id)
+
+    def item(f: dict[str, Any]) -> dict[str, Any]:
+        out = {"id": f["id"], "text": f["text"], "facts": f["facts"][:5]}
+        if f["status"] == "finding":
+            who = DIRECTORY.get(f["verified_by"] or "", {}).get("name", f["verified_by"])
+            out["checked"] = h["by"].format(who=who, at=time.strftime("%d-%m-%Y %H:%M", time.localtime(f["verified_at"] or 0)))
+        return out
+    leads = []
+    for name in LEADS:
+        try:
+            out = execute(case_id, name, {}, lang, {})
+        except (ValueError, KeyError):
+            continue
+        if out["facts"]:
+            leads.append({"analysis": name, "answer": out.get("head") or out["facts"][0]["text"], "facts": out["facts"][:3]})
+    subs = [{"value": s["value"], "label": short(s.get("label"))} for s in store.subjects(case_id)]
+    return {"title": h["title"], "lang": lang, "data": data, "subjects": subs,
+            "verified": {"heading": h["verified"], "items": [item(f) for f in found if f["status"] == "finding"], "empty": h["none_verified"]},
+            "unverified": {"heading": h["unverified"], "items": [item(f) for f in found if f["status"] == "observation"]},
+            "leads": {"heading": h["leads"], "items": leads}}

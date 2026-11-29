@@ -254,3 +254,11 @@ file and line, in the officer's language. It is written from the view's own rows
 audited (`analysis.explained`). Two views were added to Analyse: "Were suspects on the same tower" (co-location) and
 "Anything unusual" (patterns, including call bursts). Co-location now joins on cell and 15 minute time bucket instead
 of a range join: 0.5 s instead of 31 s on the 470,000 row demo case.
+
+## 3.5 Case summary
+
+"Case summary" on the case Overview builds one page in the officer's language: the data held (records, files, dates,
+operators), findings checked by an officer with who checked them and when, observations kept but not yet checked
+(labelled "Not yet checked by an officer"), and what the main analyses show (shared numbers, night contacts, handset
+and SIM changes, co-location, unusual patterns), also labelled as not yet checked. Every fact cites its file and line;
+nothing is written by the model. It prints from the browser. Under a second on the demo case.

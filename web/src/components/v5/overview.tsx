@@ -1,15 +1,17 @@
 // v5 case overview: what the case holds and what to do next, from the unit server.
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Upload } from 'lucide-react';
-import { ErrorState, KV, LinkButton, PageHead, Skeleton } from '../ui';
+import { useState } from 'react';
+import { FileText, Printer, Upload } from 'lucide-react';
+import { Button, ErrorState, KV, LinkButton, PageHead, Skeleton } from '../ui';
 import { v5Case } from '../../lib/v5';
 import { fmtTs } from './v5ui';
-import { t, useLang, fmtNum } from '../../i18n';
+import { getLang, t, useLang, fmtNum } from '../../i18n';
 
 export function V5Overview({ caseId }: { caseId: string }) {
   useLang();
   const q = useQuery({ queryKey: [caseId, 'v5overview'], queryFn: () => v5Case.overview(caseId) });
+  const [sum, setSum] = useState(false);
   if (q.isLoading) return <Skeleton />;
   if (q.error || !q.data) return <ErrorState error={q.error} retry={() => q.refetch()} />;
   const d = q.data;
@@ -18,7 +20,9 @@ export function V5Overview({ caseId }: { caseId: string }) {
   return (
     <div>
       <PageHead title={<span data-data>{d.title}</span>} sub={d.body.description ? <span data-data>{d.body.description}</span> : undefined}
-        actions={<LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`} icon={<Upload size={16} />}>{t('ev.add')}</LinkButton>} />
+        actions={<><Button icon={<FileText size={16} />} aria-expanded={sum} onClick={() => setSum(!sum)}>{t('sum.button')}</Button>
+          <LinkButton kind="primary" to={`/cases/${caseId}/evidence/upload`} icon={<Upload size={16} />}>{t('ev.add')}</LinkButton></>} />
+      {sum && <CaseSummaryPanel caseId={caseId} onClose={() => setSum(false)} />}
       <section className="panel row-between" style={{ marginBottom: 16, padding: 16 }}>
         <p style={{ margin: 0 }}><strong>{t(next as 'ov.next.add')}</strong></p>
         <LinkButton kind="primary" to={nextTo}>{t((next + 'Go') as 'ov.next.addGo')}</LinkButton>
@@ -43,5 +47,36 @@ export function V5Overview({ caseId }: { caseId: string }) {
         <ul>{d.members.map(([o, r]) => <li key={o}><span className="mono">{o}</span> · {t(`role.${r.replace(/ /g, '')}` as 'role.LeadIO')}</li>)}</ul>
       </section>
     </div>
+  );
+}
+
+type F = { text: string; cite: { file_id: string; file: string; line: number | null } };
+function Facts({ caseId, facts }: { caseId: string; facts: F[] }) {
+  return <ol className="facts">{facts.map((f, i) => <li key={i}>{f.text} <Link className="cite" to={`/cases/${caseId}/records?files=${encodeURIComponent(f.cite.file_id)}${f.cite.line ? `&line=${f.cite.line}` : ''}`}><span data-data>{f.cite.file}</span>{f.cite.line ? `, ${t('rec.line')} ${f.cite.line}` : ''}</Link></li>)}</ol>;
+}
+
+/** One-click case summary: checked findings first; anything not yet checked by an officer is labelled so. */
+function CaseSummaryPanel({ caseId, onClose }: { caseId: string; onClose: () => void }) {
+  useLang();
+  const q = useQuery({ queryKey: [caseId, 'summary', getLang()], queryFn: () => v5Case.summary(caseId, getLang()) });
+  return (
+    <section className="panel case-summary" aria-live="polite" style={{ marginBottom: 16, padding: 20 }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
+        <h2>{q.data?.title || t('sum.button')}</h2>
+        <span className="row no-print" style={{ gap: 8 }}><Button small icon={<Printer size={14} />} onClick={() => window.print()}>{t('sum.print')}</Button><Button small kind="text" onClick={onClose}>{t('ex.close')}</Button></span>
+      </div>
+      {q.isLoading ? <Skeleton lines={4} /> : !q.data ? <ErrorState error={q.error} retry={() => q.refetch()} /> : (
+        <>
+          <p>{q.data.data}</p>
+          <h3>{q.data.verified.heading}</h3>
+          {q.data.verified.items.length ? q.data.verified.items.map((x) => <div key={x.id}><p><strong data-data>{x.text}</strong> <span className="small muted">{x.checked}</span></p><Facts caseId={caseId} facts={x.facts} /></div>)
+            : <p className="muted">{q.data.verified.empty}</p>}
+          {q.data.unverified.items.length > 0 && <><h3><span className="badge-pill warn">{q.data.unverified.heading}</span></h3>
+            {q.data.unverified.items.map((x) => <div key={x.id}><p data-data>{x.text}</p><Facts caseId={caseId} facts={x.facts} /></div>)}</>}
+          <h3><span className="badge-pill warn">{q.data.leads.heading}</span></h3>
+          {q.data.leads.items.map((x) => <div key={x.analysis}><p><strong>{x.answer}</strong></p><Facts caseId={caseId} facts={x.facts} /></div>)}
+        </>
+      )}
+    </section>
   );
 }

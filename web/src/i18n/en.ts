@@ -1033,4 +1033,6 @@ export const en = {
   'ex.title': 'What this view shows',
   'ex.close': 'Close',
   'ex.note': 'Written from the rows of this view. Check each cited row before you rely on it.',
+  'sum.button': 'Case summary',
+  'sum.print': 'Print',
 };

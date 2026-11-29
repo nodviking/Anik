@@ -50,3 +50,19 @@ def test_explain_every_view_with_cited_facts_in_both_languages(demo_case: str) -
     assert r["facts"] and "सेल" in r["how"]
     assert c.post(f"/api/v5/cases/{demo_case}/explain/nothing", json={}, headers=h).status_code == 404
     assert c.post(f"/api/v5/cases/{demo_case}/explain/common", json={}, headers=auth("RJ-AUD-0207")).status_code == 403
+
+
+def test_case_summary_labels_what_no_officer_checked(demo_case: str) -> None:
+    from app.ingest import outcome
+    from app.main import app
+    c, h = TestClient(app), auth("RJ-CYB-2231")
+    a = c.post(f"/api/v5/cases/{demo_case}/ask", json={"question": "Which number do all the suspects call?"}, headers=h).json()
+    ob = outcome.create(demo_case, a["answer"], a["facts"], "test", "RJ-CYB-2231")
+    s = c.get(f"/api/v5/cases/{demo_case}/summary", headers=h).json()
+    assert "records in 22 files" in s["data"] and not s["verified"]["items"]
+    assert ob["id"] in [x["id"] for x in s["unverified"]["items"]] and s["unverified"]["heading"] == "Not yet checked by an officer"
+    assert {x["analysis"] for x in s["leads"]["items"]} >= {"common", "devices"} and "not yet checked" in s["leads"]["heading"]
+    assert all(f["cite"] for x in s["leads"]["items"] for f in x["facts"])
+    outcome.decide(ob["id"], "RJ-CYB-2231", True, len(ob["facts"]), "rows opened")
+    s = c.get(f"/api/v5/cases/{demo_case}/summary?lang=hi", headers=h).json()
+    assert s["verified"]["items"][0]["checked"].startswith("Insp. Rajveer Shekhawat द्वारा") and s["title"] == "केस सारांश"
