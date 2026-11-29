@@ -47,6 +47,7 @@ export function describe(e: AuditEvent): string {
     'assistant.answer': 'Received an answer', 'assistant.tool_call': 'Assistant ran an analysis tool', 'finding.created': 'Created a finding', 'finding.verified': 'Verified a finding',
     'finding.rejected': 'Rejected a finding', 'finding.verification.requested': 'Requested verification', 'board.created': 'Created a board', 'board.edited': 'Edited a board',
     'report.created': 'Created a report', 'report.edited': 'Edited a report', 'report.issued': 'Issued a report', 'quality.decision': 'Recorded a data quality decision',
+    'annotation.created': 'Attached a margin note', 'annotation.updated': 'Updated a margin note', 'annotation.deleted': 'Removed a margin note', 'annotation.promoted': 'Promoted a margin note',
   };
   const base = map[e.event] || e.event.replace(/[._]/g, ' ');
   return [base, e.object, e.detail].filter(Boolean).join(': ').replace(/: :/g, ':');

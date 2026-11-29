@@ -8,7 +8,7 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 const page = await ctx.newPage();
 await page.goto('http://localhost:5173/login');
 await page.fill('#oid', process.argv[2] || 'RJ-CYB-2231'); await page.fill('#pw', 'Anik@2026'); await page.click('button[type=submit]');
-await page.waitForURL('**/login/verify'); await page.waitForTimeout(700);
+await page.waitForURL('**/login/verify'); await page.waitForFunction(() => /current code \d{3} \d{3}/.test(document.body.innerText), null, { timeout: 10000 });
 const code = ((await page.textContent('body')).match(/current code (\d{3}) (\d{3})/) || []).slice(1).join('');
 for (let i = 0; i < 6; i++) await page.fill(`[aria-label="Digit ${i + 1}"]`, code[i]);
 // wait until sign-in has finished; a check that never got past it proves nothing

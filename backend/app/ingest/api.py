@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from .. import state
 from ..auditlog import audit
 from ..auth.permissions import Officer, allowed
-from . import analyses, assist, custody, outcome, query, store, towers
+from . import analyses, assist, boards, custody, outcome, query, store, towers
 
 router = APIRouter(prefix="/api/v5")
 CASE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,40}$")
@@ -128,7 +128,7 @@ def mount(app: Any, officer: Any) -> None:
     def files(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
         _need(o, "case.read", case_id)
         return {"files": [_public(f) for f in store.files(case_id)], "subjects": store.subjects(case_id), "layouts": query.layouts_in(case_id),
-                "limit_bytes": store.MAX_BYTES, "chunk": store.CHUNK}
+                "limit_bytes": store.MAX_BYTES, "chunk": store.CHUNK, "dataset_version": store.dataset_version(case_id)}
 
     @router.get("/cases/{case_id}/files/{fid}")
     def file_detail(case_id: str, fid: str, o: Officer = Depends(officer)) -> dict[str, Any]:
@@ -243,7 +243,13 @@ def mount(app: Any, officer: Any) -> None:
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         r["ms"] = round((time.time() - t) * 1000)
-        audit(o.id, "analysis.run", o.device, case=case_id, analysis=name, files=[f["id"] for f in r.get("files_used", [])], params={k: v for k, v in body.items() if k != "files"})
+        fids = [f["id"] for f in r.get("files_used", [])]
+        params = {k: v for k, v in body.items() if k != "files"}
+        audit(o.id, "analysis.run", o.device, case=case_id, analysis=name, files=fids, params=params)
+        if name in ("relay", "silence", "overlap", "territory"):
+            audit(o.id, "analysis.view", o.device, case=case_id, analysis=name, files=fids)
+            if body.get("threshold_changed") or any(k in body for k in ("relay_gap_min", "min_silence_min", "sync_window_min", "top_k")):
+                audit(o.id, "analysis.threshold.changed", o.device, case=case_id, analysis=name, params=params)
         return r
 
     @router.post("/cases/{case_id}/timeline")
@@ -270,7 +276,7 @@ def mount(app: Any, officer: Any) -> None:
             if b.get("case") != case_id:
                 continue
             out.append({"at": b.get("at"), "officer": b.get("officer"), "event": b.get("event"), "file_id": b.get("file_id"),
-                        "detail": {k: b[k] for k in ("analysis", "intent", "format", "lang", "finding", "rows", "line") if k in b}})
+                        "detail": {k: b[k] for k in ("analysis", "intent", "format", "lang", "finding", "rows", "line", "annotation_id", "route_code") if k in b}})
             if len(out) >= max(1, min(limit, 200)):
                 break
         return {"events": out}
@@ -340,6 +346,19 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(404, "That upload has expired. Choose the file again.") from e
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
+
+    @router.get("/search")
+    def search(q: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        """Searching a number is itself sensitive: every search is in the audit log, by kind, with the value."""
+        if not q.strip() or len(q) > 200:
+            raise HTTPException(400, "Type a number, IMEI, IP address, cell ID or case.")
+        ids = [c["id"] for c in store.cases() if allowed(o, "records.read", c["id"])]
+        r = query.search(ids, q)
+        titles = {c["id"]: c["title"] for c in store.cases()}
+        for h in r["hits"]:
+            h["title"] = titles.get(h["case"], h["case"])
+        audit(o.id, "search.run", o.device, kind=r["kind"], value=r["value"], cases=len(r["hits"]))
+        return r
 
     @router.get("/cases")
     def case_list(o: Officer = Depends(officer)) -> dict[str, Any]:
@@ -423,7 +442,8 @@ def mount(app: Any, officer: Any) -> None:
                 "members": store.members(case_id), "subjects": store.subjects(case_id) if allowed(o, "records.read", case_id) else [],
                 "files": len(fs), "imported": sum(f["status"] == "imported" for f in fs), "waiting": sum(f["status"] in ("failed", "needs mapping") for f in fs),
                 "rows": sum(x["rows"] for x in q), "first": min((x["first"] for x in q if x.get("first")), default=None), "last": max((x["last"] for x in q if x.get("last")), default=None),
-                "operators": sorted({f["operator"] for f in fs if f["operator"]}), "observations": sum(x["status"] == "observation" for x in found), "findings": sum(x["status"] == "finding" for x in found)}
+                "operators": sorted({f["operator"] for f in fs if f["operator"]}), "observations": sum(x["status"] == "observation" for x in found), "findings": sum(x["status"] == "finding" for x in found),
+                "dataset_version": store.dataset_version(case_id)}
 
     @router.post("/cases/{case_id}/ask")
     def ask(case_id: str, body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:
@@ -489,6 +509,63 @@ def mount(app: Any, officer: Any) -> None:
             raise HTTPException(404, "PDF or Excel only.")
         audit(o.id, "report.exported", o.device, case=case_id, format=fmt, bytes=len(data))
         return Response(data, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{case_id}-draft-report.{fmt}"'})
+
+    @router.get("/boards")
+    def all_boards(o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        ids = [c["id"] for c in store.cases() if allowed(o, "case.read", c["id"])]
+        return boards.all_boards(ids, o.id)
+
+    @router.get("/cases/{case_id}/boards")
+    def list_boards(case_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "case.read", case_id)
+        data = boards.list_boards(case_id, o.id)
+        data["mode"] = "edit" if allowed(o, "board.edit", case_id) else "read"
+        return data
+
+    @router.post("/cases/{case_id}/boards")
+    def create_board(case_id: str, body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "board.edit", case_id)
+        return boards.create_board(case_id, o.id, bool(body.get("fromData", True)), body.get("title"))
+
+    @router.get("/cases/{case_id}/boards/{board_id}")
+    def get_board(case_id: str, board_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "case.read", case_id)
+        b = boards.get_board(case_id, board_id, o.id)
+        if not b:
+            raise HTTPException(404, "No such board.")
+        return {"b": b, "canEdit": bool(allowed(o, "board.edit", case_id)) and b["status"] != "Frozen", "canComment": bool(allowed(o, "case.read", case_id)), "me": {"id": o.id, "name": getattr(o, "name", o.id)}}
+
+    @router.put("/cases/{case_id}/boards/{board_id}")
+    def update_board(case_id: str, board_id: str, body: dict[str, Any], o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "board.edit", case_id)
+        try:
+            return boards.update_board(case_id, board_id, o.id, body.get("state") or {"cards": [], "lines": []}, body.get("title"), str(body.get("reason") or "Edited"), body.get("status"))
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+
+    @router.post("/cases/{case_id}/boards/{board_id}/redraft")
+    def redraft_board(case_id: str, board_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "board.edit", case_id)
+        try:
+            return boards.redraft_board(case_id, board_id, o.id)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+
+    @router.post("/cases/{case_id}/boards/{board_id}/duplicate")
+    def duplicate_board(case_id: str, board_id: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "board.edit", case_id)
+        try:
+            return boards.duplicate_board(case_id, board_id, o.id)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+
+    @router.post("/cases/{case_id}/boards/{board_id}/archive")
+    def archive_board(case_id: str, board_id: str, body: dict[str, Any] | None = None, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "board.edit", case_id)
+        try:
+            return boards.toggle_archive(case_id, board_id, o.id, None if not body else body.get("archived"))
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
 
     app.include_router(router)
 

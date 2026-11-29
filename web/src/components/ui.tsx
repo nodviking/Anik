@@ -7,6 +7,7 @@ import { ApiError, me } from '../lib/api';
 import { fmtInt } from '../lib/format';
 import { Saathi } from './Saathi';
 import { statusLabel, t } from '../i18n';
+import { annotatableProps, type AnnotatableSpec } from './MarginAnnotator';
 
 // ---------- Buttons ----------
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'secondary' | 'text' | 'danger'; small?: boolean; icon?: ReactNode; why?: string };
@@ -250,8 +251,8 @@ export const useToast = () => useContext(ToastCtx);
 
 // ---------- Table ----------
 export interface Col<T> { key: string; label: string; get: (r: T) => string | number; render?: (r: T) => ReactNode; num?: boolean; mono?: boolean; bar?: boolean; barAcc?: (r: T) => boolean; total?: (rows: T[]) => ReactNode; width?: number | string }
-export function Table<T>({ rows, cols, rowKey, onRow, selected, defaultSort, sortParam = 'sort', pageSize = 50, empty = t('ui.noMatch'), highlight, caption, footer }: {
-  rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; onRow?: (r: T) => void; selected?: string | null; defaultSort?: { key: string; dir: 'asc' | 'desc' }; sortParam?: string; pageSize?: number; empty?: ReactNode; highlight?: string | null; caption?: string; footer?: ReactNode;
+export function Table<T>({ rows, cols, rowKey, onRow, rowAnnotate, selected, defaultSort, sortParam = 'sort', pageSize = 50, empty = t('ui.noMatch'), highlight, caption, footer }: {
+  rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; onRow?: (r: T) => void; rowAnnotate?: (r: T) => AnnotatableSpec | undefined; selected?: string | null; defaultSort?: { key: string; dir: 'asc' | 'desc' }; sortParam?: string; pageSize?: number; empty?: ReactNode; highlight?: string | null; caption?: string; footer?: ReactNode;
 }) {
   const [sp, setSp] = useSearchParams();
   const raw = sp.get(sortParam);
@@ -285,8 +286,9 @@ export function Table<T>({ rows, cols, rowKey, onRow, selected, defaultSort, sor
           {pageRows.length === 0 && <tr><td colSpan={cols.length} style={{ padding: 16 }}>{empty}</td></tr>}
           {pageRows.map((r) => {
             const k = rowKey(r);
+            const annSpec = rowAnnotate?.(r);
             return (
-              <tr key={k} className={`${onRow ? 'click' : ''} ${selected === k ? 'sel' : ''} ${highlight === k ? 'hl' : ''}`} onClick={onRow ? () => onRow(r) : undefined} tabIndex={onRow ? 0 : undefined} onKeyDown={onRow ? (e) => { if (e.key === 'Enter') onRow(r); if (e.key === 'ArrowDown') (e.currentTarget.nextElementSibling as HTMLElement)?.focus(); if (e.key === 'ArrowUp') (e.currentTarget.previousElementSibling as HTMLElement)?.focus(); } : undefined}>
+              <tr key={k} className={`${onRow ? 'click' : ''} ${selected === k ? 'sel' : ''} ${highlight === k ? 'hl' : ''}`} onClick={onRow ? () => onRow(r) : undefined} tabIndex={onRow ? 0 : undefined} onKeyDown={onRow ? (e) => { if (e.key === 'Enter') onRow(r); if (e.key === 'ArrowDown') (e.currentTarget.nextElementSibling as HTMLElement)?.focus(); if (e.key === 'ArrowUp') (e.currentTarget.previousElementSibling as HTMLElement)?.focus(); } : undefined} {...(annSpec ? annotatableProps(annSpec) : {})}>
                 {cols.map((c) => {
                   const v = c.get(r);
                   return <td key={c.key} className={`${c.num ? 'num' : ''} ${c.mono ? 'mono' : ''}`}>{c.render ? c.render(r) : typeof v === 'number' && c.num ? fmtInt(v) : v}{c.bar && <span className={`bar ${c.barAcc?.(r) ? 'acc' : ''}`} style={{ width: Math.max(2, (Number(v) / max) * 80) }} aria-hidden />}</td>;

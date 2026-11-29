@@ -1,7 +1,8 @@
 // Session, profile and administration calls. Sign-in, the officer's profile, cases and case data come from the unit
 // server; case data is read through lib/v5.ts. The modules under server/ keep only the session and page state.
 export * as server from '../server/api';
-export { auth, me, home, inbox, search, cases, legal, members, notes, activity, settings, recogniseType, nextStepFor, lead } from '../server/api';
+export { auth, me, home, inbox, search, cases, legal, members, notes, activity, settings, recogniseType, nextStepFor, lead, annotationsLocal } from '../server/api';
+export { annotationsApi as annotations } from './annotations';
 export { admin, system, devices, PERMISSIONS } from '../server/api3';
 export { ApiError } from '../server/session';
 export { security } from '../server/securityApi';

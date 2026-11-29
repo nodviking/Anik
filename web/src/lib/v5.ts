@@ -68,9 +68,14 @@ export const v5 = {
   },
 };
 
+export interface ContactGroup { subject: string; number: string; calls: number; sms: number; seconds: number; night: number; days: number; first: string | null; last: string | null; file_id: string; file: string; line: number; events: number; shared?: boolean }
+export interface TowerGroup { cell: string; area: string; lat: number | null; lon: number | null; subjects: string[]; unique_numbers?: number; first: string | null; last: string | null; events: number }
+export interface DayGroup { day: string; events: number; calls: number; sms: number; night: number; subjects: string[]; unique_numbers?: number }
+
 export interface RecordsPage {
-  view: 'normalised' | 'original'; columns: string[]; total: number; offset: number; ms?: number; files_used: FilesUsed[]; layouts?: LayoutInCase[]; layout?: LayoutInCase; needs_layout?: boolean;
-  rows: { file_id: string; file: string; line: number; values?: Record<string, string | number | null>; cells?: string[]; damaged?: boolean }[];
+  view: 'normalised' | 'original' | 'contacts' | 'towers' | 'days'; columns?: string[]; total: number; group_total?: number; max_events?: number; offset: number; ms?: number; files_used: FilesUsed[]; layouts?: LayoutInCase[]; layout?: LayoutInCase; needs_layout?: boolean;
+  rows?: { file_id: string; file: string; line: number; values?: Record<string, string | number | null>; cells?: string[]; damaged?: boolean }[];
+  groups?: ContactGroup[] | TowerGroup[] | DayGroup[];
 }
 export interface RowDetail { file: { id: string; name: string; operator: string; layout: string; label: string }; line: number; original: { column: string; value: string }[]; normalised: Record<string, unknown>; raw: string }
 export interface AnalysisResult { files_used: FilesUsed[]; rows: number; headline: Headline; ms?: number; [k: string]: unknown }
@@ -121,7 +126,6 @@ export interface AskAnswer {
   table?: { cols: { key: string; label: string }[]; rows: (string | number | null)[][] } | null; chart?: { label: string; value: number }[] | null;
   records?: Record<string, string> | null; followups?: string[]; period?: string | null;
 }
-export interface ReportDraft { title: string; intro: string; conclusion: string; exclude: string[]; saved_at: number | null; saved_by: string | null }
 export interface V5Finding { id: string; case_id: string; text: string; facts: AskFact[]; source: string; status: 'observation' | 'finding' | 'rejected'; created_by: string; created_at: number; verified_by: string | null; verified_at: number | null }
 
 export const v5Outcome = {
@@ -132,8 +136,6 @@ export const v5Outcome = {
     return post<AskAnswer>(`/api/v5/cases/${encodeURIComponent(caseId)}/ask`, body);
   },
   findings: (caseId: string) => call<V5Finding[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings`),
-  draft: (caseId: string) => call<ReportDraft>(`/api/v5/cases/${encodeURIComponent(caseId)}/report/draft`),
-  saveDraft: (caseId: string, d: Partial<ReportDraft>) => post<ReportDraft>(`/api/v5/cases/${encodeURIComponent(caseId)}/report/draft`, d),
   save: (caseId: string, text: string, facts: AskFact[]) => post<V5Finding>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings`, { text, facts, source: 'assistant' }),
   rows: (caseId: string, fid: string) => post<{ file: string; line: number; header: string; raw: string }[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings/${fid}/rows`, {}),
   decide: (caseId: string, fid: string, verify: boolean, checked: number) => post<V5Finding>(`/api/v5/cases/${encodeURIComponent(caseId)}/findings/${fid}/decide`, { verify, checked }),
@@ -144,7 +146,7 @@ export const v5Outcome = {
   },
 };
 
-export interface V5Home { cases: number; need_action: number; to_verify: number; processing: number; last: { id: string; title: string; rows: number; files: number; at: number } | null; today: { at: number; officer: string; event: string; case: string }[] }
+export interface V5Home { cases: number; need_action: number; to_verify: number; processing: number; last: { id: string; title: string } | null }
 export interface V5Overview { id: string; title: string; body: Record<string, string>; members: [string, string][]; subjects: Subject[]; files: number; imported: number; waiting: number; rows: number; first: string | null; last: string | null; operators: string[]; observations: number; findings: number }
 type SumFact = { text: string; cite: { file_id: string; file: string; line: number | null } };
 export interface CaseSummary {
@@ -187,13 +189,19 @@ export const towerList = {
   map: (token: string, mapping: Record<string, string | null>) => post<TowerMeta>('/api/v5/towers/map', { token, mapping }),
 };
 
-export interface TimelineEvent { at: string; kind: 'handset' | 'sim' | 'colocation' | 'burst'; number: string; other?: string; value?: string; minutes?: number; times?: number; events?: number; cite: Cite }
-export interface Timeline { days: { day: string; events: number }[]; first: string | null; last: string | null; events: TimelineEvent[] }
-export interface ActivityEvent { at: number; officer: string; event: string; file_id?: string; detail: Record<string, string | number> }
-export const v5Workspace = {
-  timeline: (caseId: string, body: Record<string, unknown>) => post<Timeline>(`/api/v5/cases/${encodeURIComponent(caseId)}/timeline`, body),
-  activity: (caseId: string) => call<{ events: ActivityEvent[] }>(`/api/v5/cases/${encodeURIComponent(caseId)}/activity`),
-};
+export interface V5BoardCard { id: string; kind: 'subject' | 'shared' | 'number' | 'place' | 'device' | 'pattern' | 'finding' | 'person' | 'linked' | 'note' | 'summary' | 'image'; x: number; y: number; w: number; h: number; title: string; lines: string[]; citations: { fileId: string; row: number; recordId?: string }[]; ref?: string; note?: string; officerNote?: boolean; colour?: string }
+export interface V5BoardLine { id: string; from: string; to: string; label?: string; citations: { fileId: string; row: number; recordId?: string }[]; dashed?: boolean; style?: 'call' | 'coloc' | 'device' }
+export interface V5BoardState { cards: V5BoardCard[]; lines: V5BoardLine[] }
+export interface V5BoardVersion { n: number; at: number; by: string; name?: string; reason: string; state: V5BoardState }
+export interface V5Board { id: string; caseId: string; title: string; status: 'Working' | 'Shared for review' | 'Frozen'; frozenBy?: string; createdBy: string; createdAt: number; updatedAt: number; archived?: boolean; drafted: boolean; state: V5BoardState; versions: V5BoardVersion[] }
 
-export interface CaseRow { id: string; title: string; crime_head?: string; severity?: string; fir?: string; ps?: string; lead: string; mine: boolean; files: number; rows: number; waiting: number; observations: number; findings: number; created_at: number; last_at: number }
-export const v5Cases = { list: () => call<{ cases: CaseRow[] }>('/api/v5/cases') };
+export const v5Boards = {
+  all: () => call<{ b: V5Board; caseTitle: string }[]>('/api/v5/boards'),
+  list: (caseId: string) => call<{ boards: V5Board[]; archived: V5Board[]; mode: 'edit' | 'read' }>(`/api/v5/cases/${encodeURIComponent(caseId)}/boards`),
+  get: (caseId: string, boardId: string) => call<{ b: V5Board; canEdit: boolean; canComment: boolean; me: { id: string; name: string } }>(`/api/v5/cases/${encodeURIComponent(caseId)}/boards/${encodeURIComponent(boardId)}`),
+  create: (caseId: string, fromData: boolean, title?: string) => post<V5Board>(`/api/v5/cases/${encodeURIComponent(caseId)}/boards`, { fromData, title }),
+  update: (caseId: string, boardId: string, body: { state: V5BoardState; title?: string; reason?: string; status?: string }) => call<V5Board>(`/api/v5/cases/${encodeURIComponent(caseId)}/boards/${encodeURIComponent(boardId)}`, { method: 'PUT', body: JSON.stringify(body) }),
+  redraft: (caseId: string, boardId: string) => post<V5Board>(`/api/v5/cases/${encodeURIComponent(caseId)}/boards/${encodeURIComponent(boardId)}/redraft`, {}),
+  duplicate: (caseId: string, boardId: string) => post<V5Board>(`/api/v5/cases/${encodeURIComponent(caseId)}/boards/${encodeURIComponent(boardId)}/duplicate`, {}),
+  archive: (caseId: string, boardId: string, archived?: boolean) => post<V5Board>(`/api/v5/cases/${encodeURIComponent(caseId)}/boards/${encodeURIComponent(boardId)}/archive`, archived === undefined ? {} : { archived }),
+};

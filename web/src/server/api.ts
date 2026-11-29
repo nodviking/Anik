@@ -3,7 +3,7 @@ import { db, DEFAULT_THRESHOLDS, getCase, nextId, officerName, resetDb, touchDat
 import { audit, describe } from './audit';
 import { ApiError, caseAccess, ctx, hasRole, memberOf, requireEdit, saveStored, stored } from './session';
 import { addRecent, notify, now, rt } from './core';
-import type { Authority, Case, CaseRole, Note, Officer, Preferences, Role, Task, WidgetSlot } from './types';
+import type { Authority, Case, CaseRole, MarginAnnotation, MarginTag, Note, Officer, Preferences, Role, Task, WidgetSlot } from './types';
 
 export const homeDefault = (sv: boolean): WidgetSlot[] => [{ id: 'cases', size: 'W' }, { id: 'alerts', size: 'M' }, { id: 'continue', size: 'M' }, { id: 'security', size: 'M' }, { id: 'ai', size: 'M' }, ...(sv ? [{ id: 'pulse', size: 'M' } as WidgetSlot] : [])];
 import { fmtDate, fmtMsisdn, toE164, digitsOnly } from '../lib/format';
@@ -616,6 +616,172 @@ export const settings = {
     const c = ctx();
     notify({ to: 'RJ-CYB-1102', category: 'Review', caseId, text: `${c.officer.name} asked to close ${caseId}.`, href: `/cases/${caseId}/settings`, action: 'Review closure', detail: reason });
   }),
+};
+
+// ---------- Margin annotations standalone fallback ----------
+const ANN_KEY = (caseId: string) => `anik.margin_annotations.v1.${caseId}`;
+
+function readLocalAnnotations(caseId: string): MarginAnnotation[] | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(ANN_KEY(caseId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as MarginAnnotation[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalAnnotations(caseId: string, list: MarginAnnotation[]) {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(ANN_KEY(caseId), JSON.stringify(list));
+  } catch {
+    // storage disabled
+  }
+}
+
+function syncCaseAnnotations(caseId: string): MarginAnnotation[] {
+  const inMem = db.annotations.filter((a) => a.caseId === caseId);
+  if (inMem.length > 0) return inMem;
+  const fromDisk = readLocalAnnotations(caseId);
+  if (fromDisk && fromDisk.length > 0) {
+    for (const item of fromDisk) {
+      if (!db.annotations.some((x) => x.id === item.id)) db.annotations.push(item);
+    }
+    return fromDisk;
+  }
+  return [];
+}
+
+function nowIstIso(): string {
+  const d = new Date(Date.now() + 5.5 * 3600 * 1000);
+  return d.toISOString().slice(0, 19) + '+05:30';
+}
+
+export const annotationsLocal = {
+  list: (caseId: string) => rt(() => {
+    const c = ctx();
+    if (!hasRole(c, 'IO', 'AN', 'SV', 'RV')) throw new ApiError(403, 'You are not permitted to access margin annotations.');
+    const access = caseAccess(c, caseId);
+    const dv = Math.max(1, access.c.datasetVersion || 1);
+    const items = syncCaseAnnotations(caseId)
+      .slice()
+      .sort((a, b) => b.createdAtIst.localeCompare(a.createdAtIst))
+      .map((a) => ({ ...a, staleDataset: a.datasetVersion < dv }));
+    const canWrite = access.mode === 'edit' && hasRole(c, 'IO', 'AN');
+    return { annotations: items, datasetVersion: dv, canWrite };
+  }, 15),
+
+  create: (caseId: string, body: { routeCode: string; routeUrl: string; targetAnchor: MarginAnnotation['targetAnchor']; tag?: MarginTag; noteText: string; showLeaderLine: boolean }) => rt(() => {
+    const c = ctx();
+    if (!hasRole(c, 'IO', 'AN')) throw new ApiError(403, 'Only investigating officers and analysts can attach margin notes.');
+    const access = requireEdit(c, caseId);
+    const noteText = body.noteText.trim().slice(0, 280);
+    if (!noteText) throw new ApiError(400, 'Enter a margin note before saving.');
+    const dv = Math.max(1, access.c.datasetVersion || 1);
+    const ann: MarginAnnotation = {
+      id: `ann_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+      caseId,
+      datasetVersion: dv,
+      routeCode: body.routeCode,
+      routeUrl: body.routeUrl,
+      targetAnchor: body.targetAnchor,
+      ...(body.tag ? { tag: body.tag } : {}),
+      noteText,
+      showLeaderLine: body.showLeaderLine,
+      createdBy: { userId: c.officer.id, name: c.officer.name, role: hasRole(c, 'IO') ? 'IO' : 'AN' },
+      createdAtIst: nowIstIso(),
+      staleDataset: false,
+    };
+    syncCaseAnnotations(caseId);
+    db.annotations.unshift(ann);
+    writeLocalAnnotations(caseId, db.annotations.filter((a) => a.caseId === caseId));
+    audit({ officer: c.officer.id, caseId, route: body.routeCode, event: 'annotation.created', object: ann.id, detail: body.targetAnchor.selectorKey });
+    return ann;
+  }, 15),
+
+  update: (caseId: string, id: string, patch: { tag?: MarginTag | null; clearTag?: boolean; noteText?: string; showLeaderLine?: boolean }) => rt(() => {
+    const c = ctx();
+    if (!hasRole(c, 'IO', 'AN', 'SV')) throw new ApiError(403, 'You are not permitted to edit margin notes.');
+    const access = caseAccess(c, caseId);
+    if (access.c.status === 'Closed' || access.c.status === 'Archived') throw new ApiError(403, 'This case is closed and read-only.');
+    syncCaseAnnotations(caseId);
+    const ann = db.annotations.find((a) => a.caseId === caseId && a.id === id);
+    if (!ann) throw new ApiError(404, 'Margin annotation not found.');
+    const isAuthor = ann.createdBy.userId === c.officer.id && hasRole(c, 'IO', 'AN') && access.mode === 'edit';
+    if (!isAuthor && !hasRole(c, 'SV')) throw new ApiError(403, 'Only the note author or a supervisor can edit this margin annotation.');
+    if (patch.noteText !== undefined) {
+      const trimmed = patch.noteText.trim().slice(0, 280);
+      if (!trimmed) throw new ApiError(400, 'Margin note text cannot be empty.');
+      ann.noteText = trimmed;
+    }
+    if (patch.clearTag || patch.tag === null) delete ann.tag;
+    else if (patch.tag !== undefined) ann.tag = patch.tag;
+    if (patch.showLeaderLine !== undefined) ann.showLeaderLine = patch.showLeaderLine;
+    ann.updatedAtIst = nowIstIso();
+    const dv = Math.max(1, access.c.datasetVersion || 1);
+    ann.staleDataset = ann.datasetVersion < dv;
+    writeLocalAnnotations(caseId, db.annotations.filter((a) => a.caseId === caseId));
+    audit({ officer: c.officer.id, caseId, route: ann.routeCode, event: 'annotation.updated', object: ann.id });
+    return { ...ann };
+  }, 15),
+
+  remove: (caseId: string, id: string) => rt(() => {
+    const c = ctx();
+    if (!hasRole(c, 'IO', 'AN', 'SV')) throw new ApiError(403, 'You are not permitted to delete margin notes.');
+    const access = caseAccess(c, caseId);
+    if (access.c.status === 'Closed' || access.c.status === 'Archived') throw new ApiError(403, 'This case is closed and read-only.');
+    syncCaseAnnotations(caseId);
+    const idx = db.annotations.findIndex((a) => a.caseId === caseId && a.id === id);
+    if (idx < 0) throw new ApiError(404, 'Margin annotation not found.');
+    const ann = db.annotations[idx];
+    const isAuthor = ann.createdBy.userId === c.officer.id && hasRole(c, 'IO', 'AN') && access.mode === 'edit';
+    if (!isAuthor && !hasRole(c, 'SV')) throw new ApiError(403, 'Only the note author or a supervisor can delete this margin annotation.');
+    db.annotations.splice(idx, 1);
+    writeLocalAnnotations(caseId, db.annotations.filter((a) => a.caseId === caseId));
+    audit({ officer: c.officer.id, caseId, route: ann.routeCode, event: 'annotation.deleted', object: id });
+    return { ok: true, id };
+  }, 15),
+
+  promote: (caseId: string, id: string, target: 'board' | 'finding', boardId?: string) => rt(() => {
+    const c = ctx();
+    if (!hasRole(c, 'IO', 'AN')) throw new ApiError(403, 'Only investigating officers and analysts can promote margin notes.');
+    const access = requireEdit(c, caseId);
+    syncCaseAnnotations(caseId);
+    const ann = db.annotations.find((a) => a.caseId === caseId && a.id === id);
+    if (!ann) throw new ApiError(404, 'Margin annotation not found.');
+    if (target === 'board') {
+      let b = db.boards.find((x) => x.caseId === caseId && (boardId ? x.id === boardId : x.status !== 'Frozen'));
+      if (!b) {
+        const bid = nextId('B', 2);
+        b = { id: bid, caseId, title: 'Working diagram', status: 'Working', createdBy: c.officer.id, createdAt: now(), updatedAt: now(), state: { cards: [], lines: [] }, versions: [], drafted: false };
+        db.boards.push(b);
+      }
+      const cardId = `note-${id.slice(4, 12)}`;
+      b.state.cards.push({ id: cardId, kind: 'note', x: 72, y: 408, w: 228, h: 120, title: ann.tag || 'Margin note', lines: [ann.noteText, ann.targetAnchor.label], citations: ann.targetAnchor.citations, ref: ann.id, officerNote: true });
+      b.updatedAt = now();
+      audit({ officer: c.officer.id, caseId, route: ann.routeCode, event: 'annotation.promoted', object: ann.id, detail: `board ${b.id}` });
+      return { ok: true, target: 'board' as const, boardId: b.id, cardId, url: `/cases/${caseId}/boards/${b.id}` };
+    }
+    if (!ann.targetAnchor.citations.length) throw new ApiError(400, 'A finding draft requires at least one cited row.');
+    const fid = nextId('OB', 3);
+    db.findings.push({
+      id: fid,
+      caseId,
+      statement: `[${ann.routeCode}] ${ann.noteText} (${ann.targetAnchor.label})`,
+      citations: ann.targetAnchor.citations,
+      status: 'Unverified',
+      author: c.officer.id,
+      createdAt: now(),
+      origin: { kind: 'analysis', ref: ann.routeUrl, label: ann.routeCode },
+      observation: true,
+      versions: [],
+      datasetVersion: access.c.datasetVersion || 1,
+    });
+    audit({ officer: c.officer.id, caseId, route: ann.routeCode, event: 'annotation.promoted', object: ann.id, detail: `finding ${fid}` });
+    return { ok: true, target: 'finding' as const, findingId: fid, url: `/cases/${caseId}/findings` };
+  }, 15),
 };
 
 export type { Role };

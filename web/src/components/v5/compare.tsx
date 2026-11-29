@@ -5,6 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Empty, ErrorState, PageHead, Skeleton } from '../ui';
 import { v5, type V5File } from '../../lib/v5';
 import { fmtTs } from './v5ui';
+import { AnalyseFrame, MarginHeaderActions } from '../AnalyseFrame';
+import { annotatableProps } from '../MarginAnnotator';
 import { t, useLang, type Key } from '../../i18n';
 
 type Mode = 'files' | 'subjects' | 'dates';
@@ -26,18 +28,29 @@ export function V5Compare({ caseId, files, subjects }: { caseId: string; files: 
     return mode === 'files' ? s.files.map((id) => imported.find((f) => f.id === id)?.name).join(', ') : mode === 'subjects' ? s.subject : t('range', { a: s.from, b: s.to });
   };
   return (
-    <div>
-      <PageHead title={t('aq.compare')} sub={t('cp.sub')} back={{ to: `/cases/${caseId}/analysis`, label: t('an.title') }} />
+    <AnalyseFrame>
+      <PageHead title={t('aq.compare')} sub={t('cp.sub')} back={{ to: `/cases/${caseId}/analysis`, label: t('an.title') }} actions={<MarginHeaderActions />} />
       <div className="seg" role="tablist">
         {(['files', 'subjects', 'dates'] as Mode[]).map((m) => <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); setSides([blank(), blank()]); setAsked(null); }}>{t(`cp.${m}` as Key)}</button>)}
       </div>
       <div className="row" style={{ alignItems: 'flex-start', gap: 16, flexWrap: 'wrap', marginTop: 12 }}>
         {sides.map((s, i) => (
           <fieldset key={i} className="section" style={{ flex: 1, minWidth: 260 }}>
-            <legend>{t('cp.side', { n: i + 1 })}</legend>
-            {mode === 'files' && imported.map((f) => <label key={f.id} className="check small"><input type="checkbox" checked={s.files.includes(f.id)} onChange={() => upd(i, { files: s.files.includes(f.id) ? s.files.filter((x) => x !== f.id) : [...s.files, f.id] })} /> <span className="trunc" data-data>{f.name}</span></label>)}
-            {mode === 'subjects' && <select className="input" aria-label={t('scope.subject')} value={s.subject} onChange={(e) => upd(i, { subject: e.target.value })}><option value="">{t('scope.anySubject')}</option>{subjects.map((x) => <option key={x.value} value={x.value}>{x.value}</option>)}</select>}
-            {mode === 'dates' && <div className="row"><label className="small">{t('flt.from')}<input className="input" placeholder="DD-MM-YYYY" value={s.from} onChange={(e) => upd(i, { from: e.target.value })} /></label><label className="small">{t('flt.to')}<input className="input" placeholder="DD-MM-YYYY" value={s.to} onChange={(e) => upd(i, { to: e.target.value })} /></label></div>}
+            <legend style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>{t('cp.side', { n: i + 1 })}</span>
+              {sides.length > 2 && (
+                <button type="button" className="btn text small" style={{ minHeight: 24, padding: '0 6px' }} onClick={() => { setSides(sides.filter((_, k) => k !== i)); setAsked(null); }}>
+                  {t('cp.removeSide')}
+                </button>
+              )}
+            </legend>
+            {mode === 'files' && (
+              <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4, paddingRight: 4 }}>
+                {imported.map((f) => <label key={f.id} className="check small"><input type="checkbox" checked={s.files.includes(f.id)} onChange={() => upd(i, { files: s.files.includes(f.id) ? s.files.filter((x) => x !== f.id) : [...s.files, f.id] })} /> <span className="trunc" data-data>{f.name}</span></label>)}
+              </div>
+            )}
+            {mode === 'subjects' && <select className="input" aria-label={t('scope.subject')} value={s.subject} onChange={(e) => upd(i, { subject: e.target.value })}><option value="">{t('scope.anySubject')}</option>{subjects.map((x) => <option key={x.value} value={x.value}>{x.value}{x.label ? ` (${x.label})` : ''}</option>)}</select>}
+            {mode === 'dates' && <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><label className="small">{t('flt.from')}<input type="date" className="input" value={s.from} onChange={(e) => upd(i, { from: e.target.value })} /></label><label className="small">{t('flt.to')}<input type="date" className="input" value={s.to} onChange={(e) => upd(i, { to: e.target.value })} /></label></div>}
           </fieldset>
         ))}
       </div>
@@ -53,11 +66,11 @@ export function V5Compare({ caseId, files, subjects }: { caseId: string; files: 
           <div className="tablewrap"><table>
             <thead><tr><th>{t('cp.metric')}</th>{q.data.sides.map((_, i) => <th key={i}>{label(i) || t('cp.side', { n: i + 1 })}</th>)}</tr></thead>
             <tbody>
-              <tr><th>{t('cp.m.rows')}</th>{q.data.sides.map((s, i) => <td key={i} className="num">{s.rows}</td>)}</tr>
-              <tr><th>{t('cp.range')}</th>{q.data.sides.map((s, i) => <td key={i} className="small">{t('range', { a: fmtTs(s.first), b: fmtTs(s.last) })}</td>)}</tr>
-              <tr><th>{t('cp.inout')}</th>{q.data.sides.map((s, i) => <td key={i} className="num">{s.in_out}</td>)}</tr>
-              <tr><th>{t('cp.m.night')}</th>{q.data.sides.map((s, i) => <td key={i} className="num">{s.night}</td>)}</tr>
-              <tr><th>{t('cp.top')}</th>{q.data.sides.map((s, i) => <td key={i} className="mono small">{s.top.slice(0, 5).map((x) => `${x.number} (${x.events})`).join(', ')}</td>)}</tr>
+              <tr {...annotatableProps({ kind: 'row', selectorKey: `compare:${mode}:rows`, label: t('cp.m.rows') })}><th>{t('cp.m.rows')}</th>{q.data.sides.map((s, i) => <td key={i} className="num">{s.rows}</td>)}</tr>
+              <tr {...annotatableProps({ kind: 'row', selectorKey: `compare:${mode}:range`, label: t('cp.range') })}><th>{t('cp.range')}</th>{q.data.sides.map((s, i) => <td key={i} className="small">{t('range', { a: fmtTs(s.first), b: fmtTs(s.last) })}</td>)}</tr>
+              <tr {...annotatableProps({ kind: 'row', selectorKey: `compare:${mode}:inout`, label: t('cp.inout') })}><th>{t('cp.inout')}</th>{q.data.sides.map((s, i) => <td key={i} className="num">{s.in_out}</td>)}</tr>
+              <tr {...annotatableProps({ kind: 'row', selectorKey: `compare:${mode}:night`, label: t('cp.m.night') })}><th>{t('cp.m.night')}</th>{q.data.sides.map((s, i) => <td key={i} className="num">{s.night}</td>)}</tr>
+              <tr {...annotatableProps({ kind: 'row', selectorKey: `compare:${mode}:top`, label: t('cp.top') })}><th>{t('cp.top')}</th>{q.data.sides.map((s, i) => <td key={i} className="mono small">{s.top.slice(0, 5).map((x) => `${x.number} (${x.events})`).join(', ')}</td>)}</tr>
             </tbody>
           </table></div>
           <h2>{t('cp.shared')}</h2>
@@ -66,6 +79,6 @@ export function V5Compare({ caseId, files, subjects }: { caseId: string; files: 
           <p>{t('cp.commonImeis', { n: q.data.common_imeis.length })}: <span className="mono small">{q.data.common_imeis.slice(0, 40).join(', ')}</span></p>
         </section>
       )}
-    </div>
+    </AnalyseFrame>
   );
 }

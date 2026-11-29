@@ -26,7 +26,12 @@ export function useScope() {
   const files = useMemo(() => (sp.get('files') || '').split(',').filter(Boolean), [sp]);
   const subject = sp.get('subject') || '';
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); };
-  return { files, subject, sp, set, setFiles: (ids: string[]) => set('files', ids.join(',') || null), setSubject: (v: string) => set('subject', v || null) };
+  const setMany = (patch: Record<string, string | null>) => {
+    const n = new URLSearchParams(sp);
+    for (const [k, v] of Object.entries(patch)) { if (v) n.set(k, v); else n.delete(k); }
+    setSp(n, { replace: true });
+  };
+  return { files, subject, sp, set, setMany, setFiles: (ids: string[]) => set('files', ids.join(',') || null), setSubject: (v: string) => set('subject', v || null) };
 }
 
 const opLabel = (op: string | null) => (op ? (op === 'Vodafone Idea' ? t('op.vi') : op) : t('op.other'));

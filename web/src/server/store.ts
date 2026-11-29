@@ -2,7 +2,7 @@
 import type { WidgetSlot, Alert, CaseDocument, DeviceCert,
   Officer, Unit, Case, Authority, EvidenceFile, CallRecord, IpdrSession, Tower, Subject, Finding, Board, Thread, Report, Note, Task, SavedView,
   Notification, Requisition, RecordsCheckPerson, RecordsCheck, Playbook, OperatorFormat, IpRange, ServiceNumber, AuditEvent, CaseLink, Job,
-  RetentionRequest, Backup, VerifyRun, Recent, SessionInfo, NumberOfInterest, Thresholds, Preferences, AccessRequest, CertificateDraft,
+  RetentionRequest, Backup, VerifyRun, Recent, SessionInfo, NumberOfInterest, Thresholds, Preferences, AccessRequest, CertificateDraft, MarginAnnotation,
 } from './types';
 import { ist } from '../lib/format';
 
@@ -27,6 +27,7 @@ export interface DB {
   patternDismissed: { caseId: string; id: string; by: string; at: number; reason: string }[]; deviceRegistrations: string[]; maintenance?: { start: number; end: number; note: string };
   adminLocked?: boolean; flaggedAnswers: { caseId: string; thread: string; n: number; by: string; at: number; text: string }[]; messages: { id: string; from: string; to: string; at: number; subject: string; body: string }[];
   collections: { id: string; name: string; by: string; unitId: string; caseIds: string[] }[]; analyseLayouts: Record<string, WidgetSlot[]>; homeLayouts: Record<string, WidgetSlot[]>; devices: DeviceCert[]; documents: CaseDocument[]; alerts: Alert[]; leadsDismissed: { caseId: string; id: string; by: string; at: number; reason: string }[];
+  annotations: MarginAnnotation[];
 }
 
 
@@ -149,7 +150,7 @@ export function createDb(): DB {
       { id: 'STN-JPR-DESK-07', serial: '1002', fingerprint: 'SHA256:1f9a03cd44', issuedAt: ist(2026, 6, 1), expiresAt: ist(2027, 6, 1), status: 'Valid', by: 'RJ-CYB-2690' },
       { id: 'STN-JPR-DESK-09', serial: '1003', fingerprint: 'SHA256:b28e61f0a7', issuedAt: ist(2026, 6, 1), expiresAt: ist(2027, 6, 1), status: 'Revoked', revokedAt: ist(2026, 10, 2), reason: 'Computer sent for repair outside the unit', by: 'RJ-CYB-2690' },
     ], documents: [], alerts: [], leadsDismissed: [],
-    counters: {}, patternDismissed: [], deviceRegistrations: ['STN-JPR-DESK-04', 'STN-JPR-DESK-07'], flaggedAnswers: [], messages: [],
+    counters: {}, patternDismissed: [], deviceRegistrations: ['STN-JPR-DESK-04', 'STN-JPR-DESK-07'], flaggedAnswers: [], messages: [], annotations: [],
   };
 }
 

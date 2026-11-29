@@ -7,13 +7,57 @@ given as a message key with values so the page can say it in the officer's langu
 
 from __future__ import annotations
 
+import hashlib
+import json
 import statistics
+import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
-from . import store, towers
+from . import cross_suspect, store, towers
 from .query import Scope, _j, connect, norm_number, src
+
+_CACHE: OrderedDict[str, dict[str, Any]] = OrderedDict()
+_CACHE_LOCK = threading.Lock()
+_MAX_CACHE = 128
+
+
+def _cache_sig(case_id: str) -> str:
+    files = [(f["id"], bool(f.get("excluded")), f["status"], f.get("finished_at")) for f in store.files(case_id)]
+    subs = [(x["kind"], x["value"], x.get("label")) for x in store.subjects(case_id)]
+    tp = towers.parquet()
+    tstat = (tp.stat().st_mtime_ns, tp.stat().st_size) if tp.exists() else None
+    payload = json.dumps(
+        {"d": str(store.state.state_dir()), "v": store.dataset_version(case_id), "f": files, "s": subs, "t": tstat},
+        sort_keys=True,
+        default=str,
+    )
+    return hashlib.sha256(payload.encode()).hexdigest()[:16]
+
+
+def _scope_key(s: Scope) -> tuple[Any, ...]:
+    return (
+        s.case_id, tuple(s.files or ()), s.operator, s.kind, s.layout, s.date_from, s.date_to,
+        s.night, s.day, s.night_start, s.night_end, s.direction, s.service, s.types,
+        s.alpha, s.has_imei, s.subject, s.number, s.tower, s.imei, s.text,
+    )
+
+
+def _cached(key: str, compute: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
+        if hit is not None:
+            _CACHE.move_to_end(key)
+            return {**hit}
+    val = compute()
+    with _CACHE_LOCK:
+        _CACHE[key] = val
+        _CACHE.move_to_end(key)
+        while len(_CACHE) > _MAX_CACHE:
+            _CACHE.popitem(last=False)
+    return {**val}
 
 # Destination ports that indicate a kind of service. Indicators only: a port says what a connection looks like, not
 # which app made it.
@@ -157,9 +201,10 @@ def ratio(s: Scope) -> dict[str, Any]:
     con = connect()
     try:
         q, a = _base(s, "target IS NOT NULL AND direction IS NOT NULL")
-        rows = con.execute(f"""SELECT target, count(*) FILTER (WHERE direction = 'IN') i, count(*) FILTER (WHERE direction = 'OUT') o, count(*) n FROM {q}
+        rows = con.execute(f"""SELECT target, count(*) FILTER (WHERE direction = 'IN') i, count(*) FILTER (WHERE direction = 'OUT') o, count(*) n,
+              arg_min(file_id, start), arg_min(line_no, start) FROM {q}
               GROUP BY 1 ORDER BY n DESC LIMIT 50""", a).fetchall()
-        out = [{"number": r[0], "in": r[1], "out": r[2], "total": r[3], "out_share": round(r[2] / r[3], 3) if r[3] else None} for r in rows]
+        out = [{"number": r[0], "in": r[1], "out": r[2], "total": r[3], "out_share": round(r[2] / r[3], 3) if r[3] else None, "cite": _cite(r[4], r[5])} for r in rows]
         return _out(s, sum(r["total"] for r in out), ("an.ratio", {"n": len(out)}), numbers=out)
     finally:
         con.close()
@@ -193,30 +238,126 @@ def devices(s: Scope, limit: int = 200) -> dict[str, Any]:
 
 
 def locations(s: Scope, subject: str | None = None, limit: int = 2000) -> dict[str, Any]:
-    """Where was this phone: cells in time order, with a position where any row of the case gives one for that cell."""
+    """Where was this phone: full-window tower summary, usual day/night towers, and collapsed stops in time order."""
     con = connect()
     try:
-        cond = "cell_first IS NOT NULL" + (" AND (target = ? OR imei = ?)" if subject else "")
+        cond = "cell_first IS NOT NULL AND length(trim(cell_first)) > 0" + (" AND (target = ? OR imei = ?)" if subject else "")
         q, a = _base(s, cond)
         a = [*a, norm_number(subject), norm_number(subject)] if subject else a
         allsrc = src(store.imported(s.case_id))
-        con.execute(f"CREATE TEMP TABLE pos AS SELECT cell_first cell, avg(lat) lat, avg(lon) lon, any_value(bts_first) bts FROM {allsrc} WHERE cell_first IS NOT NULL AND lat IS NOT NULL AND lat BETWEEN 5 AND 40 GROUP BY 1")
+        con.execute(
+            f"CREATE TEMP TABLE pos AS SELECT cell_first cell, avg(lat) lat, avg(lon) lon, any_value(nullif(trim(bts_first), '')) bts "
+            f"FROM {allsrc} WHERE cell_first IS NOT NULL AND lat IS NOT NULL AND lat BETWEEN 5 AND 40 GROUP BY 1"
+        )
         # position: the row itself, then any row of the case for that cell, then the unit's tower list; else unknown
-        rows = con.execute(f"""SELECT r.start, r.cell_first, coalesce(r.lat, p.lat, t.lat), coalesce(r.lon, p.lon, t.lon), coalesce(r.bts_first, p.bts, t.address), r.target, r.file_id, r.line_no,
-              r.service, r.other, t.azimuth FROM (SELECT * FROM {q}) r LEFT JOIN pos p ON p.cell = r.cell_first {towers.join_sql('t', 'r.cell_first')} ORDER BY r.start LIMIT {int(limit)}""", a).fetchall()
-        points = [{"at": _j(r[0]), "cell": r[1], "lat": r[2], "lon": r[3], "place": r[4], "number": r[5], "cite": _cite(r[6], r[7]), "service": r[8], "other": r[9], "azimuth": r[10]} for r in rows]
-        seq: list[dict[str, Any]] = []
-        for p in points:
-            if seq and seq[-1]["cell"] == p["cell"]:
-                seq[-1]["last"] = p["at"]
-                seq[-1]["events"] += 1
-            else:
-                seq.append({"cell": p["cell"], "first": p["at"], "last": p["at"], "events": 1, "lat": p["lat"], "lon": p["lon"], "place": p["place"], "cite": p["cite"]})
-        n_towers = len({p["cell"] for p in points})
-        placed = sum(1 for p in points if p["lat"] is not None)
-        unknown = sorted({p["cell"] for p in points if p["lat"] is None})
-        return _out(s, len(points), ("an.locations", {"towers": n_towers, "moves": max(0, len(seq) - 1)}), points=points, sequence=seq, placed=placed, unknown_towers=unknown[:200],
-                    unknown_count=len(unknown))
+        con.execute(
+            f"CREATE TEMP TABLE ev AS SELECT r.start AS ts, r.cell_first AS cell, "
+            f"coalesce(r.lat, p.lat, t.lat) AS lat, coalesce(r.lon, p.lon, t.lon) AS lon, "
+            f"coalesce(nullif(trim(r.bts_first), ''), p.bts, t.address) AS place, r.target, r.file_id, r.line_no, "
+            f"r.service, r.other, t.azimuth AS azimuth "
+            f"FROM (SELECT * FROM {q}) r LEFT JOIN pos p ON p.cell = r.cell_first {towers.join_sql('t', 'r.cell_first')}",
+            a,
+        )
+        tot_r = con.execute("SELECT count(*), count(*) FILTER (WHERE lat IS NOT NULL), count(DISTINCT cell), min(ts), max(ts) FROM ev").fetchone()
+        total_rows, total_placed, n_towers, span_first, span_last = (int(tot_r[0]), int(tot_r[1]), int(tot_r[2]), _j(tot_r[3]), _j(tot_r[4])) if tot_r else (0, 0, 0, None, None)
+
+        unk_rows = con.execute("SELECT DISTINCT cell FROM ev WHERE lat IS NULL ORDER BY 1").fetchall()
+        unknown = [r[0] for r in unk_rows]
+
+        seq_limit = max(1, min(int(limit), 300))
+        con.execute(
+            """CREATE TEMP TABLE runs AS
+               WITH marked AS (
+                 SELECT *, CASE WHEN cell = lag(cell) OVER (ORDER BY ts, file_id, line_no) THEN 0 ELSE 1 END AS chg FROM ev
+               ),
+               grouped AS (
+                 SELECT *, sum(chg) OVER (ORDER BY ts, file_id, line_no) AS run_id FROM marked
+               )
+               SELECT run_id, any_value(cell) AS cell, min(ts) AS first_ts, max(ts) AS last_ts, count(*) AS events,
+                      any_value(lat) AS lat, any_value(lon) AS lon, any_value(place) AS place, any_value(azimuth) AS azimuth,
+                      arg_min(file_id, ts) AS fid, arg_min(line_no, ts) AS lno
+               FROM grouped GROUP BY run_id"""
+        )
+        seq_total = int(con.execute("SELECT count(*) FROM runs").fetchone()[0])  # type: ignore[index]
+        seq_rows = con.execute(
+            f"SELECT cell, first_ts, last_ts, events, lat, lon, place, azimuth, fid, lno FROM runs ORDER BY run_id LIMIT {seq_limit}"
+        ).fetchall()
+        seq = [
+            {
+                "cell": r[0], "first": _j(r[1]), "last": _j(r[2]), "events": int(r[3]),
+                "lat": r[4], "lon": r[5], "place": r[6], "azimuth": r[7], "cite": _cite(r[8], r[9]),
+            }
+            for r in seq_rows
+        ]
+
+        tw_rows = con.execute(
+            f"""SELECT cell, any_value(place), any_value(lat), any_value(lon), any_value(azimuth),
+                       count(*) AS ev_cnt,
+                       count(*) FILTER (WHERE hour(ts) >= {s.night_start} OR hour(ts) < {s.night_end}) AS n_cnt,
+                       count(*) FILTER (WHERE hour(ts) >= {s.night_end} AND hour(ts) < {s.night_start}) AS d_cnt,
+                       min(ts), max(ts), arg_min(file_id, ts), arg_min(line_no, ts)
+                FROM ev GROUP BY cell ORDER BY ev_cnt DESC LIMIT 120"""
+        ).fetchall()
+        towers_summary = [
+            {
+                "cell": r[0], "place": r[1], "lat": r[2], "lon": r[3], "azimuth": r[4],
+                "events": int(r[5]), "night": int(r[6]), "day": int(r[7]), "first": _j(r[8]), "last": _j(r[9]),
+                "cite": _cite(r[10], r[11]),
+            }
+            for r in tw_rows
+        ]
+        usual_night = sorted([x for x in towers_summary if x["night"] > 0], key=lambda x: -x["night"])[:2]
+        usual_day = sorted([x for x in towers_summary if x["day"] > 0], key=lambda x: -x["day"])[:2]
+
+        notable = con.execute(
+            "SELECT ts::DATE d, count(DISTINCT cell) k, count(*) n FROM ev WHERE lat IS NOT NULL GROUP BY 1 ORDER BY k DESC, n DESC LIMIT 4"
+        ).fetchall()
+        notable_days = [{"day": str(r[0]), "towers": int(r[1]), "events": int(r[2])} for r in notable]
+
+        pt_limit = max(1, min(int(limit), 500))
+        pt_rows = con.execute(
+            f"SELECT ts, cell, lat, lon, place, target, file_id, line_no, service, other, azimuth FROM ev ORDER BY ts LIMIT {pt_limit}"
+        ).fetchall()
+        points = [
+            {"at": _j(r[0]), "cell": r[1], "lat": r[2], "lon": r[3], "place": r[4], "number": r[5],
+             "cite": _cite(r[6], r[7]), "service": r[8], "other": r[9], "azimuth": r[10]}
+            for r in pt_rows
+        ]
+
+        coverage: list[dict[str, Any]] = []
+        sub_list = [x for x in store.subjects(s.case_id) if x["kind"] == "number"][:10]
+        if sub_list:
+            q_cov, a_cov = _base(s, "TRUE")
+            tot_days_row = con.execute(f"SELECT count(DISTINCT start::DATE) FROM {q_cov} AND start IS NOT NULL", a_cov).fetchone()
+            total_days = int(tot_days_row[0]) if tot_days_row and tot_days_row[0] else 0
+            marks = ", ".join("?" for _ in sub_list)
+            cov_rows = con.execute(
+                f"""SELECT target, count(*) n, count(*) FILTER (WHERE cell_first IS NOT NULL) c,
+                           count(DISTINCT start::DATE) d
+                    FROM {q_cov} AND target IN ({marks}) GROUP BY 1""",
+                [*a_cov, *[x["value"] for x in sub_list]],
+            ).fetchall()
+            cov_by = {r[0]: r for r in cov_rows}
+            for sub in sub_list:
+                r = cov_by.get(sub["value"])
+                n_ev, n_cell, n_days = (int(r[1]), int(r[2]), int(r[3])) if r else (0, 0, 0)
+                if n_ev > 0:
+                    coverage.append({
+                        "value": sub["value"],
+                        "label": sub.get("label") or sub["value"],
+                        "days": n_days,
+                        "total_days": max(total_days, n_days, 1),
+                        "pct_cell": round(100 * n_cell / n_ev) if n_ev else 0,
+                        "events": n_ev,
+                    })
+
+        return _out(
+            s, total_rows, ("an.locations", {"towers": n_towers, "moves": max(0, seq_total - 1)}),
+            points=points, sequence=seq, seq_total=seq_total, placed=total_placed,
+            unknown_towers=unknown[:200], unknown_count=len(unknown),
+            towers_summary=towers_summary, usual_night=usual_night, usual_day=usual_day,
+            notable_days=notable_days, coverage=coverage, span={"first": span_first, "last": span_last},
+        )
     finally:
         con.close()
 
@@ -229,17 +370,17 @@ def patterns(s: Scope, subject: str | None = None) -> dict[str, Any]:
         q, a = _base(s, cond)
         a = [*a, norm_number(subject)] if subject else a
         found: list[dict[str, Any]] = []
-        for t, starts in con.execute(f"SELECT target, list(start ORDER BY start) FROM {q} GROUP BY 1 HAVING count(*) >= 10 ORDER BY count(*) DESC LIMIT 30", a).fetchall():
-            for x, y in zip(starts, starts[1:], strict=False):
-                if y - x > timedelta(hours=48):
-                    found.append({"rule": "gap", "number": t, "from": _j(x), "to": _j(y), "hours": round((y - x).total_seconds() / 3600)})
-        for t, days in con.execute(f"SELECT target, list(struct_pack(d := d, n := n)) FROM (SELECT target, start::DATE d, count(*) n FROM {q} GROUP BY 1, 2) GROUP BY 1", a).fetchall():
+        for t, rows in con.execute(f"SELECT target, list(struct_pack(s := start, f := file_id, l := line_no) ORDER BY start) FROM {q} GROUP BY 1 HAVING count(*) >= 10 ORDER BY count(*) DESC LIMIT 30", a).fetchall():
+            for x, y in zip(rows, rows[1:], strict=False):
+                if y["s"] - x["s"] > timedelta(hours=48):
+                    found.append({"rule": "gap", "number": t, "from": _j(x["s"]), "to": _j(y["s"]), "hours": round((y["s"] - x["s"]).total_seconds() / 3600), "cite": _cite(x["f"], x["l"])})
+        for t, days in con.execute(f"SELECT target, list(struct_pack(d := d, n := n, f := f, l := l)) FROM (SELECT target, start::DATE d, count(*) n, arg_min(file_id, start) f, arg_min(line_no, start) l FROM {q} GROUP BY 1, 2) GROUP BY 1", a).fetchall():
             ns = [d["n"] for d in days]
             if len(ns) >= 5:
                 med = statistics.median(ns)
                 for d in days:
                     if d["n"] >= max(10, 3 * med):
-                        found.append({"rule": "busy_day", "number": t, "day": str(d["d"]), "events": d["n"], "median": med})
+                        found.append({"rule": "busy_day", "number": t, "day": str(d["d"]), "events": d["n"], "median": med, "cite": _cite(d["f"], d["l"])})
         for r in con.execute(f"""SELECT target, other, count(*) n, arg_min(file_id, start), arg_min(line_no, start) FROM {q} AND other IS NOT NULL GROUP BY 1, 2
               HAVING count(*) >= 3 AND count(*) FILTER (WHERE hour(start) >= {s.night_start} OR hour(start) < {s.night_end}) = count(*) ORDER BY n DESC LIMIT 20""", a).fetchall():
             found.append({"rule": "night_only", "number": r[0], "other": r[1], "events": r[2], "cite": _cite(r[3], r[4])})
@@ -395,7 +536,8 @@ def compare(case_id: str, sides: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 ANALYSES: dict[str, Callable[..., dict[str, Any]]] = {"contacts": contacts, "common": common, "network": network, "night": night, "ratio": ratio, "devices": devices, "locations": locations,
-            "patterns": patterns, "cgnat": cgnat, "services": services, "summary": summary, "colocation": colocation}
+            "patterns": patterns, "cgnat": cgnat, "services": services, "summary": summary, "colocation": colocation,
+            "relay": cross_suspect.relay, "silence": cross_suspect.silence, "overlap": cross_suspect.overlap, "territory": cross_suspect.territory}
 
 
 def run(name: str, s: Scope, p: dict[str, Any]) -> dict[str, Any]:
@@ -408,11 +550,28 @@ def run(name: str, s: Scope, p: dict[str, Any]) -> dict[str, Any]:
     if name in ("contacts", "night", "locations", "patterns") and p.get("subject"):
         kw["subject"] = str(p["subject"])
         s.subject = None  # the analysis applies the subject itself (as target), not as any party
+    if name in ("relay", "silence", "overlap", "territory"):
+        s.subject = None
     if name == "colocation" and p.get("window_min"):
         kw["window_min"] = int(p["window_min"])
-    if name in ("common", "network", "colocation") and p.get("subjects"):
+    if name == "relay" and p.get("relay_gap_min"):
+        kw["relay_gap_min"] = int(p["relay_gap_min"])
+    if name == "silence":
+        if p.get("min_silence_min"):
+            kw["min_silence_min"] = int(p["min_silence_min"])
+        if p.get("handover_at"):
+            kw["handover_at"] = str(p["handover_at"])
+    if name == "overlap":
+        if p.get("sync_window_min"):
+            kw["sync_window_min"] = int(p["sync_window_min"])
+        if "exclude_service" in p:
+            kw["exclude_service"] = bool(p["exclude_service"])
+    if name == "territory" and p.get("top_k"):
+        kw["top_k"] = int(p["top_k"])
+    if name in ("common", "network", "colocation", "relay", "silence", "overlap", "territory") and p.get("subjects"):
         kw["subjects"] = [str(x) for x in p["subjects"]]
-    return fn(s, **kw)
+    key = json.dumps({"sig": _cache_sig(s.case_id), "fn": name, "sc": _scope_key(s), "kw": kw}, sort_keys=True, default=str)
+    return _cached(key, lambda: fn(s, **kw))
 
 
 def _spark(k: str, r: dict[str, Any]) -> list[float]:
@@ -437,64 +596,321 @@ def _spark(k: str, r: dict[str, Any]) -> list[float]:
             return [float(x["subscribers"]) for x in r["shared"][:8]]
         if k == "locations":
             return [float(x["events"]) for x in r["sequence"][:12]]
+        if k == "relay":
+            return [float(x["chain_count"]) for x in r["chains"][:8]]
+        if k == "silence":
+            return [float(x["anomaly_score"]) for x in r["windows"][:8]]
+        if k == "overlap":
+            return [float(x["count"]) for x in r["combinations"][:8]]
+        if k == "territory":
+            return [float(x["subject_count"]) for x in r["matrix"][:8]]
     except (KeyError, TypeError):
         pass
     return []
 
 
+def _home_previews(s: Scope, res: dict[str, Any]) -> dict[str, Any]:
+    """Compute compact data-backed preview payloads for the Analyse hub cards from existing results and scope."""
+    subs = [x for x in store.subjects(s.case_id) if x["kind"] == "number"][:8]
+    sub_vals = [x["value"] for x in subs]
+    sub_set = set(sub_vals)
+    con = connect()
+    try:
+        fs = s.chosen()
+        table_src = src(fs)
+        w, args = s.where()
+        wr, rargs = s.where("r")
+
+        # Span + daily counts in a single scan for Activity timeline mini sparkline
+        day_rows = con.execute(
+            f"SELECT start::DATE d, count(*) n, min(start), max(start) FROM {table_src} WHERE {w} AND start IS NOT NULL GROUP BY 1 ORDER BY 1",
+            args,
+        ).fetchall()
+        case_first = _j(min(r[2] for r in day_rows if r[2] is not None)) if day_rows else None
+        case_last = _j(max(r[3] for r in day_rows if r[3] is not None)) if day_rows else None
+        total_days = len(day_rows)
+        daily = [int(r[1]) for r in day_rows]
+
+        # Direct pairs between case subjects
+        direct_pairs: list[dict[str, Any]] = []
+        if len(sub_vals) >= 2:
+            marks = ", ".join("?" for _ in sub_vals)
+            pair_map: dict[tuple[str, str], int] = {}
+            for r in con.execute(
+                f"SELECT target, other, count(*) n FROM {table_src} WHERE {w} AND target IN ({marks}) AND other IN ({marks}) AND target != other AND service != 'DATA' GROUP BY 1, 2",
+                [*args, *sub_vals, *sub_vals],
+            ).fetchall():
+                pair = (min(r[0], r[1]), max(r[0], r[1]))
+                pair_map[pair] = pair_map.get(pair, 0) + int(r[2])
+            for (pa, pb), cnt in sorted(pair_map.items(), key=lambda kv: -kv[1])[:4]:
+                direct_pairs.append({"a": pa, "b": pb, "events": cnt})
+
+        # Shared numbers direction + night breakdown (top 4)
+        common_nums = ((res.get("common") or {}).get("numbers") or [])[:4]
+        shared_bars: list[dict[str, Any]] = []
+        if common_nums:
+            c_list = [x["number"] for x in common_nums]
+            cm = ", ".join("?" for _ in c_list)
+            sub_filter = f"target IN ({', '.join('?' for _ in sub_vals)}) AND " if sub_vals else ""
+            sub_args = sub_vals if sub_vals else []
+            by_num: dict[str, tuple[int, int, int, int]] = {}
+            for r in con.execute(
+                f"""SELECT other,
+                           count(*) FILTER (WHERE direction = 'OUT') AS out_n,
+                           count(*) FILTER (WHERE direction = 'IN') AS in_n,
+                           count(*) FILTER (WHERE hour(start) >= {s.night_start} OR hour(start) < {s.night_end}) AS night_n,
+                           count(*) AS tot_n
+                    FROM {table_src}
+                    WHERE {w} AND {sub_filter} other IN ({cm}) AND service != 'DATA'
+                    GROUP BY 1""",
+                [*args, *sub_args, *c_list],
+            ).fetchall():
+                by_num[r[0]] = (int(r[1]), int(r[2]), int(r[3]), int(r[4]))
+            for x in common_nums:
+                o_cnt, i_cnt, ng_cnt, tot_cnt = by_num.get(x["number"], (x["events"], 0, 0, x["events"]))
+                shared_bars.append({"number": x["number"], "out": o_cnt, "in": i_cnt, "night": ng_cnt, "total": tot_cnt or x["events"], "subjects": x["subjects"]})
+
+        # Key day & 4h focus window for Start Here timeline/tower activity:
+        # Prefer actual tower dump date (if any), then rare co-location moment (<= 5 meetings), then relay day, then busiest day
+        tower_files = [f for f in fs if f.get("kind") == "tower"]
+        coloc_data = res.get("colocation") or {}
+        coloc_moments = coloc_data.get("moments") or []
+        coloc_pairs = coloc_data.get("pairs") or []
+        rare_pair = next(((p["a"], p["b"]) for p in sorted(coloc_pairs, key=lambda x: x["moments"]) if p["moments"] <= 5), None)
+        key_moment = (
+            next((m for m in coloc_moments if (m.get("a"), m.get("b")) == rare_pair), None)
+            if rare_pair
+            else next((m for m in coloc_moments if m.get("a") in sub_set and m.get("b") in sub_set), coloc_moments[0] if coloc_moments else None)
+        )
+        focus_day: str | None = None
+        focus_at: str | None = None
+        if tower_files:
+            td = con.execute(f"SELECT start::DATE d, count(*) n FROM {src(tower_files)} WHERE start IS NOT NULL GROUP BY 1 ORDER BY n DESC LIMIT 1").fetchone()
+            if td and td[0]:
+                focus_day = str(td[0])
+        if key_moment and key_moment.get("at_a"):
+            if not focus_day or str(key_moment["at_a"])[:10] == focus_day:
+                focus_day = str(key_moment["at_a"])[:10]
+                focus_at = str(key_moment["at_a"])
+        elif not focus_day and day_rows:
+            busiest = max(day_rows, key=lambda r: r[1])
+            focus_day = str(busiest[0])
+
+        lane_vals = list(sub_vals[:6])
+        if not lane_vals and focus_day:
+            lane_vals = [
+                r[0] for r in con.execute(
+                    f"SELECT target, count(*) n FROM {table_src} WHERE {w} AND start::DATE = ?::DATE AND target IS NOT NULL AND service != 'DATA' GROUP BY 1 ORDER BY n DESC LIMIT 5",
+                    [*args, focus_day],
+                ).fetchall()
+            ]
+        lane_set = set(lane_vals)
+
+        # Day swimlanes (activity subject by subject on focus_day)
+        day_lanes: list[dict[str, Any]] = []
+        if focus_day and lane_vals:
+            marks = ", ".join("?" for _ in lane_vals)
+            cell_addr: dict[str, str] = {}
+            for r in con.execute(
+                f"SELECT r.cell_first, any_value(coalesce(nullif(trim(r.bts_first), ''), t.address, '')) "
+                f"FROM {table_src} r {towers.join_sql('t', 'r.cell_first')} WHERE {wr} AND r.target IN ({marks}) AND r.start::DATE = ?::DATE AND r.cell_first IS NOT NULL GROUP BY 1",
+                [*rargs, *lane_vals, focus_day],
+            ).fetchall():
+                if r[1]:
+                    parts = [p.strip() for p in str(r[1]).split(",") if p.strip()]
+                    cell_addr[r[0]] = parts[-2] if len(parts) >= 2 else (parts[0] if parts else r[0])
+
+            ev_rows = con.execute(
+                f"""SELECT target, (hour(start) * 60 + minute(start))::INT AS mins, cell_first
+                    FROM {table_src}
+                    WHERE {w} AND target IN ({marks}) AND start::DATE = ?::DATE AND service != 'DATA'
+                    ORDER BY target, start""",
+                [*args, *lane_vals, focus_day],
+            ).fetchall()
+            by_t: dict[str, list[tuple[int, str | None]]] = {}
+            for trg, mins, cell in ev_rows:
+                by_t.setdefault(trg, []).append((int(mins), cell))
+            for sv in lane_vals:
+                pts = by_t.get(sv, [])
+                if not pts:
+                    continue
+                ticks = sorted({m for m, _ in pts})
+                if len(ticks) > 90:
+                    step = max(1, len(ticks) // 90)
+                    ticks = ticks[::step]
+                spans: list[dict[str, Any]] = []
+                for m, c in pts:
+                    if not c:
+                        continue
+                    area = cell_addr.get(c, c)
+                    if spans and spans[-1]["area"] == area:
+                        spans[-1]["m1"] = m
+                    else:
+                        spans.append({"m0": m, "m1": m, "area": area})
+                spans_top = sorted(spans, key=lambda x: -(x["m1"] - x["m0"]))[:3]
+                spans_top.sort(key=lambda x: x["m0"])
+                day_lanes.append({"subject": sv, "ticks": ticks, "spans": spans_top, "events": len(pts)})
+
+        # Tower activity dots across up to 3 top cells in focus_day
+        tower_dots: list[dict[str, Any]] = []
+        if focus_day:
+            flagged_set = {x["number"] for x in common_nums}
+            top_cells = [r[0] for r in con.execute(
+                f"SELECT cell_first, count(*) n FROM {table_src} WHERE {w} AND start::DATE = ?::DATE AND cell_first IS NOT NULL GROUP BY 1 ORDER BY n DESC LIMIT 3",
+                [*args, focus_day],
+            ).fetchall()]
+            if key_moment and key_moment.get("cell") and key_moment["cell"] not in top_cells:
+                top_cells = [key_moment["cell"], *top_cells[:2]]
+            if top_cells:
+                cm = ", ".join("?" for _ in top_cells)
+                c_names = {r[0]: r[1] for r in con.execute(
+                    f"SELECT r.cell_first, any_value(coalesce(nullif(trim(r.bts_first), ''), t.address, '')) "
+                    f"FROM {table_src} r {towers.join_sql('t', 'r.cell_first')} WHERE {wr} AND r.cell_first IN ({cm}) GROUP BY 1",
+                    [*rargs, *top_cells],
+                ).fetchall()}
+                for cell_id in top_cells:
+                    t_rows = con.execute(
+                        f"SELECT target, other, (hour(start) * 60 + minute(start))::INT AS mins FROM {table_src} "
+                        f"WHERE {w} AND start::DATE = ?::DATE AND cell_first = ? ORDER BY start",
+                        [*args, focus_day, cell_id],
+                    ).fetchall()
+                    dots: list[dict[str, Any]] = []
+                    seen_sub: set[str] = set()
+                    for trg, oth, mins in t_rows:
+                        if trg in lane_set and trg not in seen_sub:
+                            seen_sub.add(trg)
+                            dots.append({"min": int(mins), "kind": "subject", "label": trg})
+                        elif (trg in flagged_set or oth in flagged_set) and len([d for d in dots if d["kind"] == "flagged"]) < 3:
+                            dots.append({"min": int(mins), "kind": "flagged", "label": trg if trg in flagged_set else oth})
+                    byst = [int(r[2]) for r in t_rows if r[0] not in lane_set]
+                    if len(byst) > 65:
+                        byst = byst[:: max(1, len(byst) // 65)]
+                    for bm in byst:
+                        dots.append({"min": bm, "kind": "bystander"})
+                    tower_dots.append({"cell": cell_id, "area": c_names.get(cell_id) or cell_id, "total": len(t_rows), "dots": dots})
+    finally:
+        con.close()
+
+    # Handset/SIM swaps normalized to [case_first, case_last] (SIM swaps first, then handset swaps)
+    dev_data = res.get("devices") or {}
+    sim_bars: list[dict[str, Any]] = []
+    for sm in (dev_data.get("sim_changes") or [])[:3]:
+        nums = sm.get("numbers") or []
+        if len(nums) >= 2:
+            sim_bars.append({"imei": sm["imei"], "mode": "sim", "first_val": nums[0]["number"], "second_val": nums[-1]["number"],
+                             "a1": nums[0]["first"], "a2": nums[0]["last"], "b1": nums[-1]["first"], "b2": nums[-1]["last"], "b_events": nums[-1]["events"]})
+    if len(sim_bars) < 2:
+        for h in (dev_data.get("handset_changes") or [])[: 3 - len(sim_bars)]:
+            ims = h.get("imeis") or []
+            if len(ims) >= 2:
+                sim_bars.append({"imei": h["number"], "mode": "handset", "first_val": ims[0]["imei"], "second_val": ims[-1]["imei"],
+                                 "a1": ims[0]["first"], "a2": ims[0]["last"], "b1": ims[-1]["first"], "b2": ims[-1]["last"], "b_events": ims[-1]["events"]})
+
+    com_nums = (res.get("common") or {}).get("numbers") or []
+    hub = com_nums[0] if com_nums else None
+    relay_raw = ((res.get("relay") or {}).get("chains") or [None])[0]
+    lead_relay = {
+        "origin": relay_raw["origin"], "bridge": relay_raw["bridge"], "target": relay_raw["target"],
+        "chain_count": relay_raw["chain_count"], "median_lag_sec": relay_raw["median_lag_sec"],
+        "min_lag_sec": relay_raw["min_lag_sec"], "tower_shift_count": relay_raw["tower_shift_count"],
+        "lags": [sm["lag_sec"] for sm in (relay_raw.get("samples") or [])[:8]],
+    } if relay_raw else None
+    coloc_pairs_list = (res.get("colocation") or {}).get("pairs") or []
+    coloc_moments_list = (res.get("colocation") or {}).get("moments") or []
+    latest_coloc = coloc_moments_list[-1] if coloc_moments_list else None
+    has_ipdr = any(f.get("family") == "ipdr" or f.get("kind") == "ipdr" for f in s.chosen())
+
+    return {
+        "span": {"first": case_first, "last": case_last, "days": total_days},
+        "lead_hub": hub,
+        "lead_sim": sim_bars[0] if sim_bars else None,
+        "lead_relay": lead_relay,
+        "sim_bars": sim_bars,
+        "shared_bars": shared_bars,
+        "focus_day": focus_day,
+        "focus_at": focus_at,
+        "day_lanes": day_lanes,
+        "tower_dots": tower_dots,
+        "direct_pairs": direct_pairs,
+        "top_contacts": ((res.get("contacts") or {}).get("contacts") or [])[:3],
+        "night_hours": ((res.get("night") or {}).get("by_hour") or []),
+        "daily": daily,
+        "coloc_latest": latest_coloc,
+        "coloc_pairs": len(coloc_pairs_list),
+        "shared_count": len(com_nums),
+        "has_ipdr": has_ipdr,
+    }
+
+
 def home(s: Scope) -> dict[str, Any]:
-    """The analysis home: one sentence per question, on the same Files and Subjects selection."""
-    out: dict[str, Any] = {}
-    for k, fn in (("contacts", contacts), ("common", common), ("locations", locations), ("devices", devices), ("night", night), ("colocation", colocation),
-                  ("patterns", patterns), ("cgnat", cgnat)):
-        if k == "locations" and not s.subject:
-            out[k] = {"headline": {"key": "an.locations.pick", "values": {}}, "rows": None}  # a map of everyone's towers answers no question
-            continue
+    """The analysis home: one sentence per question plus rich preview data for the hero leads, Start here and More tools."""
+    key = json.dumps({"sig": _cache_sig(s.case_id), "fn": "home", "sc": _scope_key(s)}, sort_keys=True, default=str)
+
+    def _compute() -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        res: dict[str, Any] = {}
+        for k in ("contacts", "common", "locations", "devices", "night", "colocation",
+                  "patterns", "cgnat", "relay", "silence", "overlap", "territory"):
+            if k == "locations" and not s.subject:
+                out[k] = {"headline": {"key": "an.locations.pick", "values": {}}, "rows": None}  # a map of everyone's towers answers no question
+                continue
+            try:
+                if k == "locations":
+                    r = run("locations", Scope(**{**s.__dict__, "subject": None, "picked": s.picked}), {"subject": s.subject})
+                else:
+                    r = run(k, Scope(**{**s.__dict__, "picked": s.picked}), {})
+                res[k] = r
+                out[k] = {"headline": r["headline"], "rows": r["rows"], "spark": _spark(k, r)}
+            except Exception as e:  # noqa: BLE001  one card failing does not hide the others
+                out[k] = {"error": str(e)[:200]}
         try:
-            if k == "locations":
-                r = locations(Scope(**{**s.__dict__, "subject": None, "picked": s.picked}), subject=s.subject)
-            else:
-                r = fn(Scope(**{**s.__dict__, "picked": s.picked}))
-            out[k] = {"headline": r["headline"], "rows": r["rows"], "spark": _spark(k, r)}
-        except Exception as e:  # noqa: BLE001  one card failing does not hide the others
-            out[k] = {"error": str(e)[:200]}
-    return {"files_used": s.used(), "cards": out, "at": datetime.now().isoformat(timespec="seconds")}
+            previews = _home_previews(s, res)
+        except Exception:  # noqa: BLE001
+            previews = {}
+        return {"files_used": s.used(), "cards": out, "previews": previews, "at": datetime.now().isoformat(timespec="seconds")}
+
+    return _cached(key, _compute)
 
 
 def timeline(s: Scope, limit_events: int = 24) -> dict[str, Any]:
     """The case on one line: records per day (for the date scrubber) and the events worth a look, each cited: handset
     and SIM changes, the rarest co-locations of two subjects (a pair seen together once matters more than neighbours
     seen together daily), and call bursts. Facts only; the officer decides what they mean."""
-    con = connect()
-    try:
-        q, a = _base(s, "TRUE")
-        days = [{"day": str(r[0]), "events": int(r[1])} for r in con.execute(f"SELECT start::DATE d, count(*) FROM {q} GROUP BY 1 ORDER BY 1", a).fetchall()]
-    finally:
-        con.close()
-    ev: list[dict[str, Any]] = []
-    try:
-        d = devices(s)
-        for h in d["handset_changes"][:6]:
-            for i in h["imeis"][1:3]:
-                ev.append({"at": i["first"], "kind": "handset", "number": h["number"], "value": i["imei"], "cite": i["cite_first"]})
-        for sm in d["sim_changes"][:4]:
-            for n in sm["numbers"][1:3]:
-                ev.append({"at": n["first"], "kind": "sim", "number": n["number"], "value": sm["imei"], "cite": n["cite_first"]})
-    except (ValueError, KeyError):
-        pass
-    try:
-        co = colocation(s, limit=5000)
-        rare = sorted([p for p in co["pairs"] if p["moments"] <= 5], key=lambda p: p["moments"])[:3]
-        for p in rare:
-            m = next(x for x in co["moments"] if (x["a"], x["b"]) == (p["a"], p["b"]))
-            ev.append({"at": m["at_a"], "kind": "colocation", "number": m["a"], "other": m["b"], "value": m["cell"], "minutes": m["minutes"], "times": p["moments"], "cite": m["cite_a"]})
-    except (ValueError, KeyError):
-        pass
-    try:
-        for x in sorted([p for p in patterns(s)["patterns"] if p["rule"] == "burst"], key=lambda p: -int(p.get("events") or 0))[:3]:
-            ev.append({"at": x["to"], "kind": "burst", "number": x["number"], "events": x["events"], "cite": x.get("cite")})
-    except (ValueError, KeyError):
-        pass
-    ev = [e for e in ev if e.get("at") and e.get("cite")]
-    ev.sort(key=lambda e: str(e["at"]))
-    return {"files_used": s.used(), "days": days, "first": days[0]["day"] if days else None, "last": days[-1]["day"] if days else None, "events": ev[:limit_events]}
+    key = json.dumps({"sig": _cache_sig(s.case_id), "fn": "timeline", "sc": _scope_key(s), "lim": limit_events}, sort_keys=True, default=str)
+
+    def _compute() -> dict[str, Any]:
+        con = connect()
+        try:
+            q, a = _base(s, "TRUE")
+            days = [{"day": str(r[0]), "events": int(r[1])} for r in con.execute(f"SELECT start::DATE d, count(*) FROM {q} GROUP BY 1 ORDER BY 1", a).fetchall()]
+        finally:
+            con.close()
+        ev: list[dict[str, Any]] = []
+        try:
+            d = run("devices", Scope(**{**s.__dict__, "picked": s.picked}), {})
+            for h in d["handset_changes"][:6]:
+                for i in h["imeis"][1:3]:
+                    ev.append({"at": i["first"], "kind": "handset", "number": h["number"], "value": i["imei"], "cite": i["cite_first"]})
+            for sm in d["sim_changes"][:4]:
+                for n in sm["numbers"][1:3]:
+                    ev.append({"at": n["first"], "kind": "sim", "number": n["number"], "value": sm["imei"], "cite": n["cite_first"]})
+        except (ValueError, KeyError):
+            pass
+        try:
+            co = colocation(s, limit=5000)
+            rare = sorted([p for p in co["pairs"] if p["moments"] <= 5], key=lambda p: p["moments"])[:3]
+            for p in rare:
+                m = next(x for x in co["moments"] if (x["a"], x["b"]) == (p["a"], p["b"]))
+                ev.append({"at": m["at_a"], "kind": "colocation", "number": m["a"], "other": m["b"], "value": m["cell"], "minutes": m["minutes"], "times": p["moments"], "cite": m["cite_a"]})
+        except (ValueError, KeyError):
+            pass
+        try:
+            for x in sorted([p for p in run("patterns", Scope(**{**s.__dict__, "picked": s.picked}), {})["patterns"] if p["rule"] == "burst"], key=lambda p: -int(p.get("events") or 0))[:3]:
+                ev.append({"at": x["to"], "kind": "burst", "number": x["number"], "events": x["events"], "cite": x.get("cite")})
+        except (ValueError, KeyError):
+            pass
+        ev = [e for e in ev if e.get("at") and e.get("cite")]
+        ev.sort(key=lambda e: str(e["at"]))
+        return {"files_used": s.used(), "days": days, "first": days[0]["day"] if days else None, "last": days[-1]["day"] if days else None, "events": ev[:limit_events]}
+
+    return _cached(key, _compute)

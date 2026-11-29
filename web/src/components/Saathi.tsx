@@ -2,7 +2,6 @@
 // colours from tokens.css (--mascot-*, --bubble). Motion stops with Reduce motion like everything else.
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { t, type Key } from '../i18n';
 import { useSession } from '../shells/session';
 import { Button } from './ui';
 
@@ -76,14 +75,14 @@ export function SaathiTip({ id, pose = 'point', children }: { id: string; pose?:
 }
 
 // ---------------------------------------------------------------- walkthrough
-interface Step { sel?: string; text: Key; pose: Pose }
+interface Step { sel?: string; text: ReactNode; pose: Pose }
 const STEPS: Step[] = [
-  { pose: 'wave', text: 'walk.1' },
-  { sel: '.v6rail [aria-label^="Search"], .v6rail button[aria-label]', pose: 'point', text: 'walk.2' },
-  { sel: '.v6continue', pose: 'point', text: 'walk.3' },
-  { sel: '.v6rail a[href="/cases"]', pose: 'point', text: 'walk.4' },
-  { sel: '.v6tiles', pose: 'point', text: 'walk.5' },
-  { sel: '.v6rail a[href="/help"]', pose: 'calm', text: 'walk.6' },
+  { pose: 'wave', text: <><strong>Namaste. I am Saathi.</strong> I will show you around ANIK in six short steps. You can replay this from Help at any time.</> },
+  { sel: '.ms-search, .rail [aria-label^="Search"]', pose: 'point', text: 'Search any number, IMEI, IP or case here. Ctrl K opens it from anywhere.' },
+  { sel: '.hm-act, .hm-hero', pose: 'point', text: 'What needs you first is always at the top of Home, with one button to start it.' },
+  { sel: '.mainpanel a[href="/cases"], .rail a[href="/cases"]', pose: 'point', text: 'Each case is a folder: evidence, records, analysis, board and findings.' },
+  { sel: '.bell', pose: 'point', text: 'New files, refreshes, briefings and watchlist hits arrive here and in the Inbox. Items tagged Automatic were prepared by the unit server for you to check.' },
+  { sel: '.mainpanel a[href="/help"], .rail a[href="/help"]', pose: 'calm', text: 'Help and shortcuts live here. Every figure in ANIK opens the rows behind it, and nothing becomes a finding until a person verifies it.' },
 ];
 export const TOUR_EVENT = 'anik:walkthrough';
 export const startWalkthrough = () => window.dispatchEvent(new Event(TOUR_EVENT));
@@ -91,7 +90,7 @@ export const startWalkthrough = () => window.dispatchEvent(new Event(TOUR_EVENT)
 /** First-run walkthrough. Starts once per officer on this computer, or from Help (startWalkthrough). */
 export function Walkthrough() {
   const s = useSession();
-  const [seen, markSeen] = useTipSeen('walkthrough-v6');
+  const [seen, markSeen] = useTipSeen('walkthrough-v1');
   const [i, setI] = useState<number | null>(null);
   const [box, setBox] = useState<DOMRect | null>(null);
   useEffect(() => { const h = () => setI(0); window.addEventListener(TOUR_EVENT, h); return () => window.removeEventListener(TOUR_EVENT, h); }, []);
@@ -115,17 +114,16 @@ export function Walkthrough() {
       ? { left: Math.max(16, Math.min(window.innerWidth - W - 16, box.left + 24)), top: box.bottom + 260 < window.innerHeight ? box.bottom + 12 : Math.max(16, box.top + 24) }
       : { left: Math.min(window.innerWidth - W - 16, Math.max(16, box.left + box.width + 16 > window.innerWidth - W ? box.left - W - 16 : box.left + box.width + 16)), top: Math.min(window.innerHeight - 240, Math.max(16, box.top - 8)) };
   return (
-    <div className="walk" role="dialog" aria-modal="true" aria-label={t('walk.label', { i: i + 1, n: STEPS.length })}>
+    <div className="walk" role="dialog" aria-modal="true" aria-label={`Walkthrough, step ${i + 1} of ${STEPS.length}`}>
       <div className="walk-scrim" onClick={end} />
       {box && <div className="walk-ring" style={{ left: box.left - 6, top: box.top - 6, width: box.width + 12, height: box.height + 12 }} />}
       <div className="walk-card" style={{ ...pos, width: W }}>
-        <SaathiSays pose={st.pose} size={64} onClose={end} actions={<>
-          <span className="small muted">{t('walk.step', { i: i + 1, n: STEPS.length })}</span>
+        <SaathiSays pose={st.pose} size={96} onClose={end} actions={<>
+          <span className="small muted">{i + 1} of {STEPS.length}</span>
           <span className="grow" />
-          <Button small kind="text" onClick={end}>{t('walk.skip')}</Button>
-          {i > 0 && <Button small kind="text" onClick={() => setI(i - 1)}>{t('walk.back')}</Button>}
-          <Button small kind="primary" onClick={next}>{i + 1 < STEPS.length ? t('walk.next') : t('walk.done')}</Button>
-        </>}>{t(st.text)}</SaathiSays>
+          {i > 0 && <Button small kind="text" onClick={() => setI(i - 1)}>Back</Button>}
+          <Button small kind="primary" onClick={next}>{i + 1 < STEPS.length ? 'Next' : 'Done'}</Button>
+        </>}>{st.text}</SaathiSays>
       </div>
     </div>
   );

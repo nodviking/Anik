@@ -159,7 +159,8 @@ export default function App() {
     return createBrowserRouter([{
       element: <Root />,
       children: [
-        { path: '/', element: <Navigate to="/dashboard" replace /> },
+        { path: '/', element: <Navigate to="/home" replace /> },
+        { path: '/dashboard', element: <Navigate to="/home" replace /> },
         ...other.map((r) => ({ path: r.path, element: wrap(r) })),
         { path: '/cases/:caseId', element: <CaseGate />, children: caseRoutes.map((r) => ({ path: r.path, element: wrap(r) })) },
         { path: '*', element: wrap(ROUTES.find((r) => r.id === 'Q2')!) },

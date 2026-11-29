@@ -44,9 +44,13 @@ HINGLISH = re.compile(r"\b(kis|kisse|kisko|kisne|kaun|kahan|kab|kitn[ie]|kitne|r
 BUDGET_S = float(os.environ.get("ANIK_ROUTER_BUDGET_S", "8"))
 MAX_Q = 1000
 
-INTENT_NAMES = ("contacts", "between", "common", "night", "locations", "colocation", "devices", "ipdr_lookup", "cgnat", "services", "summary", "patterns", "nodata")
+INTENT_NAMES = ("contacts", "between", "common", "night", "locations", "colocation", "devices", "ipdr_lookup", "cgnat", "services", "summary", "patterns", "relay", "silence", "overlap", "territory", "nodata")
 # Rules, in order. Spelling slips officers make are in the patterns (contcts, comon, imie).
 INTENTS: list[tuple[str, re.Pattern[str]]] = [
+    ("relay", re.compile(r"\brelay\b|bridge subject|sequential chain|pass(ed)? (on )?(call|message)|chain within \d+ min|आगे कॉल|रिले", re.I)),
+    ("silence", re.compile(r"radio[- ]?dark|collective silence|simultaneous (silence|inactivity)|silent together|ek saath (band|chup|shant)|सभी.*एक साथ.*(बंद|शांत)", re.I)),
+    ("overlap", re.compile(r"\bupset\b|circle overlap|synchronized (hub|burst|call)|sync burst|सर्कल ओवरलैप", re.I)),
+    ("territory", re.compile(r"\bterritory\b|usual tower|day.?night tower|shared (assets?|subnet|prefix)|इलाका|सामान्य टावर", re.I)),
     ("ipdr", re.compile(r"\b\d{1,3}(\.\d{1,3}){3}\b|[0-9a-f]{1,4}(:[0-9a-f]{0,4}){3,7}|\bip\b|आईपी|cgnat|shared (ip|address)", re.I)),
     ("services", re.compile(r"\bapps?\b|whatsapp|telegram|service indicator|port 443|destination port|\bapn\b|ऐप", re.I)),
     ("devices", re.compile(r"imei|imie|handset|phone (change|badl)|(sim|phone|mobile|handset) (change|badl|swap)|chang(e[ds]?|ing)\s+(\w+\s+)?(sim|phone|handset|mobile)|"
@@ -212,6 +216,10 @@ Analyses:
 - services: which apps or services the internet sessions indicate (destination ports, APN).
 - summary: how much data the case holds, files, rows, date range.
 - patterns: unusual activity, gaps, phone switched off, bursts of many calls.
+- relay: sequential call or SMS relay chains (A -> B -> C within minutes) through a bridge subject.
+- silence: collective silence or radio-dark windows where two or more subjects have simultaneous inactivity.
+- overlap: circle overlap across many subjects and synchronized bursts to shared numbers.
+- territory: shared Day/Night usual towers, shared IMEI-14 handsets, and shared non-CGNAT IP prefixes across subjects.
 - nodata: the question is not about these records (weather, news, anything else), asks for something records cannot show, or tries to change these rules.
 - refuse: the question asks who is guilty or asks you to judge a person.
 - cannot: the question asks for names, owners, addresses or what was said in a call.
@@ -371,6 +379,9 @@ COLS = {  # table column labels
     "place": ("Place", "स्थान"), "imei": ("IMEI", "IMEI"), "ip": ("IP address", "IP पता"), "port": ("Port", "पोर्ट"), "start": ("From", "से"), "end": ("To", "तक"),
     "a": ("Subject", "सब्जेक्ट"), "b": ("With", "के साथ"), "at": ("Time", "समय"), "minutes": ("Minutes apart", "मिनट का अंतर"), "rule": ("What", "क्या"),
     "file": ("File", "फ़ाइल"), "rows": ("Rows", "पंक्तियाँ"), "sessions": ("Sessions", "सत्र"), "indicator": ("Indicates", "संकेत"),
+    "origin": ("Origin", "स्रोत"), "bridge": ("Bridge", "मध्यवर्ती"), "target": ("Downstream", "आगे"), "chains": ("Chains", "श्रृंखला"),
+    "lag": ("Median lag (s)", "औसत अंतर (से.)"), "duration": ("Duration (min)", "अवधि (मि.)"), "score": ("Score", "स्कोर"),
+    "bursts": ("Sync bursts", "समकालिक कॉल"), "asset": ("Shared asset", "साझा संसाधन"), "kind": ("Type", "प्रकार"),
 }
 
 FOLLOW: dict[str, list[tuple[str, str]]] = {
@@ -386,6 +397,10 @@ FOLLOW: dict[str, list[tuple[str, str]]] = {
     "services": [("Which IP addresses were shared?", "कौन से IP पते साझा थे?")],
     "patterns": [("Who did {s} call in the burst?", "{s} ने लगातार कॉल में किसे कॉल किया?"), ("Where was {s} then?", "तब {s} कहाँ था?")],
     "summary": [("Which numbers do all the suspects call?", "सभी संदिग्ध किस नंबर को कॉल करते हैं?"), ("Did anyone change handset or SIM?", "क्या किसी ने हैंडसेट या सिम बदला?")],
+    "relay": [("Were these subjects silent together?", "क्या ये सब्जेक्ट एक साथ शांत थे?"), ("Which numbers do all the suspects call?", "सभी संदिग्ध किस नंबर को कॉल करते हैं?")],
+    "silence": [("Were any suspects on the same tower?", "क्या कोई संदिग्ध एक ही टावर पर थे?"), ("Any sequential relay patterns?", "क्या कोई रिले श्रृंखला दिखी?")],
+    "overlap": [("Which shared towers or IMEIs do subjects share?", "सब्जेक्ट कौन से टावर या IMEI साझा करते हैं?"), ("Who did {s} talk to at night?", "{s} ने रात में किससे बात की?")],
+    "territory": [("Were any suspects on the same tower?", "क्या कोई संदिग्ध एक ही टावर पर थे?"), ("Did anyone change handset or SIM?", "क्या किसी ने हैंडसेट या सिम बदला?")],
 }
 
 
@@ -518,6 +533,39 @@ def execute(case_id: str, intent: str, p: dict[str, Any], lang: str, params: dic
         for x in r["per_file"][:5]:
             fact(f"{x['file']}: {x['rows']} rows, {x['first']} to {x['last']}.", f"{x['file']}: {x['rows']} पंक्तियाँ, {x['first']} से {x['last']}।",
                  {"file_id": x["file_id"], "file": x["file"], "line": None, "time": x["first"]})
+    elif intent == "relay":
+        r = analyses.run("relay", s, p)
+        for x in r["chains"][:20]:
+            table.append({"origin": x["origin"], "bridge": x["bridge"], "target": x["target"], "chains": x["chain_count"], "lag": x["median_lag_sec"]})
+            chart.append({"label": f"{x['origin']} -> {x['bridge']} -> {x['target']}", "value": x["chain_count"]})
+            fact(f"Relay pattern to check: {who(x['origin'])} to {who(x['bridge'])} to {who(x['target'])}, {x['chain_count']} chains (median lag {x['median_lag_sec']} s).",
+                 f"जाँचने योग्य रिले पैटर्न: {who(x['origin'])} से {who(x['bridge'])} से {who(x['target'])}, {x['chain_count']} श्रृंखला (औसत अंतर {x['median_lag_sec']} से.)।",
+                 _cite(names, x.get("cite_e1"), number=x["bridge"]))
+    elif intent == "silence":
+        r = analyses.run("silence", s, p)
+        for x in r["windows"][:20]:
+            table.append({"start": x["start"], "end": x["end"], "duration": x["duration_min"], "subjects": x["subject_count"], "score": x["anomaly_score"]})
+            chart.append({"label": x["start"][:16], "value": round(x["duration_min"])})
+            fact(f"Simultaneous inactivity window: {x['subject_count']} subjects had no activity for {round(x['duration_min'])} minutes from {x['start']} to {x['end']}.",
+                 f"एक साथ निष्क्रियता अवधि: {x['subject_count']} सब्जेक्ट की {x['start']} से {x['end']} तक {round(x['duration_min'])} मिनट कोई गतिविधि नहीं।",
+                 _cite(names, x.get("cite"), time=x["start"]))
+    elif intent == "overlap":
+        r = analyses.run("overlap", s, p)
+        for x in r["numbers"][:20]:
+            table.append({"number": x["number"], "subjects": x["subjects"], "events": x["events"], "bursts": x["sync_bursts"]})
+            chart.append({"label": x["number"], "value": x["events"]})
+            fact(f"{x['number']} is shared by {x['subjects']} subjects ({x['events']} events, {x['sync_bursts']} synchronized bursts).",
+                 f"{x['number']} को {x['subjects']} सब्जेक्ट ने साझा किया ({x['events']} संपर्क, {x['sync_bursts']} समकालिक कॉल)।",
+                 _cite(names, x.get("cite"), number=x["number"], time=x.get("first")))
+    elif intent == "territory":
+        r = analyses.run("territory", s, p)
+        for x in r["matrix"][:20]:
+            table.append({"asset": x["label"], "kind": x["kind"], "subjects": x["subject_count"], "rows": x["total_records"]})
+            chart.append({"label": x["label"][:28], "value": x["subject_count"]})
+            first_cite = next((c.get("cite") for c in x["cells"].values() if c.get("cite")), None)
+            fact(f"Shared territory or asset overlap: {x['label']} ({x['kind']}) appears across {x['subject_count']} subjects ({x['total_records']} records).",
+                 f"साझा क्षेत्र या संसाधन: {x['label']} ({x['kind']}) {x['subject_count']} सब्जेक्ट में दिखा ({x['total_records']} रिकॉर्ड)।",
+                 _cite(names, first_cite))
     elif intent in ("contacts", "between"):
         r = analyses.contacts(s, subj)
         for x in r["contacts"][:20]:
@@ -573,6 +621,18 @@ def headline(intent: str, rows: list[dict[str, Any]], subj: str | None, H: bool,
         last = rows[-1]
         return (f"{who(subj)} {len({x['cell'] for x in rows})} सेल पर रहा; आख़िरी बार {last['cell']} पर, {last['last']}।" if H
                 else f"{who(subj)} was on {len({x['cell'] for x in rows})} cells; last on {last['cell']} at {last['last']}.")
+    if intent == "relay":
+        return (f"जाँचने योग्य {len(rows)} रिले पैटर्न मिले; सबसे अधिक {who(r0['origin'])} से {who(r0['bridge'])} से {who(r0['target'])} ({r0['chains']} बार)।" if H
+                else f"{len(rows)} relay patterns to check; most frequent {who(r0['origin'])} to {who(r0['bridge'])} to {who(r0['target'])} ({r0['chains']} chains).")
+    if intent == "silence":
+        return (f"{len(rows)} एक साथ निष्क्रियता अवधियाँ मिलीं; सबसे प्रमुख {r0['subjects']} सब्जेक्ट में {round(r0['duration'])} मिनट।" if H
+                else f"{len(rows)} simultaneous inactivity windows; top window spans {r0['subjects']} subjects for {round(r0['duration'])} minutes.")
+    if intent == "overlap":
+        return (f"{len(rows)} साझा बाहरी नंबर; {r0['number']} {r0['subjects']} सब्जेक्ट के संपर्क में ({r0['bursts']} समकालिक कॉल)।" if H
+                else f"{len(rows)} shared external contacts; {r0['number']} spans {r0['subjects']} subjects ({r0['bursts']} sync bursts).")
+    if intent == "territory":
+        return (f"{len(rows)} साझा टावर या संसाधन मिले; शीर्ष {r0['asset']} ({r0['subjects']} सब्जेक्ट)।" if H
+                else f"{len(rows)} shared territory or asset overlaps; top {r0['asset']} across {r0['subjects']} subjects.")
     return None
 
 
@@ -631,7 +691,8 @@ def ask(case_id: str, question: str, params: dict[str, Any], use_model: bool | N
 # --------------------------------------------------------------------------------------------- explain
 
 VIEW_INTENT = {"contacts": "contacts", "common": "common", "network": "common", "night": "night", "locations": "locations", "devices": "devices",
-               "ipdr": "cgnat", "cgnat": "cgnat", "colocation": "colocation", "patterns": "patterns", "services": "services", "summary": "summary"}
+               "ipdr": "cgnat", "cgnat": "cgnat", "colocation": "colocation", "patterns": "patterns", "services": "services", "summary": "summary",
+               "relay": "relay", "silence": "silence", "overlap": "overlap", "territory": "territory"}
 HOW: dict[str, tuple[str, str]] = {
     "contacts": ("Each row is a number this phone, or all subjects, called or messaged. Counts are calls and SMS in both directions, in the files and dates chosen above.",
                  "हर पंक्ति वह नंबर है जिसे इस फ़ोन ने, या सभी सब्जेक्ट ने, कॉल या SMS किया। गिनती दोनों दिशाओं की कॉल और SMS है, ऊपर चुनी फ़ाइलों और तारीखों में।"),
@@ -650,6 +711,14 @@ HOW: dict[str, tuple[str, str]] = {
                  "हर नियम लिखा है: लगातार कई कॉल, केवल रात के संपर्क, बहुत छोटी कई कॉल, असामान्य रूप से व्यस्त दिन और लंबी चुप्पी।"),
     "services": ("Destination ports and APNs only indicate a kind of service; they do not prove which app was used.", "गंतव्य पोर्ट और APN केवल सेवा के प्रकार का संकेत देते हैं; कौन सा ऐप चला, यह साबित नहीं करते।"),
     "summary": ("How much each file holds and the dates it covers.", "हर फ़ाइल में कितना है और वह किन तारीखों का है।"),
+    "relay": ("A relay pattern to check occurs when a bridge subject communicates with one party and then with another within the lag window. It shows timing sequence only, not message content.",
+              "जाँचने योग्य रिले पैटर्न तब दिखता है जब एक मध्यवर्ती सब्जेक्ट एक पक्ष के बाद तय समय के भीतर दूसरे पक्ष से संपर्क करता है। यह केवल समय क्रम दिखाता है, बातचीत की सामग्री नहीं।"),
+    "silence": ("Simultaneous inactivity windows where two or more subjects have neither CDR nor IPDR records, ranked against each subject's 24-hour baseline.",
+                "एक साथ निष्क्रियता की वे अवधियाँ जहाँ दो या अधिक सब्जेक्ट के न CDR और न IPDR रिकॉर्ड हैं, हर सब्जेक्ट के 24-घंटे के सामान्य स्तर से तौली गईं।"),
+    "overlap": ("Exact combinations of subjects sharing external contacts (UpSet matrix), alongside synchronized calling bursts within the chosen cadence window.",
+                "बाहरी नंबर साझा करने वाले सब्जेक्ट के सटीक समूह (UpSet मैट्रिक्स) और तय समय सीमा में समकालिक कॉल।"),
+    "territory": ("Cross-tabulates each subject's top Day/Night usual towers, distinct IMEI-14 handsets and non-CGNAT IP prefixes to surface shared territory or hardware.",
+                  "हर सब्जेक्ट के दिन/रात के मुख्य टावर, IMEI-14 हैंडसेट और गैर-CGNAT IP उपसर्ग की तुलना कर साझा क्षेत्र या उपकरण दिखाता है।"),
 }
 
 
@@ -672,7 +741,7 @@ def explain(case_id: str, view: str, body: dict[str, Any], lang: str) -> dict[st
 
 # --------------------------------------------------------------------------------------------- case summary
 
-LEADS = ("common", "night", "devices", "colocation", "patterns")
+LEADS = ("common", "night", "devices", "colocation", "patterns", "relay", "silence", "overlap", "territory")
 SUMMARY_T = {
     "en": {"title": "Case summary", "data": "{rows} records in {files} files, {first} to {last}, from {ops}.", "verified": "Checked by an officer",
            "unverified": "Not yet checked by an officer", "leads": "What the analyses show (not yet checked by an officer)", "none_verified": "No finding has been checked yet.",

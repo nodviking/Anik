@@ -35,6 +35,21 @@ def found(f: dict[str, Any], r: dict[str, Any]) -> tuple[bool, str]:
     if f["id"] == "burst":
         b = [x for x in r["patterns"] if x["rule"] == "burst" and x["number"] == e["burst_number"] and x["to"] <= e["before"] and x["events"] >= e["min_events"]]
         return bool(b), f"{len(b)} burst(s), largest {max((x['events'] for x in b), default=0)} calls"
+    if f["id"] == "relay":
+        hit = next((c for c in r["chains"] if (c["origin"], c["bridge"], c["target"]) == (e["origin"], e["bridge"], e["target"])), None)
+        ok = bool(hit) and hit["chain_count"] >= e["min_chains"] and hit["tower_shift_count"] >= e["min_shifts"]
+        return ok, f"{hit['chain_count'] if hit else 0} chains, {hit['tower_shift_count'] if hit else 0} shifts"
+    if f["id"] == "silence":
+        hit = [w for w in r["windows"] if w["start"].startswith(e["date"]) and w["subject_count"] >= e["min_subjects"] and w["duration_min"] >= e["min_duration"]]
+        return bool(hit), f"{len(hit)} window(s) on {e['date']}"
+    if f["id"] == "overlap":
+        hit = next((x for x in r["numbers"] if x["number"] == e["number"]), None)
+        ok = bool(hit) and hit["subjects"] >= e["min_subjects"] and hit["sync_bursts"] >= e["min_sync_bursts"]
+        return ok, f"{hit['subjects'] if hit else 0} subjects, {hit['sync_bursts'] if hit else 0} sync bursts"
+    if f["id"] == "territory":
+        has_imei = any(x["kind"] == "imei" and x["key"] == e["imei"] for x in r["matrix"])
+        has_ip = any(x["kind"] == "ip_prefix" and x["key"] == e["ip_prefix"] for x in r["matrix"])
+        return has_imei and has_ip, f"imei={has_imei}, ip_prefix={has_ip}"
     return False, "unknown fact"
 
 

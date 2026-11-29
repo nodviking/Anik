@@ -56,6 +56,7 @@ export function Rail({ onTogglePanel, panelOpen, hasPanel, unread = 0 }: { onTog
       <button type="button" className="railbtn" onClick={() => openPalette()} aria-label="Search (Ctrl K)"><Search size={18} strokeWidth={1.75} /><span className="tip">Search</span></button>
       <RailLink to="/home" label="Home" icon={<Home size={18} strokeWidth={1.75} />} active={railOn === 'home' && !p.startsWith('/inbox')} />
       {roles.some((r) => r !== 'AD') && <RailLink to="/cases" label={t('nav.cases')} icon={<FolderOpen size={18} strokeWidth={1.75} />} active={railOn === 'cases'} />}
+      {roles.some((r) => r !== 'AD') && <RailLink to="/boards" label={t('nav.boards')} icon={<LayoutGrid size={18} strokeWidth={1.75} />} active={railOn === 'boards'} />}
       <div className="sp" />
       {roles.some((r) => r === 'IO' || r === 'SV') && <button type="button" className="railbtn railcta" onClick={() => nav('/cases/new')} aria-label="New case"><Plus size={20} strokeWidth={2} /><span className="tip">New case</span></button>}
       <NavLink to={roles.includes('AD') ? '/admin' : '/account/profile'} className={() => `railbtn gear plain ${railOn === 'settings' ? 'active' : ''}`} aria-current={railOn === 'settings' ? 'page' : undefined} aria-label="Settings"><Settings size={18} strokeWidth={1.75} /><span className="tip">Settings</span></NavLink>

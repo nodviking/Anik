@@ -44,3 +44,7 @@
 /reference/towers
 /cases/CR-2026-0301/analysis/q/colocation
 /cases/CR-2026-0301/analysis/q/patterns
+/cases/CR-2026-0301/analysis/relay
+/cases/CR-2026-0301/analysis/silence
+/cases/CR-2026-0301/analysis/overlap
+/cases/CR-2026-0301/analysis/territory

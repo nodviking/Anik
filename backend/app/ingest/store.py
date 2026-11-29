@@ -120,6 +120,21 @@ def lead_of(case_id: str) -> str | None:
     return r["officer"] if r else None
 
 
+def dataset_version(case_id: str) -> int:
+    v = state.kv_get(f"dataset_version:{case_id}")
+    if isinstance(v, int) and v >= 1:
+        return v
+    n = max(1, len(imported(case_id)))
+    state.kv_set(f"dataset_version:{case_id}", n)
+    return n
+
+
+def bump_dataset_version(case_id: str) -> int:
+    nxt = dataset_version(case_id) + 1
+    state.kv_set(f"dataset_version:{case_id}", nxt)
+    return nxt
+
+
 # Uploads ----------------------------------------------------------------------------------------------------------
 
 def start_upload(case_id: str, name: str, size: int, sha_client: str, by: str) -> dict[str, Any]:
@@ -288,6 +303,7 @@ def _import(fid: str, d: Detected, by: str) -> None:
     audit("Unit server", "evidence.imported" if q["status"] == "imported" else "evidence.import.failed", None, case=f["case_id"], file_id=fid, rows=q["rows"],
           layout=d.layout.code if d.layout else None, on_behalf=by)
     if q["status"] == "imported":
+        bump_dataset_version(f["case_id"])
         add_subjects_from(fid)
 
 

@@ -23,6 +23,8 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "finding.verify": frozenset({"IO", "SV"}),
     "report.approve": frozenset({"SV"}),
     "board.edit": frozenset({"IO", "AN"}),
+    "annotation.read": frozenset({"IO", "AN", "SV", "RV"}),
+    "annotation.write": frozenset({"IO", "AN"}),
     "section63.prepare": frozenset({"IO", "SV"}),
     "severity.set": frozenset({"IO", "SV"}),
     "severity.approve_s1": frozenset({"SV"}),
@@ -35,7 +37,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "reference.edit": frozenset({"IO", "SV", "AD"}),  # the unit tower list
 }
 # actions that need membership of the case (or a supervisor in the unit, or a live break glass grant)
-CASE_SCOPED = {"case.read", "records.read", "records.export", "evidence.upload", "analysis.run", "ask", "finding.create", "finding.verify", "board.edit", "section63.prepare", "severity.set"}
+CASE_SCOPED = {"case.read", "records.read", "records.export", "evidence.upload", "analysis.run", "ask", "finding.create", "finding.verify", "board.edit", "annotation.read", "annotation.write", "section63.prepare", "severity.set"}
 
 
 @dataclass
@@ -74,7 +76,7 @@ def allowed(o: Officer, action: str, case_id: str | None = None) -> bool:
     if action in CASE_SCOPED and case_id is not None:
         member = case_id in o.cases
         grant = any(g.officer == o.id and g.case == case_id and g.until > time.time() for g in GRANTS)
-        return member or grant or ("SV" in o.roles and action in {"case.read", "records.read", "records.export", "analysis.run", "ask", "finding.verify", "section63.prepare", "severity.set"})
+        return member or grant or ("SV" in o.roles and action in {"case.read", "records.read", "records.export", "analysis.run", "ask", "finding.verify", "section63.prepare", "severity.set", "annotation.read"})
     return True
 
 

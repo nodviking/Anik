@@ -27,7 +27,7 @@ import synth_layouts as L  # noqa: E402  (header texts of the layouts)
 
 CASE, TITLE = "CR-2026-0301", "Online extortion with morphed photos, Ajmer"
 S = {"S1": "7001100001", "S2": "7001200002", "S3": "7001300003", "S4": "7001400004", "S5": "7001500005", "S6": "7001600006"}
-V, HUB, S3_NEW_SIM = "7001900009", "7001800008", "7001300099"
+V, HUB, S3_NEW_SIM, SHARED_COURIER = "7001900009", "7001800008", "7001300099", "7001700077"
 OPERATOR = {"S1": "Airtel", "S2": "Jio", "S3": "Vodafone Idea", "S4": "Airtel", "S5": "Vodafone Idea", "S6": "BSNL", "V": "Jio"}
 ROLES = {"S1": "Suspect 1, sends the threats", "S2": "Suspect 2, receives the money", "S3": "Suspect 3, handler", "S4": "Suspect 4, accomplice",
          "S5": "Suspect 5, accomplice", "S6": "Suspect 6, local contact", "V": "Complainant"}
@@ -35,6 +35,7 @@ START, END = datetime(2026, 6, 1), datetime(2026, 8, 31, 23, 59, 59)
 DAYS = (END - START).days + 1
 EXTORTION = datetime(2026, 8, 12, 21, 40, 0)
 MEET = datetime(2026, 8, 5, 18, 20, 0)
+SILENCE_START, SILENCE_END = datetime(2026, 8, 10, 13, 0, 0), datetime(2026, 8, 10, 18, 30, 0)
 SWAP_S2, SWAP_S3 = datetime(2026, 8, 1), datetime(2026, 8, 15)
 IP_AT, IP, PORT = datetime(2026, 8, 12, 21, 38, 10), "106.0.5.20", 41234
 # Ajmer sites: (Airtel CGI, Jio cell, Vi CGI, BSNL hex, lat, lon, place). Synthetic positions and names.
@@ -63,6 +64,7 @@ def imei(n: int) -> str:
 
 IMEI = {k: imei(100 + i) for i, k in enumerate([*S, "V"])}
 S2_NEW_IMEI = imei(900)
+SHARED_BACKUP_IMEI = imei(888)
 IMSI = {k: f"40{40 + i}0000{i + 1:08d}" for i, k in enumerate([*S, "V"])}
 NUM = {**S, "V": V}
 POOL = [f"7{R.randrange(10**8, 10**9)}" for _ in range(6000)]  # everyday contacts of the whole town
@@ -71,14 +73,15 @@ MINE = {k: POOL[i * 700:i * 700 + 900] for i, k in enumerate(["S1", "S2", "S3", 
 WEIGHTS = [1 / (i + 1) ** 0.9 for i in range(900)]
 
 
-def ev(who: str, other: str, ts: datetime, cell: int, svc: str | None = None, direction: str | None = None) -> dict:
+def ev(who: str, other: str, ts: datetime, cell: int, svc: str | None = None, direction: str | None = None, dur: int | None = None, imei_override: str | None = None) -> dict:
     """One call or SMS from the point of view of `who` (a key of NUM or a plain number for crowd rows)."""
     num = NUM.get(who, who)
     svc = svc or R.choice(["VOICE"] * 7 + ["SMS"] * 3)
-    im = IMEI.get(who, imei(5000 + int(num[-4:])))
-    if who == "S2" and ts >= SWAP_S2:
+    im = imei_override or IMEI.get(who, imei(5000 + int(num[-4:])))
+    if not imei_override and who == "S2" and ts >= SWAP_S2:
         im = S2_NEW_IMEI
-    return {"target": num, "other": other, "dir": direction or ("OUT" if R.random() < 0.5 else "IN"), "svc": svc, "ts": ts, "dur": 0 if svc == "SMS" else R.randrange(8, 600),
+    return {"target": num, "other": other, "dir": direction or ("OUT" if R.random() < 0.5 else "IN"), "svc": svc, "ts": ts,
+            "dur": dur if dur is not None else (0 if svc == "SMS" else R.randrange(8, 600)),
             "cell": cell, "cell_last": cell if R.random() < 0.7 else (cell + 1) % len(CELLS), "imei": im, "imsi": IMSI.get(who, "40470" + num[-10:])}
 
 
@@ -110,11 +113,42 @@ def plot(who: str) -> list[dict]:
         out.append(ev(who, V, EXTORTION, 0, svc="SMS", direction="OUT"))
     if who == "V":
         out.append(ev(who, S["S1"], EXTORTION, 1, svc="SMS", direction="IN"))
+    # F20: Sequential relay S1 -> S3 -> S2 within 45s on 4 August days, with S3 shifting cell on 2 days
+    for d in (64, 71, 78, 85):
+        t1 = START + timedelta(days=d, hours=10, minutes=15)
+        t2 = t1 + timedelta(seconds=70)  # 25s e1 + 45s gap
+        if who == "S1":
+            out.append(ev("S1", S["S3"], t1, 0, svc="VOICE", direction="OUT", dur=25))
+        elif who == "S3":
+            out.append(ev("S3", S["S1"], t1, 2, svc="VOICE", direction="IN", dur=25))
+            out.append(ev("S3", S["S2"], t2, 3 if d in (64, 71) else 2, svc="VOICE", direction="OUT", dur=35))
+        elif who == "S2":
+            out.append(ev("S2", S["S3"], t2, 1, svc="VOICE", direction="IN", dur=35))
+    # F21: Boundary events framing the collective silence window (10 Aug 13:00-18:30 IST) for S1..S4
+    if who in ("S1", "S2", "S3", "S4"):
+        idx = int(who[1])
+        out.append(ev(who, POOL[10 + idx], SILENCE_START - timedelta(minutes=8 - idx), HOME[who][0], svc="VOICE", direction="OUT", dur=20))
+        out.append(ev(who, POOL[20 + idx], SILENCE_END + timedelta(minutes=4 + idx), HOME[who][0], svc="VOICE", direction="OUT", dur=20))
+    # F22: Synchronized shared contact (S1, S2, S3 -> SHARED_COURIER within 4 min)
+    if who in ("S1", "S2", "S3"):
+        off = (int(who[1]) - 1) * 2
+        for d in (65, 72, 79, 86):
+            out.append(ev(who, SHARED_COURIER, START + timedelta(days=d, hours=16, minutes=off), HOME[who][0], svc="VOICE", direction="OUT", dur=30))
+    # F23: Shared day/night Airtel cell (S4 on site 4 alongside S1) and shared backup IMEI (S4, S5)
+    if who == "S4":
+        for d in range(62, 90, 2):
+            out.append(ev("S4", POOL[50 + d], START + timedelta(days=d, hours=11, minutes=20), 4, svc="VOICE", direction="OUT", dur=40))
+    if who in ("S4", "S5"):
+        for k in range(3):
+            out.append(ev(who, POOL[100 + k], START + timedelta(days=80, hours=19, minutes=10 * k + int(who[1])), HOME[who][0], svc="VOICE", direction="OUT", dur=25, imei_override=SHARED_BACKUP_IMEI))
     return out
 
 
 def cdr(who: str, per_day: float) -> list[dict]:
-    return sorted(background(who, per_day) + plot(who), key=lambda e: e["ts"])
+    evs = background(who, per_day) + plot(who)
+    if who in ("S1", "S2", "S3", "S4"):
+        evs = [e for e in evs if not (e["ts"] <= SILENCE_END and e["ts"] + timedelta(seconds=e["dur"]) >= SILENCE_START)]
+    return sorted(evs, key=lambda e: e["ts"])
 
 
 # ---------------------------------------------------------------------------------------------------- writers
@@ -332,26 +366,30 @@ def main() -> None:
     put(f"6000401_{CELLS[0][3]}_12-AUG-26_12-AUG-26.csv", bsnl(db, "FIRST_CELL_ID", CELLS[0][3]), "BSNL22_XLQ", "BSNL", "tower", len(db))
     # internet sessions: August
     aug = range(61, 92)
-    s1 = sessions(S["S1"], IMEI["S1"], IMSI["S1"], aug, 1700 * scale, IP, HOME["S1"])
+    no_dark = lambda xs: [x for x in xs if not (x["start"] <= SILENCE_END and x["end"] >= SILENCE_START)]  # noqa: E731
+    s1 = no_dark(sessions(S["S1"], IMEI["S1"], IMSI["S1"], aug, 1700 * scale, IP, HOME["S1"]))
     s1.append({**s1[0], "start": IP_AT - timedelta(minutes=8), "end": IP_AT + timedelta(minutes=5), "pub": IP, "port": PORT})  # the session the platform reported
     s1.sort(key=lambda s: s["start"])
     put(f"IP {S['S1']}.csv", airtel28(s1, f"Dynamic IPDR OF Mobile No : {S['S1']} from 01-Aug-2026 00:00:00 to 31-Aug-2026 23:59:59"), "AIRTEL28", "Airtel", "ipdr", len(s1))
     crowd = [x for k in range(int(650 * scale) or 1) for x in sessions(f"71{R.randrange(10**7, 10**8)}", imei(600000 + k), f"4047000{k:08d}", range(72, 73), 150, IP, [0, 1, 4])]
     pub = sorted([x for x in s1 if x["start"].date() == IP_AT.date()] + crowd, key=lambda s: s["start"])
     put(f"public_ip4_{IP}_20260812.csv", airtel28(pub, f"Dynamic IPDR OF PUBLIC IP4 : {IP} from 12-Aug-2026 00:00:00 to 12-Aug-2026 23:59:59"), "AIRTEL28", "Airtel", "ipdr", len(pub))
-    s4 = sessions(S["S4"], IMEI["S4"], IMSI["S4"], aug, 1200 * scale, "", HOME["S4"], v6=True)
+    s4 = no_dark(sessions(S["S4"], IMEI["S4"], IMSI["S4"], aug, 1200 * scale, "", HOME["S4"], v6=True))
     put(f"IP {S['S4']}.csv", airtel28(s4, f"Dynamic IPDR OF Mobile No : {S['S4']} from 01-Aug-2026 00:00:00 to 31-Aug-2026 23:59:59"), "AIRTEL28", "Airtel", "ipdr", len(s4))
     s4p = s4[:40]
     put("private_ip6_2401.4900.0021.0007.0000.0000.0000.0001_1.csv", airtel18(s4p, "2401:4900:0021:0007:0000:0000:0000:0001"), "AIRTEL18", "Airtel", "ipdr", len(s4p))
-    s2 = sessions(S["S2"], IMEI["S2"], IMSI["S2"], aug, 1900 * scale, "49.36.21.20", [1, 2])
+    s2 = no_dark(sessions(S["S2"], IMEI["S2"], IMSI["S2"], aug, 1900 * scale, "49.36.21.20", [1, 2]))
     for x in s2:
         x["imei"] = S2_NEW_IMEI
     put("10000401_10000402_0_1.csv", jio_ipdr(s2, "DOT35", "S2"), "DOT35", "Jio", "ipdr", len(s2))
-    s2v6 = sessions(S["S2"], S2_NEW_IMEI, IMSI["S2"], aug, 900 * scale, "", [1, 2], v6=True)
+    s2v6 = no_dark(sessions(S["S2"], S2_NEW_IMEI, IMSI["S2"], aug, 900 * scale, "", [1, 2], v6=True))
     put(f"10000403_1_10000404_CELL ID_IPDRNAT_{CELLS[1][1]}_20260801000000_20260831235959.csv", jio_ipdr(s2v6, "DOT31", "S2"), "DOT31", "Jio", "ipdr", len(s2v6))
     vv = sessions(V, IMEI["V"], IMSI["V"], aug, 700 * scale, "49.36.21.30", [1, 2])
     put("10000405_10000406_1_1.csv", jio_ipdr(vv, "JIO30", "V"), "JIO30", "Jio", "ipdr", len(vv))
-    s3 = sessions(S["S3"], IMEI["S3"], IMSI["S3"], aug, 900 * scale, "", [2, 3], v6=True)
+    s3 = no_dark(sessions(S["S3"], IMEI["S3"], IMSI["S3"], aug, 900 * scale, "", [2, 3], v6=True))
+    # Shared non-CGNAT /24 IP prefix (49.36.21.0/24) between S2 and S3
+    s3_v4 = no_dark(sessions(S["S3"], IMEI["S3"], IMSI["S3"], range(62, 68), 2, "49.36.21.40", [2, 3]))
+    s3 = sorted(s3 + s3_v4, key=lambda x: x["start"])
     put(f"{S['S3']}_300000005_INC202609011004.csv", vil18(s3, "S3"), "VIL18_GPRS", "Vodafone Idea", "ipdr", len(s3))
     s5 = sessions(S["S5"], IMEI["S5"], IMSI["S5"], aug, 2200 * scale, "49.36.0.40", HOME["S5"])
     put(f"{S['S5']}_300000006_INC202609011005.csv", vil27(s5, "S5"), "VIL27", "Vodafone Idea", "ipdr", len(s5))

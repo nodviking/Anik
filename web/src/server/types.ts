@@ -166,3 +166,25 @@ export interface SeverityInputs { amount?: number; victims?: number; vulnerable?
 export interface DeviceCert { id: string; serial: string; fingerprint: string; issuedAt: number; expiresAt: number; status: 'Valid' | 'Revoked'; revokedAt?: number; reason?: string; by: string }
 /** A widget on a customisable board (Analyse, Home): which one, its size and whether it is hidden. */
 export interface WidgetSlot { id: string; size: 'S' | 'M' | 'W' | 'T'; hidden?: boolean }
+
+export type MarginTag = 'Check timing' | 'Verify link' | 'Tower gap' | 'Device swap' | 'Follow up';
+export interface MarginAnnotation {
+  id: string;
+  caseId: string;
+  datasetVersion: number;
+  routeCode: string;
+  routeUrl: string;
+  targetAnchor: {
+    kind: 'row' | 'chart-mark' | 'tower' | 'range';
+    selectorKey: string;
+    label: string;
+    citations: Citation[];
+  };
+  tag?: MarginTag;
+  noteText: string;
+  showLeaderLine: boolean;
+  createdBy: { userId: string; name: string; role: 'IO' | 'AN' };
+  createdAtIst: string;
+  updatedAtIst?: string;
+  staleDataset?: boolean;
+}

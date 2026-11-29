@@ -23,6 +23,18 @@
    "ask": "Who used IP 106.0.5.20 port 41234 at 12-08-2026 21:38:10?"},
   {"id": "burst", "plain": "Suspect 1 makes 15 calls in the half hour before the extortion message of 12-08-2026 21:40.",
    "analysis": "patterns", "params": {"subject": "7001100001"}, "expect": {"burst_number": "7001100001", "before": "2026-08-12 21:40:00", "min_events": 8},
-   "ask": "Any unusual burst of calls by 7001100001?"}
+   "ask": "Any unusual burst of calls by 7001100001?"},
+  {"id": "relay", "plain": "Suspect 1 calls Suspect 3, who calls Suspect 2 within 45 seconds across four days in August.",
+   "analysis": "relay", "params": {"relay_gap_min": 5}, "expect": {"origin": "7001100001", "bridge": "7001300003", "target": "7001200002", "min_chains": 4, "min_shifts": 2},
+   "ask": "Show sequential relay chains within 5 minutes"},
+  {"id": "silence", "plain": "Suspects 1 to 4 share a simultaneous daytime radio-dark window on 10-08-2026.",
+   "analysis": "silence", "params": {"min_silence_min": 120, "subjects": ["7001100001", "7001200002", "7001300003", "7001400004"]}, "expect": {"date": "2026-08-10", "min_subjects": 4, "min_duration": 240},
+   "ask": "Show collective silence radio-dark windows across suspects"},
+  {"id": "overlap", "plain": "Suspects 1 to 3 call shared courier 7001700077 within 4 minutes of each other.",
+   "analysis": "overlap", "params": {"sync_window_min": 15}, "expect": {"number": "7001700077", "min_subjects": 3, "min_sync_bursts": 3},
+   "ask": "Show circle overlap and synchronized bursts across subjects"},
+  {"id": "territory", "plain": "Suspect 4 and Suspect 5 share handset IMEI 35700000000888, while Suspects 2 and 3 share subnet 49.36.21.0/24.",
+   "analysis": "territory", "params": {}, "expect": {"imei": "35700000000888", "ip_prefix": "49.36.21.0/24"},
+   "ask": "Show shared territory towers, IMEIs and IP prefixes across suspects"}
  ]
 }

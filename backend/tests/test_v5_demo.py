@@ -15,8 +15,8 @@ def test_one_product_only_v5_pages_and_cases(fresh_state: Path) -> None:
     from app.auth import routes
     c = TestClient(main.app)
     me = c.get("/api/me", headers=auth("RJ-CYB-2231")).json()
-    assert "legacy" not in me and "H1" not in me["routes"] and "J1" not in me["routes"] and "C3" in me["routes"]
-    assert not {"H1", "J1", "K1", "M1", "O2", "T1"} & set(routes.ROUTES)
+    assert "legacy" not in me and "H1" in me["routes"] and "J1" not in me["routes"] and "C3" in me["routes"]
+    assert not {"J1", "K1", "M1", "O2", "T1"} & set(routes.ROUTES)
     assert c.get("/api/cases/CR-2026-0300/files", headers=auth("RJ-CYB-2231")).status_code == 404  # the old endpoints are gone
 
 

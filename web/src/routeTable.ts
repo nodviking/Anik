@@ -43,9 +43,18 @@ export const ROUTES: RouteDef[] = [
   { id: 'F11', title: 'Contact network', path: '/cases/:caseId/network', roles: R, layout: 'case', nav: 'network', file: 'F11-contact-network' },
   { id: 'F20', title: 'Analysis question', path: '/cases/:caseId/analysis/q/:tool', roles: R, layout: 'case', nav: 'analysis', file: 'F20-analysis-question' },
   { id: 'F21', title: 'Compare files', path: '/cases/:caseId/analysis/compare', roles: R, layout: 'case', nav: 'analysis', file: 'F21-compare-files' },
+  { id: 'F22', title: 'Sequential relay', path: '/cases/:caseId/analysis/relay', roles: R, layout: 'case', nav: 'analysis', file: 'F22-relay' },
+  { id: 'F23', title: 'Collective silence', path: '/cases/:caseId/analysis/silence', roles: R, layout: 'case', nav: 'analysis', file: 'F23-silence' },
+  { id: 'F24', title: 'Circle overlap', path: '/cases/:caseId/analysis/overlap', roles: R, layout: 'case', nav: 'analysis', file: 'F24-overlap' },
+  { id: 'F25', title: 'Territory matrix', path: '/cases/:caseId/analysis/territory', roles: R, layout: 'case', nav: 'analysis', file: 'F25-territory' },
 
   { id: 'G1', title: 'Assistant: new conversation', path: '/cases/:caseId/assistant', roles: R, layout: 'case', nav: 'assistant', file: 'G1-assistant-new' },
 
+  { id: 'H0', title: 'All boards', path: '/boards', roles: R, layout: 'global', nav: 'boards', file: 'H0-all-boards' },
+  { id: 'H1', title: 'Boards', path: '/cases/:caseId/boards', roles: R, layout: 'case', nav: 'boards', file: 'H1-boards' },
+  { id: 'H2', title: 'Board editor', path: '/cases/:caseId/boards/:boardId', roles: R, layout: 'case', nav: 'boards', file: 'H2-board-editor' },
+  { id: 'H3', title: 'Board versions', path: '/cases/:caseId/boards/:boardId/versions', roles: R, layout: 'case', nav: 'boards', file: 'H3-board-versions' },
+  { id: 'H4', title: 'Print board', path: '/cases/:caseId/boards/:boardId/print', roles: R, layout: 'print', file: 'H4-board-print' },
 
   { id: 'I1', title: 'Findings', path: '/cases/:caseId/findings', roles: R, layout: 'case', nav: 'findings', file: 'I1-findings' },
 

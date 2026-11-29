@@ -2,7 +2,7 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-29 06:31 (this commit) feat(ui): v6 pages: home, cases, analyse cards with charts, network hub, map compare and playback, findings checklist and report editor
+- 2026-11-29 06:31 6f712b9 feat(ui): v6 pages: home, cases, analyse cards with charts, network hub, map compare and playback, findings checklist and report editor
 - 2026-11-29 06:19 90f0c95 feat(ui): sign-in and second factor as one split card with an abstract forest and lime field
 - 2026-11-29 06:18 d516155 fix(style): print background from tokens
 - 2026-11-29 06:18 146ef20 feat(ui): v6 shell and case workspace: pill tabs, subject strip, figures, timeline, activity panel, date scrubber

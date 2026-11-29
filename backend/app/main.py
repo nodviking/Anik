@@ -51,7 +51,7 @@ async def session_token(request: Request, call_next: Any) -> Any:
     origin = request.headers.get("origin", "")
     cors = {
         "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "content-type, x-officer-id, x-anik-token, range",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Expose-Headers": "content-range, content-length, accept-ranges", "Vary": "Origin",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS", "Access-Control-Expose-Headers": "content-range, content-length, accept-ranges", "Vary": "Origin",
     } if origin in DESKTOP_ORIGINS else {}
     if request.method == "OPTIONS" and cors:
         return Response(status_code=204, headers=cors)
@@ -228,3 +228,7 @@ v5_api.mount(app, officer)
 from . import admin_api  # noqa: E402
 
 admin_api.mount(app, officer)
+
+from .routers import annotations as annotations_api  # noqa: E402
+
+annotations_api.mount(app, officer)

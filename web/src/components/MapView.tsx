@@ -1,15 +1,17 @@
 // Offline map: MapLibre GL on the Protomaps basemap served by the unit server (/maps/corridor.pmtiles). No external
 // map service. With no archive installed the map says so and draws the case data on a plain background.
 // Towers are drawn as sector wedges of approximate coverage, never as pins that imply an exact position.
-import { t, t as tr } from '../i18n';
+import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Map as MLMap, Marker, GeoJSONSource } from 'maplibre-gl';
 import { cssVar, useAccentVersion } from '../design/colors';
 import { baseStyle, basemapStatus, registerPmtiles, type BasemapStatus } from '../design/basemap';
+import { citeToCitation, serializeCitations } from '../lib/annotations';
+import type { Cite } from '../lib/v5';
 
-export interface MapTower { cell_id: string; area: string; lat: number; lon: number; azimuth?: number; beamwidth?: number; radius?: number }
-export interface MapStop { n: number; lat: number; lon: number; label: string; cell: string }
+export interface MapTower { cell_id: string; area: string; lat: number; lon: number; azimuth?: number; beamwidth?: number; radius?: number; cite?: Cite | null }
+export interface MapStop { n: number; lat: number; lon: number; label: string; cell: string; cite?: Cite | null }
 export interface MapPath { id: string; pts: [number, number][]; style: 'solid' | 'dashed' | 'dotted'; tone?: 'ink' | 'accent' }
 /** A place from the case, not a tower: a reported spot from the complaint, or a tower dump site. */
 export interface MapPlace { id: string; lat: number; lon: number; label: string; kind: 'handover' | 'dump' }
@@ -93,7 +95,12 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
       const d = document.createElement('div');
       d.className = 'tower-mk';
       if (onTower) { d.setAttribute('role', 'button'); d.tabIndex = 0; } else d.setAttribute('role', 'img');
-      d.setAttribute('aria-label', tr('map.tower', { area: t.area, cell: t.cell_id })); d.dataset.label = tr('map.tower', { area: t.area, cell: t.cell_id });
+      d.setAttribute('aria-label', `Tower area ${t.area} ${t.cell_id}`); d.dataset.label = `Tower area ${t.area} ${t.cell_id}`;
+      d.dataset.annotatable = 'tower';
+      d.dataset.selectorKey = `map-tower:${t.cell_id}`;
+      d.dataset.annotateLabel = `${t.area} (${t.cell_id})`;
+      const tc = citeToCitation(t.cite);
+      if (tc) d.dataset.annotateCites = serializeCitations([tc]);
       const nm = document.createElement('span');  // the area name comes from operator files: text only, never HTML
       nm.className = 'nm'; nm.textContent = t.area;
       if (highlight === t.cell_id) nm.style.fontWeight = '700';
@@ -102,14 +109,37 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
       d.onkeydown = (e) => { if (e.key === 'Enter') onTower?.(t.cell_id); };
       markers.current.push(labelled(new ml.Marker({ element: d, anchor: 'center' }), d).setLngLat([t.lon, t.lat]).addTo(m));
     }
-    for (const r of rings) { const d = document.createElement('div'); d.className = 'ring-mk'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', t('map.meet')); d.dataset.label = t('map.meet'); markers.current.push(labelled(new ml.Marker({ element: d }), d).setLngLat([r.lon, r.lat]).addTo(m)); }
-    const place = (s: MapStop, cmp: boolean, idx: number, arr: MapStop[]) => {
-      const same = arr.slice(0, idx).filter((p) => p.cell === s.cell).length;
-      const d = document.createElement('button');
-      d.className = `stop-mk ${cmp ? 'cmp' : ''} ${!cmp && current === s.n ? 'cur' : ''}`;
-      d.textContent = String(s.n); d.setAttribute('aria-label', t(cmp ? 'map.stopCmp' : 'map.stop', { n: s.n, label: s.label })); d.dataset.label = t(cmp ? 'map.stopCmp' : 'map.stop', { n: s.n, label: s.label });
-      d.onclick = () => !cmp && onStop?.(s.n);
-      markers.current.push(labelled(new ml.Marker({ element: d, offset: [same * 30 + (cmp ? -32 : 0), -18 - same * 4] }), d).setLngLat([s.lon, s.lat]).addTo(m));
+    for (const r of rings) { const d = document.createElement('div'); d.className = 'ring-mk'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'Same tower within the co-location window'); d.dataset.label = 'Same tower within the co-location window'; markers.current.push(labelled(new ml.Marker({ element: d }), d).setLngLat([r.lon, r.lat]).addTo(m)); }
+    const renderStops = (arr: MapStop[], cmp: boolean) => {
+      const byCell = new Map<string, MapStop[]>();
+      for (const s of arr) {
+        const list = byCell.get(s.cell);
+        if (list) list.push(s); else byCell.set(s.cell, [s]);
+      }
+      const compact = arr.length > 30 || cmp;
+      for (const list of byCell.values()) {
+        const picked = compact
+          ? [(!cmp && list.find((s) => s.n === current)) || list[0]]
+          : list.filter((_, idx) => idx < 3 || list[idx].n === current);
+        picked.forEach((s, idx) => {
+          const isCur = !cmp && current === s.n;
+          const d = document.createElement('button');
+          d.className = `stop-mk ${cmp ? 'cmp' : ''} ${isCur ? 'cur' : ''}`;
+          d.textContent = String(s.n);
+          const allNums = list.length > 1 ? ` (${list.length} visits: #${list.slice(0, 6).map((x) => x.n).join(', #')}${list.length > 6 ? '...' : ''})` : '';
+          d.title = `${s.label}${allNums}`;
+          d.setAttribute('aria-label', `${cmp ? 'Comparison stop' : 'Stop'} ${s.n}, ${s.label}`);
+          d.dataset.label = `${cmp ? 'Comparison stop' : 'Stop'} ${s.n}, ${s.label}`;
+          d.dataset.annotatable = 'tower';
+          d.dataset.selectorKey = `map-stop:${cmp ? 'cmp:' : ''}${s.cell}:${s.n}`;
+          d.dataset.annotateLabel = `#${s.n} ${s.label} (${s.cell})`;
+          const sc = citeToCitation(s.cite);
+          if (sc) d.dataset.annotateCites = serializeCitations([sc]);
+          if (isCur) d.style.zIndex = '4';
+          d.onclick = () => !cmp && onStop?.(s.n);
+          markers.current.push(labelled(new ml.Marker({ element: d, offset: [cmp ? -22 : idx * 18, -18 - idx * 6] }), d).setLngLat([s.lon, s.lat]).addTo(m));
+        });
+      }
     };
     for (const p of places) {
       const d = document.createElement('div');
@@ -119,12 +149,22 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
       d.replaceChildren(pin, nm);
       markers.current.push(labelled(new ml.Marker({ element: d, anchor: 'bottom' }), d).setLngLat([p.lon, p.lat]).addTo(m));
     }
-    compare.forEach((s, i, a) => place(s, true, i, a));
-    stops.forEach((s, i, a) => place(s, false, i, a));
-    const pts: [number, number][] = [...places.map((p) => [p.lat, p.lon] as [number, number]), ...stops.map((p) => [p.lat, p.lon] as [number, number]), ...compare.map((p) => [p.lat, p.lon] as [number, number]), ...paths.flatMap((p) => p.pts)];
-    if (fit && pts.length > 1 && current == null) {
-      const b = new ml.LngLatBounds(); pts.forEach((p) => b.extend([p[1], p[0]]));
-      m.fitBounds(b, { padding: { top: 100, bottom: 60, left: 200, right: 80 }, maxZoom: 14, duration: 0 });
+    renderStops(compare, true);
+    renderStops(stops, false);
+    const pts: [number, number][] = [
+      ...towers.map((tw) => [tw.lat, tw.lon] as [number, number]),
+      ...places.map((p) => [p.lat, p.lon] as [number, number]),
+      ...stops.map((p) => [p.lat, p.lon] as [number, number]),
+      ...compare.map((p) => [p.lat, p.lon] as [number, number]),
+      ...paths.flatMap((p) => p.pts),
+    ];
+    if (fit && current == null) {
+      if (pts.length > 1) {
+        const b = new ml.LngLatBounds(); pts.forEach((p) => b.extend([p[1], p[0]]));
+        m.fitBounds(b, { padding: { top: 56, bottom: 56, left: 56, right: 56 }, maxZoom: 14, duration: 0 });
+      } else if (pts.length === 1) {
+        m.jumpTo({ center: [pts[0][1], pts[0][0]], zoom: 13 });
+      }
     }
   }, [ready, towers, stops, compare, rings, current, highlight, paths, labels, accentV, places]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -159,10 +199,10 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
 
   return (
     <div className="mapbox" style={{ height }}>
-      <div ref={el} style={{ position: 'absolute', inset: 0 }} aria-label={t('map.label')} />
+      <div ref={el} style={{ position: 'absolute', inset: 0 }} aria-label="Map of tower areas" />
       <div className="map-caveat" title={t('map.wedge')}>{t('map.caveat')}</div>
-      {base && !base.tiles && <div className="map-banner" role="status">{t('map.noTiles')}</div>}
-      {base && base.tiles && !base.fonts && <div className="map-banner" role="status">{t('map.noFonts')}</div>}
+      {base && !base.tiles && <div className="map-banner" role="status">Map tiles not installed. Run <code>make maps</code>. Case data is drawn on a plain background.</div>}
+      {base && base.tiles && !base.fonts && <div className="map-banner" role="status">Map fonts not installed, so place names are hidden. Run <code>make maps</code>.</div>}
     </div>
   );
 }

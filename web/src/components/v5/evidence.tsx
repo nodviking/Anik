@@ -52,7 +52,7 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
   const declaredOff = d && d.declared_total != null && d.declared_total !== d.rows;
   return (
     <div>
-      <PageHead title={t('file.title')} sub={<span data-data>{f.name}</span>} back={{ to: `/cases/${caseId}/evidence`, label: t('ev.title') }} actions={<LinkButton to={`/cases/${caseId}/records?files=${f.id}`}>{t('q.openRecords')}</LinkButton>} />
+      <PageHead title={t('fd.title')} sub={<span data-data>{f.name}</span>} back={{ to: `/cases/${caseId}/evidence`, label: t('ev.title') }} actions={<LinkButton to={`/cases/${caseId}/records?files=${f.id}`}>{t('q.openRecords')}</LinkButton>} />
       {f.status === 'failed' && <Banner>{f.reason}</Banner>}
       {d && <Summary d={d} />}
       <details className="details" open={!d}>
