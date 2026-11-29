@@ -128,7 +128,7 @@ await step('records export', async () => {
   await page.goto(`${base}/cases/${caseId}/records?files=${f.id}`); await wait(1500);
   const [d1] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("CSV")')]);
   const p1 = `${out}/export.csv`; await d1.saveAs(p1);
-  const [d2] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Excel")')]);
+  const [d2] = await Promise.all([page.waitForEvent('download'), page.click('main button[aria-label="More actions"]').then(() => page.click('role=menuitem[name="Export Excel"]'))]);
   const p2 = `${out}/export.xlsx`; await d2.saveAs(p2);
   const head = readFileSync(p1, 'utf8').split('\n')[0];
   rec('records export (CSV and Excel)', head.startsWith('File,Line,Target No,Call Type') && statSync(p2).size > 5000, `CSV header "${head.slice(0, 60)}…"; Excel ${statSync(p2).size} bytes`);

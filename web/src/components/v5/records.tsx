@@ -89,7 +89,7 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
   const layouts = [...new Set(scope.map((f) => `${f.operator}|${f.layout}`))];
   const layout = sp.get('layout') || (layouts.length === 1 ? layouts[0] : '');
   const canOriginal = tab === 'rows' && !!(op || pick);
-  const rowView = canOriginal && sp.get('view') === 'original' ? 'original' : 'normalised';
+  const rowView = canOriginal && sp.get('view') !== 'normalised' ? 'original' : 'normalised';
   const backendView = tab === 'rows' ? rowView : tab;
 
   const subInfo = useMemo(() => {
@@ -167,7 +167,7 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
               extra={
                 <>
                   <Button kind="primary" className="main" icon={<Download size={16} />} disabled={!!busy || !d?.total} onClick={() => doExport('csv')}>{t('rec.csv')}</Button>
-                  <MoreMenu label={t('rec.view')} items={[
+                  <MoreMenu items={[
                     { label: t('rec.exportXlsx'), onClick: () => doExport('xlsx') },
                     ...(canOriginal ? [
                       { label: t('rec.normalised'), onClick: () => set({ view: 'normalised' }) },
@@ -199,7 +199,7 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
             </select>
             {canOriginal && (
               <div className="tabs" style={{ marginBottom: 0 }}>
-                <button type="button" className={rowView === 'normalised' ? 'on' : ''} aria-pressed={rowView === 'normalised'} onClick={() => set({ view: null })}>{t('rec.normalised')}</button>
+                <button type="button" className={rowView === 'normalised' ? 'on' : ''} aria-pressed={rowView === 'normalised'} onClick={() => set({ view: 'normalised' })}>{t('rec.normalised')}</button>
                 <button type="button" className={rowView === 'original' ? 'on' : ''} aria-pressed={rowView === 'original'} onClick={() => set({ view: 'original' })}>{t('rec.asReceived')}</button>
               </div>
             )}
@@ -296,6 +296,13 @@ export function V5Records({ caseId, files, subjects = [] }: { caseId: string; fi
               : tab === 'towers' ? <TowersGrid groups={(d.groups || []) as TowerGroup[]} maxEvents={d.max_events} subInfo={subInfo} onPick={(cellId) => { setCellIn(cellId); set({ tab: null, tower: cellId }); }} />
               : tab === 'days' ? <DaysGrid groups={(d.groups || []) as DayGroup[]} maxEvents={d.max_events} subInfo={subInfo} onPick={(day) => set({ tab: null, from: day, to: day })} />
               : <Grid d={d} onRow={(fid, line) => setDetail({ fid, line })} />}
+            {tab === 'rows' && (
+              <div className="pager row-between">
+                <span className="small">{t('rec.showing', { from: fmtNum(d.offset + 1), to: fmtNum(Math.min(d.total, d.offset + PAGE)), total: fmtNum(d.total) })}</span>
+                <span className="row"><Button small disabled={page === 0} onClick={() => set({ page: String(page - 1) })}>{t('rec.prev')}</Button>
+                  <Button small disabled={(page + 1) * PAGE >= d.total} onClick={() => set({ page: String(page + 1) })}>{t('rec.next')}</Button></span>
+              </div>
+            )}
           </div>
         )}
 
