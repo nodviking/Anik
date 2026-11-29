@@ -59,6 +59,14 @@ export const v5 = {
   records: (caseId: string, p: Record<string, unknown>) => call<RecordsPage>(`/api/v5/cases/${encodeURIComponent(caseId)}/records?${qs(p)}`),
   filterFacets: (caseId: string, p: { files?: string; dedup?: boolean } = {}) =>
     call<FilterFacets>(`/api/v5/cases/${encodeURIComponent(caseId)}/filter-facets?${qs({ ...(p.files ? { files: p.files } : {}), dedup: p.dedup ? '1' : '0' })}`),
+  savedFilters: (caseId: string) => call<SavedFilter[]>(`/api/v5/cases/${encodeURIComponent(caseId)}/saved-filters`),
+  allSavedFilters: () => call<SavedFilter[]>('/api/v5/saved-filters'),
+  saveFilter: (caseId: string, body: { id?: string; name: string; description?: string; visibility: 'private' | 'team'; params: Record<string, string>; ast: FilterGroupNode }) =>
+    post<SavedFilter>(`/api/v5/cases/${encodeURIComponent(caseId)}/saved-filters`, body),
+  deleteSavedFilter: (caseId: string, fid: string) =>
+    call<{ deleted: string }>(`/api/v5/cases/${encodeURIComponent(caseId)}/saved-filters/${encodeURIComponent(fid)}`, { method: 'DELETE' }),
+  planFilterText: (caseId: string, text: string) =>
+    post<FilterPlanResult>(`/api/v5/cases/${encodeURIComponent(caseId)}/filters/plan-text`, { text }),
   recordsColumns: (kind: string) => call<RecordsColPref>(`/api/v5/preferences/records-columns?kind=${encodeURIComponent(kind)}`),
   saveRecordsColumns: (body: RecordsColPref) => call<RecordsColPref>('/api/v5/preferences/records-columns', { method: 'PUT', body: JSON.stringify(body) }),
   row: (caseId: string, fid: string, line: number) => call<RowDetail>(`/api/v5/cases/${encodeURIComponent(caseId)}/records/${encodeURIComponent(fid)}/${line}`),
@@ -77,6 +85,14 @@ export interface TowerGroup { cell: string; area: string; lat: number | null; lo
 export interface DayGroup { day: string; events: number; calls: number; sms: number; night: number; subjects: string[]; unique_numbers?: number; seconds?: number }
 export interface HandsetGroup { imei: string; tac: string; events: number; calls: number; sms: number; seconds: number; night: number; subjects: string[]; unique_numbers?: number; first: string | null; last: string | null }
 export interface RecordsColPref { kind: string; hidden: string[]; widths: Record<string, number>; order?: string[] }
+export interface FilterCondNode { kind: 'cond'; field: string; operator: string; value: string; value2?: string }
+export interface FilterGroupNode { kind: 'group'; op: 'AND' | 'OR'; children: (FilterCondNode | FilterGroupNode)[] }
+export interface SavedFilter {
+  id: string; case_id: string; name: string; description: string; visibility: 'private' | 'team';
+  params: Record<string, string>; ast: FilterGroupNode; created_by: string; created_by_name: string;
+  created_at: number; updated_at: number;
+}
+export interface FilterPlanResult { ast: FilterGroupNode; summary: string; matched: number }
 export interface FilterFacets {
   subjects: { value: string; label: string; kind: string; count: number }[];
   numbers: { value: string; count: number; is_subject: boolean; shared: boolean }[];

@@ -8515,3 +8515,37 @@ body.pr-pinned .app { margin-right: var(--pr-w); }
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   pointer-events: none;
 }
+
+/* Step 4: Custom FilterBuilder, Nested Groups, Saved Filter Chips & Plain-words Preview */
+.flt4-nl-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.flt4-grp {
+  border-left: 3px solid var(--accent-line);
+  background: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  display: grid;
+  gap: 8px;
+}
+.flt4-grp.or { border-left-color: var(--warn); }
+.flt4-cond {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.flt4-saved-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}

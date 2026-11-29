@@ -2,24 +2,28 @@
 // Stores every active filter in URLSearchParams so filtered views are copyable and shareable.
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Bookmark,
   ChevronDown,
   Clock,
   Cpu,
   FileCheck2,
   Globe,
+  ListFilter,
   Map as MapIcon,
   MapPin,
   Search,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { Button, Chips } from './ui';
+import { FilterBuilder, emptyGroup } from './FilterBuilder';
 import { SubjectLabel, subjectOptionText, type SubjectLike } from './SubjectLabel';
-import { v5, type V5File } from '../lib/v5';
+import { v5, type FilterGroupNode, type SavedFilter, type V5File } from '../lib/v5';
 import {
   FILTER_URL_KEYS,
   buildFilterChips,
@@ -32,7 +36,7 @@ import { fmtNum, t, useLang, type Key } from '../i18n';
 
 const MapView = lazy(() => import('./MapView'));
 
-type CatKey = 'who' | 'when' | 'where' | 'what' | 'device' | 'ipdr' | 'files' | 'patterns' | null;
+type CatKey = 'who' | 'when' | 'where' | 'what' | 'device' | 'ipdr' | 'files' | 'patterns' | 'builder' | 'saved' | null;
 
 function shiftIsoDate(iso: string, deltaDays: number): string {
   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -61,6 +65,7 @@ export function FilterBar({
 }) {
   useLang();
   const [sp, setSp] = useSearchParams();
+  const qc = useQueryClient();
   const [openCat, setOpenCat] = useState<CatKey>(null);
   const [drawOpen, setDrawOpen] = useState(false);
 
@@ -73,6 +78,55 @@ export function FilterBar({
     staleTime: 30000,
   });
   const facets = facetsQ.data;
+  const savedQ = useQuery({
+    queryKey: [caseId, 'savedFilters'],
+    queryFn: () => v5.savedFilters(caseId),
+    enabled: !!caseId,
+    staleTime: 30000,
+    retry: false,
+  });
+  const savedList = savedQ.data || [];
+  const delSavedMut = useMutation({
+    mutationFn: (fid: string) => v5.deleteSavedFilter(caseId, fid),
+    onSuccess: (_res, fid) => {
+      qc.invalidateQueries({ queryKey: [caseId, 'savedFilters'] });
+      qc.invalidateQueries({ queryKey: ['allSavedFilters'] });
+      if (sp.get('saved_id') === fid) set({ saved_id: null });
+    },
+  });
+
+  const applySaved = (f: SavedFilter) => {
+    const n = new URLSearchParams();
+    for (const [k, v] of Object.entries(f.params || {})) {
+      if (v) n.set(k, v);
+    }
+    if (f.ast && f.ast.children && f.ast.children.length) {
+      n.set('ast', JSON.stringify(f.ast));
+    }
+    n.set('saved_id', f.id);
+    setSp(n, { replace: true });
+    setOpenCat(null);
+  };
+
+  const parsedAst = useMemo<FilterGroupNode>(() => {
+    const raw = sp.get('ast');
+    if (!raw) return emptyGroup();
+    try {
+      const x = JSON.parse(raw) as FilterGroupNode;
+      if (x && x.kind === 'group' && Array.isArray(x.children)) return x;
+    } catch { /* ignore invalid draft */ }
+    return emptyGroup();
+  }, [sp]);
+
+  const currentUrlParams = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const k of FILTER_URL_KEYS) {
+      if (k === 'saved_id' || k === 'ast') continue;
+      const v = sp.get(k);
+      if (v) out[k] = v;
+    }
+    return out;
+  }, [sp]);
 
   const set = (patch: Record<string, string | null>) => {
     const n = new URLSearchParams(sp);
@@ -146,6 +200,8 @@ export function FilterBar({
     ...(hasIpdr ? [{ key: 'ipdr' as const, label: t('flt3.ipdr'), badge: counts.ipdr, icon: <Globe size={14} aria-hidden="true" /> }] : []),
     { key: 'files', label: t('flt3.filesQuality'), badge: counts.files, icon: <FileCheck2 size={14} aria-hidden="true" /> },
     { key: 'patterns', label: t('flt3.patterns'), badge: counts.patterns, icon: <Sparkles size={14} aria-hidden="true" /> },
+    { key: 'builder', label: t('flt4.builderBtn'), badge: sp.get('ast') ? 1 : 0, icon: <ListFilter size={14} aria-hidden="true" /> },
+    { key: 'saved', label: t('flt4.savedBtn'), badge: savedList.length, icon: <Bookmark size={14} aria-hidden="true" /> },
   ];
 
   const t1 = sp.get('time_from') || '';
@@ -769,9 +825,96 @@ export function FilterBar({
             </div>
           )}
 
+          {openCat === 'builder' && (
+            <FilterBuilder
+              caseId={caseId}
+              initialAst={parsedAst}
+              subjects={subjects}
+              files={files}
+              facets={facets}
+              currentParams={currentUrlParams}
+              onApplyAst={(ast) => {
+                const hasRules = ast.children.length > 0;
+                set({ ast: hasRules ? JSON.stringify(ast) : null, saved_id: null });
+                setOpenCat(null);
+              }}
+              onClearAst={() => set({ ast: null, saved_id: null })}
+              onSaved={(saved) => {
+                qc.invalidateQueries({ queryKey: [caseId, 'savedFilters'] });
+                qc.invalidateQueries({ queryKey: ['allSavedFilters'] });
+                set({ saved_id: saved.id });
+              }}
+            />
+          )}
+
+          {openCat === 'saved' && (
+            <div className="flt3-sec-grid">
+              {savedList.length === 0 ? (
+                <p className="small muted">{t('flt4.noneSaved')}</p>
+              ) : (
+                <>
+                  {(['private', 'team'] as const).map((vis) => {
+                    const group = savedList.filter((f) => f.visibility === vis);
+                    if (!group.length) return null;
+                    return (
+                      <div key={vis} className="flt3-sec">
+                        <span className="flt3-sec-title">{vis === 'private' ? t('flt4.myFilters') : t('flt4.teamFilters')}</span>
+                        <div className="flt3-list">
+                          {group.map((f) => (
+                            <div key={f.id} className={`flt3-opt${sp.get('saved_id') === f.id ? ' on' : ''}`}>
+                              <button
+                                type="button"
+                                style={{ border: 0, background: 'none', textAlign: 'left', flex: 1, cursor: 'pointer', padding: 0, font: 'inherit' }}
+                                onClick={() => applySaved(f)}
+                              >
+                                <div className="rec-cell-stack">
+                                  <strong>{f.name}</strong>
+                                  {f.description && <span className="rec-cell-sub">{f.description}</span>}
+                                </div>
+                              </button>
+                              <button type="button" className="iconbtn" aria-label={t('flt4.delete')} onClick={() => delSavedMut.mutate(f.id)}>
+                                <Trash2 size={13} aria-hidden="true" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+          )}
+
           <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
             <Button small kind="primary" onClick={() => setOpenCat(null)}>{t('flt3.close')}</Button>
           </div>
+        </div>
+      )}
+
+      {/* One-click Saved Filters chips strip on every FilterBar page */}
+      {savedList.length > 0 && (
+        <div className="flt4-saved-strip">
+          {savedList.some((f) => f.visibility === 'private') && (
+            <>
+              <span className="small muted">{t('flt4.myFilters')}:</span>
+              {savedList.filter((f) => f.visibility === 'private').map((f) => (
+                <button key={f.id} type="button" className={`chip${sp.get('saved_id') === f.id ? ' on' : ''}`} title={f.description || f.name} onClick={() => applySaved(f)}>
+                  {f.name}
+                </button>
+              ))}
+            </>
+          )}
+          {savedList.some((f) => f.visibility === 'team') && (
+            <>
+              <span className="small muted" style={{ marginLeft: 4 }}>{t('flt4.teamFilters')}:</span>
+              {savedList.filter((f) => f.visibility === 'team').map((f) => (
+                <button key={f.id} type="button" className={`chip${sp.get('saved_id') === f.id ? ' on' : ''}`} title={f.description || f.name} onClick={() => applySaved(f)}>
+                  {f.name}
+                </button>
+              ))}
+            </>
+          )}
         </div>
       )}
 

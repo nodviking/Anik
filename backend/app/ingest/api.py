@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from .. import state
 from ..auditlog import audit
 from ..auth.permissions import Officer, allowed
-from . import analyses, assist, boards, custody, outcome, query, store, towers
+from . import analyses, assist, boards, custody, filters, outcome, query, store, towers
 
 router = APIRouter(prefix="/api/v5")
 CASE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,40}$")
@@ -57,6 +57,19 @@ class ColsPrefIn(BaseModel):
     hidden: list[str] = []
     widths: dict[str, int] = {}
     order: list[str] = []
+
+
+class SavedFilterIn(BaseModel):
+    id: str | None = None
+    name: str
+    description: str = ""
+    visibility: str = "private"
+    params: dict[str, Any] = {}
+    ast: dict[str, Any] = {}
+
+
+class PlanTextIn(BaseModel):
+    text: str
 
 
 def _need(o: Officer, action: str, case_id: str) -> None:
@@ -225,6 +238,49 @@ def mount(app: Any, officer: Any) -> None:
         _need(o, "records.read", case_id)
         fs = [x for x in (files or "").split(",") if x and x != "all"] or None
         return query.filter_facets(case_id, fs, dedup.lower() in ("1", "true", "yes"))
+
+    @router.get("/saved-filters")
+    def saved_filters_all(o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        readable = [c["id"] for c in store.cases() if allowed(o, "records.read", c["id"])]
+        return filters.list_all_for_cases(readable, o.id)
+
+    @router.get("/cases/{case_id}/saved-filters")
+    def saved_filters(case_id: str, o: Officer = Depends(officer)) -> list[dict[str, Any]]:
+        _need(o, "records.read", case_id)
+        return filters.list_saved(case_id, o.id)
+
+    @router.post("/cases/{case_id}/saved-filters")
+    def save_filter(case_id: str, body: SavedFilterIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "ask", case_id)
+        try:
+            return filters.save_filter(
+                case_id, o.id, o.id, o.device,
+                body.name, body.description, body.visibility, body.params, body.ast, body.id,
+            )
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+        except PermissionError as e:
+            raise HTTPException(403, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @router.delete("/cases/{case_id}/saved-filters/{fid}")
+    def delete_saved_filter(case_id: str, fid: str, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "ask", case_id)
+        try:
+            return filters.delete_saved(case_id, fid, o.id, "SV" in o.roles, o.device)
+        except KeyError as e:
+            raise HTTPException(404, str(e)) from e
+        except PermissionError as e:
+            raise HTTPException(403, str(e)) from e
+
+    @router.post("/cases/{case_id}/filters/plan-text")
+    def plan_filter_text(case_id: str, body: PlanTextIn, o: Officer = Depends(officer)) -> dict[str, Any]:
+        _need(o, "records.read", case_id)
+        try:
+            return filters.plan_text(case_id, body.text)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
 
     @router.get("/cases/{case_id}/records")
     def records(case_id: str, request: Request, view: str = "normalised", offset: int = 0, limit: int = 100, sort: str = "file", o: Officer = Depends(officer)) -> dict[str, Any]:

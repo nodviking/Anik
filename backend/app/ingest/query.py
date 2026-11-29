@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import math
 import re
 import tempfile
@@ -20,7 +21,7 @@ from typing import Any
 
 import duckdb
 
-from . import store, towers
+from . import filters, store, towers
 from .engine import MACROS, SPLIT
 from .layouts import CDR_FIELDS, IPDR, IPDR_FIELDS
 
@@ -93,6 +94,7 @@ class Scope:
     damaged_only: bool = False
     patterns: list[str] | None = None
     text: str | None = None
+    ast: dict[str, Any] | None = None
     picked: list[dict[str, Any]] = field(default_factory=list)
 
     @classmethod
@@ -157,6 +159,17 @@ class Scope:
         s.dedup = _truthy(p.get("dedup"))
         s.damaged_only = _truthy(p.get("damaged_only"))
         s.patterns = _list_str(p.get("patterns"))
+        raw_ast = p.get("ast")
+        if raw_ast not in (None, ""):
+            if isinstance(raw_ast, str):
+                try:
+                    raw_ast = json.loads(raw_ast)
+                except ValueError as e:
+                    raise ValueError("Invalid custom filter expression.") from e
+            if not isinstance(raw_ast, dict):
+                raise ValueError("Custom filter must be a JSON object.")
+            filters.validate_and_compile(raw_ast)
+            s.ast = raw_ast
         return s
 
     def chosen(self) -> list[dict[str, Any]]:
@@ -477,6 +490,10 @@ class Scope:
         if self.text:
             w.append(f"contains(lower({a}raw), ?)")
             args.append(self.text.lower())
+        if self.ast:
+            ast_sql, ast_args = filters.validate_and_compile(self.ast, alias)
+            w.append(ast_sql)
+            args.extend(ast_args)
         return " AND ".join(w), args
 
 

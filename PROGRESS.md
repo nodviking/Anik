@@ -2,6 +2,7 @@
 
 Newest first. One line per commit: time, hash, summary.
 
+- 2026-11-29 14:05 step-4 feat(filters): visual FilterBuilder with nested AND/OR groups, saved private/team filters with RBAC + CommandPalette integration, and plain-words preview planner
 - 2026-11-29 13:59 step-3 feat(filters): unified investigator FilterBar with real-count facets, midnight-crossing hours, tower place search, draw-on-map, dedup, and DuckDB pushdown across Records/Analyse/Map/Network/Ask
 - 2026-11-29 13:45 step-2 feat(records): investigator table columns (CDR, IPDR, tower), sticky-right provenance, clickable summary bar, expandable groups, pattern tags, and saved column prefs
 - 2026-11-29 13:33 step-1 feat(subjects): canonical SubjectLabel with 5-5 digit grouping, copy-on-click, and role hover across pages, charts, map markers, answers, and reports

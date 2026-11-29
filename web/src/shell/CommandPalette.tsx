@@ -1,8 +1,10 @@
 // Command palette: Ctrl K or / from anywhere. Numbers, IMEI, IP, IP:port, case and FIR numbers, cell IDs, names or a question.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Search, CornerDownLeft } from 'lucide-react';
 import { system } from '../lib/api';
+import { v5 } from '../lib/v5';
 
 let open = false;
 const subs = new Set<() => void>();
@@ -30,7 +32,33 @@ export function CommandPalette() {
   }, []);
   useEffect(() => { if (isOpen) { setQ(''); setI(0); setTimeout(() => input.current?.focus(), 10); } }, [isOpen]);
   useEffect(() => { closePalette(); }, [loc.pathname]);
-  const groups = useMemo(() => (isOpen ? system.palette(q, caseId) : []), [q, caseId, isOpen]);
+  const savedQ = useQuery({ queryKey: ['allSavedFilters'], queryFn: v5.allSavedFilters, enabled: isOpen, retry: false, staleTime: 30000 });
+  const baseGroups = useMemo(() => (isOpen ? system.palette(q, caseId) : []), [q, caseId, isOpen]);
+  const groups = useMemo(() => {
+    const sf = (savedQ.data || []).filter((f) => {
+      if (caseId && f.case_id !== caseId && q.trim() === '') return false;
+      const needle = q.trim().toLowerCase();
+      return !needle || `${f.name} ${f.description} ${f.case_id}`.toLowerCase().includes(needle);
+    }).slice(0, 6);
+    if (!sf.length) return baseGroups;
+    return [
+      ...baseGroups,
+      {
+        kind: 'Saved filters',
+        items: sf.map((f) => {
+          const sp = new URLSearchParams(f.params || {});
+          if (f.ast?.children?.length) sp.set('ast', JSON.stringify(f.ast));
+          sp.set('saved_id', f.id);
+          return {
+            title: f.name,
+            sub: `${f.case_id} · ${f.visibility === 'team' ? 'Case team' : 'My filter'}`,
+            href: `/cases/${f.case_id}/records?${sp.toString()}`,
+            mono: false,
+          };
+        }),
+      },
+    ];
+  }, [baseGroups, savedQ.data, q, caseId]);
   const flat = groups.flatMap((g) => g.items);
   const searchAll = q.trim() ? { title: `Search everywhere for "${q.trim()}"`, href: `/search?q=${encodeURIComponent(q.trim())}` } : null;
   const all = searchAll ? [...flat, searchAll] : flat;
