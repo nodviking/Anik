@@ -2,7 +2,8 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-29 05:49 (this commit) feat(case): one-click case summary, checked findings first, everything unchecked labelled
+- 2026-11-29 05:56 (this commit) fix(security): prompt injection in questions and files tested; map labels from files rendered as text
+- 2026-11-29 05:49 fe83535 feat(case): one-click case summary, checked findings first, everything unchecked labelled
 - 2026-11-29 05:48 95c5729 feat(analyse): Explain on every view and the network graph; co-location and patterns views; co-location 60 times faster
 - 2026-11-29 05:43 08ff1b2 feat(ask): one-line answers with cited facts, chart, rows, Open in Records and follow-ups; model badge
 - 2026-11-29 05:39 8fc83d9 feat(ask): router with an 8 s budget and validated JSON; numbers, subject labels and relative dates understood

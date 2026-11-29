@@ -3,6 +3,7 @@ certs:
 	sh ops/pki/make-dev-certs.sh
 check:
 	cd web && npm run typecheck && node tools/lint-copy.mjs && node tools/i18n-check.mjs
+	@! grep -rnE 'innerHTML|dangerouslySetInnerHTML|outerHTML' web/src || (echo 'Data from files must be rendered as text, never as HTML.'; exit 1)
 	backend/.venv/bin/ruff check backend scripts seed ops/proxy && cd backend && .venv/bin/mypy app
 test:
 	cd web && npm test

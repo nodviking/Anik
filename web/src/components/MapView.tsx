@@ -94,7 +94,10 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
       d.className = 'tower-mk';
       if (onTower) { d.setAttribute('role', 'button'); d.tabIndex = 0; } else d.setAttribute('role', 'img');
       d.setAttribute('aria-label', `Tower area ${t.area} ${t.cell_id}`); d.dataset.label = `Tower area ${t.area} ${t.cell_id}`;
-      d.innerHTML = `<span class="nm"${highlight === t.cell_id ? ' style="font-weight:700"' : ''}>${t.area}</span>`;
+      const nm = document.createElement('span');  // the area name comes from operator files: text only, never HTML
+      nm.className = 'nm'; nm.textContent = t.area;
+      if (highlight === t.cell_id) nm.style.fontWeight = '700';
+      d.replaceChildren(nm);
       d.onclick = () => onTower?.(t.cell_id);
       d.onkeydown = (e) => { if (e.key === 'Enter') onTower?.(t.cell_id); };
       markers.current.push(labelled(new ml.Marker({ element: d, anchor: 'center' }), d).setLngLat([t.lon, t.lat]).addTo(m));
@@ -111,7 +114,9 @@ export default function MapView({ towers, stops = [], compare = [], rings = [], 
     for (const p of places) {
       const d = document.createElement('div');
       d.className = `place-mk ${p.kind}`; d.setAttribute('role', 'img'); d.setAttribute('aria-label', p.label); d.dataset.label = p.label; d.title = p.label;
-      d.innerHTML = `<span class="pin"></span><span class="nm">${p.label.replace(/[<>&]/g, '')}</span>`;
+      const pin = document.createElement('span'); pin.className = 'pin';
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.label;
+      d.replaceChildren(pin, nm);
       markers.current.push(labelled(new ml.Marker({ element: d, anchor: 'bottom' }), d).setLngLat([p.lon, p.lat]).addTo(m));
     }
     compare.forEach((s, i, a) => place(s, true, i, a));

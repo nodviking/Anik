@@ -262,3 +262,18 @@ operators), findings checked by an officer with who checked them and when, obser
 (labelled "Not yet checked by an officer"), and what the main analyses show (shared numbers, night contacts, handset
 and SIM changes, co-location, unusual patterns), also labelled as not yet checked. Every fact cites its file and line;
 nothing is written by the model. It prints from the browser. Under a second on the demo case.
+
+## 3.6 Prompt injection
+
+- Questions: control and direction characters are removed, Devanagari digits made plain, length cut to 1,000. Attempts
+  to change the rules, reveal the prompt or keys, switch roles, delete or export are caught by a guard before any model
+  and answered "The uploaded data does not show this". The system prompt also tells the model the question is data.
+- The model's reply is validated against the schema by hand; unknown keys (a "case" key, for example), wrong types and
+  unknown analyses fall back to the rules, and numbers it adds that the question does not hold are dropped. The answer
+  is always written from the rows of this case only.
+- Evidence files: nothing from them is ever sent to the model, nor are subject labels. Text in a cell, such as an
+  instruction or HTML, is shown only as a cited value. Found and fixed during this item: the map built tower names with
+  innerHTML, and a tower name comes from operator files; it is now text only, and `make check` fails on any innerHTML.
+- Tests: `backend/tests/test_injection.py` (8: file content never in any model prompt, instructions in rows shown as
+  cited data, a reply that names another case or adds a number, five injected questions) and the 7 injection cases in
+  `test_ask_understanding.py`. `scripts/vapt_retest.py` repeats them against the running server.
