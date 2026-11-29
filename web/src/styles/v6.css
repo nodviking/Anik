@@ -153,7 +153,7 @@ body { background: var(--frame); }
 @media (max-width: 1365px) { .v6activity { width: 260px; } .v6case-name .nm { max-width: 34vw; } }
 @media (max-width: 1180px) { .v6body { grid-template-columns: minmax(0, 1fr); } .v6activity { position: static; width: auto; max-height: none; } .v6top { padding: 14px 18px 6px; } .v6body { padding: 8px 18px 18px; } .v6scrub { margin: 0 18px 10px; } }
 @media (max-width: 1100px) { .v6tabs { order: 3; flex-basis: 100%; overflow-x: auto; flex-wrap: nowrap; } .v6case-name .nm { max-width: 60vw; font-size: 22px; } }
-@media print { .v6rail, .v6top, .v6scrub, .v6activity { display: none !important; } .v6stage { margin: 0; border-radius: 0; } body, .v6app { background: #fff; } }
+@media print { .v6rail, .v6top, .v6scrub, .v6activity { display: none !important; } .v6stage { margin: 0; border-radius: 0; } body, .v6app { background: var(--surface); } }
 
 .vital .sub { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v6logo svg rect { fill: var(--surface); }
