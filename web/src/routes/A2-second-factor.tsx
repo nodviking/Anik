@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AccessLayout } from '../shells/Shells';
+import { SignInArt } from './A1-sign-in';
 import { auth, ApiError } from '../lib/api';
 import { Button } from '../components/ui';
 import { bumpSession } from '../shells/session';
@@ -25,7 +26,7 @@ export default function SecondFactor() {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const trusted = db.deviceRegistrations.includes('STN-JPR-DESK-04');
   const isAdmin = officer?.postings.some((x) => x.roles.includes('AD'));
-  useEffect(() => { document.title = 'Second factor · ANIK'; if (!p) nav('/login'); refs.current[0]?.focus(); }, [p, nav]);
+  useEffect(() => { document.title = `${t('pg.a2.2')} · ANIK`; if (!p) nav('/login'); refs.current[0]?.focus(); }, [p, nav]);
   // the current code on screen: training builds only, and only while the unit server runs in training mode
   useEffect(() => { if (!__ANIK_TRAINING__) return; const tick = () => { const p = auth.pending(); if (p && !p.mfa && !sent.current) void auth.trainingCode().then(setTraining); }; tick(); const id = setInterval(tick, 5000); return () => clearInterval(id); }, []);
   const done = (r: { multiUnit: boolean; intended?: string; startPage: string }) => { bumpSession(); nav(r.multiUnit ? '/login/unit' : r.intended || (r.startPage === '/dashboard' ? '/home' : r.startPage) || '/home'); };
@@ -50,9 +51,9 @@ export default function SecondFactor() {
     if (next.every((d) => d)) submit(next.join(''));
   };
   return (
-    <AccessLayout>
-      <div className="eyebrow">Step 2 of 2 · {officer?.name}</div>
-      <h1>{t('pg.a2.2')}<span className="stop">.</span></h1>
+    <AccessLayout split={<SignInArt />}>
+      <div className="eyebrow">{t('signin.step2', { name: officer?.name || p?.officerId || '' })}</div>
+      <h1>{t('pg.a2.2')}</h1>
       <p className="body2" style={{ marginBottom: 24 }}>{t('pg.a2.3')}</p>
       {method === 'Authenticator app' ? (
         <>

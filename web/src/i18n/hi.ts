@@ -1112,4 +1112,12 @@ export const hi: Record<keyof typeof en, string> = {
   'dev.revoked': 'प्रमाण पत्र रद्द',
   'ov.daysUnit': 'दिन',
   'ov.operatorsN': '{n} ऑपरेटर से',
+  'signin.welcome': 'फिर से स्वागत है',
+  'signin.showPw': 'पासवर्ड दिखाएँ',
+  'signin.hidePw': 'पासवर्ड छिपाएँ',
+  'signin.go': 'साइन इन करें',
+  'signin.checking': 'जाँच हो रही है',
+  'signin.need': 'अपनी अधिकारी आईडी और पासवर्ड लिखें।',
+  'signin.noAnswer': 'यूनिट सर्वर ने उत्तर नहीं दिया। फिर से प्रयास करें।',
+  'signin.step2': 'चरण 2 में से 2 · {name}',
 };

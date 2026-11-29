@@ -2,7 +2,8 @@
 
 Newest first. One line per commit: time, hash, summary.
 
-- 2026-11-29 06:18 (this commit) fix(style): print background from tokens
+- 2026-11-29 06:19 (this commit) feat(ui): sign-in and second factor as one split card with an abstract forest and lime field
+- 2026-11-29 06:18 d516155 fix(style): print background from tokens
 - 2026-11-29 06:18 146ef20 feat(ui): v6 shell and case workspace: pill tabs, subject strip, figures, timeline, activity panel, date scrubber
 - 2026-11-29 06:09 0ab03bd style(v6): design tokens and component layer: warm grey page, white cards, pills, light titles, lime highlight
 - 2026-11-29 06:07 a887f83 test(ask): 40 question evaluation; 40 of 40 with the local model, with Groq and with rules, every unanswerable refused

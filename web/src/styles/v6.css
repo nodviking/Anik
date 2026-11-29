@@ -158,3 +158,19 @@ body { background: var(--frame); }
 .vital .sub { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v6logo svg rect { fill: var(--surface); }
 .v6logo svg g, .v6logo svg line { fill: var(--ink); stroke: var(--ink); }
+
+/* sign-in: one split card, form left, abstract art right; the second factor uses the same card */
+.access { background: var(--frame); }
+.access-split { width: 1000px; max-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px; border: 0; border-radius: 40px; background: var(--surface); box-shadow: var(--shadow-pop); }
+.access-pane { padding: 40px 44px; }
+.access-hero { padding: 0; border-radius: 28px; overflow: hidden; background: var(--forest); min-height: 520px; }
+.access-art { width: 100%; height: 100%; display: block; }
+.access-pane h1 { font-size: 40px; font-weight: 400; letter-spacing: -0.02em; margin: 28px 0 6px; }
+.access-top { align-items: center; }
+.access-logo { display: inline-flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 18px; font-weight: 600; }
+.access-pane .input { border-radius: var(--r-pill); min-height: 50px; padding: 0 20px; background: var(--surface); }
+.access-pane .btn.primary.block { min-height: 50px; font-size: 16px; margin-top: 8px; }
+.access-pane .pw-eye { border-radius: 50%; }
+.access .under, .access .device, .access-under { color: var(--frame-ink-2); }
+.access .access-training summary { color: var(--frame-ink-2); }
+@media (max-width: 900px) { .access-split { grid-template-columns: minmax(0, 1fr); } .access-hero { min-height: 160px; order: -1; } .access-pane { padding: 28px 24px; } }

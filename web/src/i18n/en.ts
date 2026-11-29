@@ -1110,4 +1110,12 @@ export const en = {
   'dev.revoked': 'certificate revoked',
   'ov.daysUnit': 'days',
   'ov.operatorsN': 'from {n} operators',
+  'signin.welcome': 'Welcome back',
+  'signin.showPw': 'Show password',
+  'signin.hidePw': 'Hide password',
+  'signin.go': 'Sign in',
+  'signin.checking': 'Checking',
+  'signin.need': 'Enter your Officer ID and password.',
+  'signin.noAnswer': 'The unit server did not answer. Try again.',
+  'signin.step2': 'Step 2 of 2 · {name}',
 };
