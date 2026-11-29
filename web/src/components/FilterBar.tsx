@@ -210,10 +210,10 @@ export function FilterBar({
 
   return (
     <div className="flt3-bar" data-filters tabIndex={-1} role="region" aria-label={t('flt.show')}>
-      {/* Quick strip: subject pills + quick number search + category buttons */}
-      <div className="flt3-row">
-        {!hideSubject && subjects.length > 0 && (
-          <span className="seg" role="group" aria-label={t('rec.col.subjects')}>
+      {/* Quick strip line 1: subject pills */}
+      {!hideSubject && subjects.length > 0 && (
+        <div className="flt3-row">
+          <span className="seg flt3-sub-seg" role="group" aria-label={t('rec.col.subjects')}>
             <button type="button" className={!curSubject && selSubjects.length === 0 ? 'on' : ''} onClick={() => set({ subject: null, subjects: null })}>
               {t('rec.allSubjects')}
             </button>
@@ -238,8 +238,11 @@ export function FilterBar({
               );
             })}
           </span>
-        )}
+        </div>
+      )}
 
+      {/* Quick strip line 2: search + category pickers */}
+      <div className="flt3-row">
         <form
           onSubmit={(e) => {
             e.preventDefault();

@@ -798,6 +798,7 @@ html[lang='hi'] .navrow {
 
 .main {
   max-width: 1440px;
+  min-width: 0;
 }
 
 .offbar {
@@ -7972,8 +7973,11 @@ html[data-motion="reduce"] g[data-jump-pulse="true"] {
 .sub-lbl.copyable {
   background: transparent;
   border: 0;
-  padding: 2px 5px;
-  margin: -2px -5px;
+  min-height: 24px;
+  min-width: 24px;
+  align-items: center;
+  padding: 2px 6px;
+  margin: 0;
   border-radius: 6px;
   cursor: pointer;
   transition: background-color 0.12s ease;
@@ -8150,9 +8154,14 @@ body.pr-pinned .app { margin-right: var(--pr-w); }
 /* Step 2: Records table summary bar, single-file header, column controls, tags & expandable groups */
 .rec-summary-bar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 12px;
+}
+@media (max-width: 1120px) {
+  .rec-summary-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .rec-stat-btn {
   display: flex;
@@ -8342,6 +8351,7 @@ body.pr-pinned .app { margin-right: var(--pr-w); }
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--ink-2);
+  min-height: 24px;
   padding: 2px 8px;
   border-radius: var(--r-sm);
   font-size: 11.5px;
@@ -8378,12 +8388,23 @@ body.pr-pinned .app { margin-right: var(--pr-w); }
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 .flt3-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+.flt3-sub-seg {
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: var(--r-card);
+}
+.flt3-sub-seg button {
+  white-space: nowrap;
 }
 .flt3-cat-btn {
   display: inline-flex;

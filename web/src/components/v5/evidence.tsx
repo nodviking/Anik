@@ -26,7 +26,7 @@ export function V5Evidence({ caseId, files }: { caseId: string; files: V5File[] 
         <table>
           <thead><tr><th>{t('ev.file')}</th><th>{t('ev.operator')}</th><th>{t('ev.kind')}</th><th className="num">{t('ev.size')}</th><th>{t('ev.state')}</th></tr></thead>
           <tbody>{files.map((f) => (
-            <tr key={f.id}>
+            <tr key={f.id} data-anik-ref={`file:${f.id}`} data-anik-label={`${f.name} (${opName(f.operator)})`}>
               <td className="trunc" title={f.name}><Link to={`/cases/${caseId}/evidence/${f.id}`} data-data>{f.name}</Link></td>
               <td>{opName(f.operator)}</td>
               <td>{f.layout ? kindLabel(f.kind) : ''}</td>
@@ -54,7 +54,7 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
     <div>
       <PageHead title={t('fd.title')} sub={<span data-data>{f.name}</span>} back={{ to: `/cases/${caseId}/evidence`, label: t('ev.title') }} actions={<LinkButton to={`/cases/${caseId}/records?files=${f.id}`}>{t('q.openRecords')}</LinkButton>} />
       {f.status === 'failed' && <Banner>{f.reason}</Banner>}
-      {d && <Summary d={d} />}
+      {d && <Summary d={d} fileId={f.id} fileName={f.name} />}
       <details className="details" open={!d}>
       <summary>{t('fd.details')}</summary>
       <KV rows={[
@@ -105,7 +105,7 @@ export function V5Quality({ caseId, fileId }: { caseId: string; fileId: string }
 }
 
 /** One line an officer can read at a glance: how much was read, what was left out and whether anything is wrong. */
-function Summary({ d }: { d: NonNullable<V5File['quality']> }) {
+function Summary({ d, fileId, fileName }: { d: NonNullable<V5File['quality']>; fileId: string; fileName: string }) {
   const skipped = Object.values(d.skipped).reduce((a, n) => a + n, 0);
   const damaged = d.damaged || 0;
   const off = d.declared_total != null && d.declared_total !== d.rows;
@@ -117,7 +117,7 @@ function Summary({ d }: { d: NonNullable<V5File['quality']> }) {
   if (off) parts.push(t('fd.sum.declared', { n: fmtNum(d.declared_total ?? 0) }));
   if (d.outside_period) parts.push(t('fd.sum.outside', { n: fmtNum(d.outside_period) }));
   if (!bad) parts.push(t('fd.sum.ok'));
-  return <p className={`fd-summary ${bad ? 'warn' : 'ok'}`} role="status">{parts.join(' ')}</p>;
+  return <p className={`fd-summary ${bad ? 'warn' : 'ok'}`} role="status" data-anik-ref={`file:${fileId}`} data-anik-label={fileName}>{parts.join(' ')}</p>;
 }
 
 function HashCheck({ caseId, fileId }: { caseId: string; fileId: string }) {

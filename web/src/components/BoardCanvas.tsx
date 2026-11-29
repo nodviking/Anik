@@ -42,6 +42,18 @@ function Clip({ x, y }: { x: number; y: number }) {
   return <path aria-hidden d={`M${x} ${y + 18} V${y - 6} a5 5 0 0 1 10 0 V${y + 14} a3 3 0 0 1 -6 0 V${y - 2}`} fill="none" stroke="var(--ink-2)" strokeWidth={1.6} />;
 }
 
+const cardAnikRef = (c: V5BoardCard): string => {
+  if (c.kind === 'subject' || c.kind === 'shared' || c.kind === 'number') {
+    const m = `${c.title} ${c.lines.join(' ')}`.match(/\b(?:\+?91[\s-]?)?([6-9]\d{9})\b/);
+    if (m) return `num:${m[1]}`;
+  }
+  const cgi = `${c.title} ${c.lines.join(' ')}`.match(/\b\d{3}-\d{2,3}-\d{1,6}-\d{1,6}\b/);
+  if (c.kind === 'place' && cgi) return `tower:${cgi[0]}`;
+  const imei = `${c.title} ${c.lines.join(' ')}`.match(/\b\d{14,16}\b/);
+  if (imei) return `imei:${imei[0]}`;
+  return `text:${`${c.title}: ${c.lines.join(' ')}`.slice(0, 240)}`;
+};
+
 function Card({ c, on }: { c: V5BoardCard; on: boolean }) {
   const sources = c.officerNote ? 'officer note' : c.citations.length ? `${c.citations.length} source${c.citations.length > 1 ? 's' : ''}` : c.kind === 'person' ? 'context only' : '';
   const ring = on && <rect x={-7} y={-7} width={c.w + 14} height={c.h + 14} rx={6} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeDasharray="5 4" />;
@@ -229,6 +241,8 @@ export function BoardScene({
         return (
           <g
             key={c.id}
+            data-anik-ref={cardAnikRef(c)}
+            data-anik-label={`${c.title}${c.lines[0] ? ` · ${c.lines[0]}` : ''}`}
             transform={`translate(${c.x}, ${c.y}) rotate(${ang}, ${c.w / 2}, ${c.h / 2})`}
             opacity={faded ? 0.18 : 1}
             style={{ cursor: onCard ? 'grab' : undefined }}

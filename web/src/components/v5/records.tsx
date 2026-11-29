@@ -491,7 +491,7 @@ function SummaryBar({
   };
   return (
     <div className="rec-summary-bar" role="region" aria-label={t('rec.sum.records')}>
-      <button type="button" className={`rec-stat-btn ${tab === 'rows' ? 'on' : ''}`} onClick={() => set({ tab: null })}>
+      <button type="button" className="rec-stat-btn" onClick={() => set({ tab: null })}>
         <span className="rec-stat-k">{t('rec.sum.records')}</span>
         <span className="rec-stat-v">{fmtNum(s.records)}</span>
       </button>
