@@ -49,7 +49,7 @@ INTENT_NAMES = ("contacts", "between", "common", "night", "locations", "colocati
 INTENTS: list[tuple[str, re.Pattern[str]]] = [
     ("ipdr", re.compile(r"\b\d{1,3}(\.\d{1,3}){3}\b|[0-9a-f]{1,4}(:[0-9a-f]{0,4}){3,7}|\bip\b|आईपी|cgnat|shared (ip|address)", re.I)),
     ("services", re.compile(r"\bapps?\b|whatsapp|telegram|service indicator|port 443|destination port|\bapn\b|ऐप", re.I)),
-    ("devices", re.compile(r"imei|imie|handset|phone (change|badl)|(sim|phone|mobile|handset) (change|badl|swap)|change[ds]? (the )?(sim|phone|handset)|"
+    ("devices", re.compile(r"imei|imie|handset|phone (change|badl)|(sim|phone|mobile|handset) (change|badl|swap)|chang(e[ds]?|ing)\s+(\w+\s+)?(sim|phone|handset|mobile)|"
                            r"फ़ोन बदल|फोन बदल|सिम बदल|हैंडसेट|device|badl", re.I)),
     ("colocation", re.compile(r"same (tower|place|location|cell|area)|together|\bmet\b|meet|mile the|milne|ek saath|saath (the|mein)|एक ही (टावर|जगह)|साथ थे|मिले|co-?locat", re.I)),
     ("patterns", re.compile(r"unusual|odd|strange|suspicious pattern|anomal|switched off|silent|burst|many calls in|lagatar|bahut saare? call|असामान्य|ajeeb|लगातार", re.I)),
@@ -61,6 +61,7 @@ INTENTS: list[tuple[str, re.Pattern[str]]] = [
     ("contacts", re.compile(r"who|most|top|frequent|talk|call|contact|contcts|kisse|kisko|sabse|सबसे|किससे|किसको|बात|संपर्क|कॉल", re.I)),
 ]
 
+CONTACT_WORDS = re.compile(r"call|talk|contact|sms|messag|phone|baat|kisse|kisko|किससे|किसको|बात|कॉल|संपर्क|मैसेज", re.I)
 DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
 
@@ -186,7 +187,9 @@ def rules_route(question: str, subjects: list[dict[str, Any]] | None = None) -> 
             return "ipdr_lookup", {"ip": e["ips"][0], "port": e["port"], "at": e["at"]}
         return "cgnat", {}
     if hit == "between" and len(e["numbers"]) < 2:
-        hit = "contacts"
+        hit = "common" if dict(INTENTS)["common"].search(question) else "contacts"
+    if hit == "contacts" and not e["numbers"] and not CONTACT_WORDS.search(question):
+        hit = None  # "who will win" is not about the records
     if hit == "locations" and not e["numbers"]:
         hit = None  # "where" without a phone to look for cannot be answered
     return (hit or "nodata"), p
@@ -315,10 +318,7 @@ def model_route(question: str, anchor: date | None, subjects: list[dict[str, Any
         choice = "nodata"
     if choice == "between" and not p.get("other"):
         choice = "contacts"
-    for k in ("from_date", "to_date"):
-        v = str(m.get(k) or "")
-        if re.fullmatch(r"\d{2}-\d{2}-\d{4}", v):
-            p[k] = v
+    # dates come only from the question, read by relative_period(); a model fills date fields when none was asked
     return choice, p, {"by": "model", "provider": which, "ms": round((time.perf_counter() - t0) * 1000)}
 
 
@@ -453,7 +453,7 @@ def execute(case_id: str, intent: str, p: dict[str, Any], lang: str, params: dic
                      f"हैंडसेट {sm['imei']} में {n['first']} से {n['last']} तक सिम {who(n['number'])} थी।", _cite(names, n["cite_first"], number=n["number"], time=n["first"]))
     elif intent == "between" and p.get("other") and subj:
         a, b = subj, p["other"]
-        r = analyses.contacts(s, subject=a, limit=500)
+        r = analyses.contacts(Scope.of(case_id, {**scope, "number": b}), subject=a, limit=5)  # only rows with both numbers: one SMS counts
         x = next((c for c in r["contacts"] if c["number"] == b), None)
         if x:
             table.append({"number": b, "events": x["events"], "calls": x["calls"], "sms": x["sms"], "first": x["first"], "last": x["last"]})

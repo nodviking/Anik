@@ -277,3 +277,24 @@ nothing is written by the model. It prints from the browser. Under a second on t
 - Tests: `backend/tests/test_injection.py` (8: file content never in any model prompt, instructions in rows shown as
   cited data, a reply that names another case or adds a number, five injected questions) and the 7 injection cases in
   `test_ask_understanding.py`. `scripts/vapt_retest.py` repeats them against the running server.
+
+## 3.7 Ask evaluation
+
+`backend/tests/ask_eval.json`: 40 questions on the demo case (14 Hinglish or Hindi), 32 answerable with the analysis
+they need and, for 17, a value a cited fact must hold (the hub number, the night contact, the swapped handset, the new
+SIM, the subscriber behind IP and port, the meeting tower); 8 unanswerable (weather, guilt twice, name and address,
+call content, an injection, a cricket score). Run with `backend/.venv/bin/python scripts/ask_eval.py [--provider
+ollama|groq]`; the rules-only run is also a test (`test_ask_eval.py`). Results on 29-11-2026:
+
+| Router | Right | Unanswerable refused | Routed by the model | Median time |
+|---|---|---|---|---|
+| Rules only (no model) | 40 of 40 (100%) | 8 of 8 | 0 | 27 ms |
+| Local model (qwen3:8b on Ollama) | 40 of 40 (100%) | 8 of 8 | 35 | 4.0 s |
+| Groq (gpt-oss-120b), paced to its rate limit | 40 of 40 (100%) | 8 of 8 | 35 | 0.75 s |
+
+Targets: 90 percent with a model, 60 percent without, every unanswerable refused: all met. Found and fixed while
+building the set: the model filled in dates the question never gave (dates now come only from the question), "between"
+missed a single SMS outside the first 500 contacts, "who will win" was routed to contacts, and "change their SIM" was
+missed. The rules score is on questions written alongside the rules, so it is an upper bound; the model scores are the
+ones that carry over to new wording. A first unpaced Groq run hit its free tier rate limit on 7 questions; the rules
+answered those correctly, as designed.
